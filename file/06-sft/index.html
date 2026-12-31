@@ -1,0 +1,348 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      name="description"
+      content="第六章：监督微调与适配——从指令数据、Chat Template 与 Assistant-only Loss，到全参数微调、LoRA/QLoRA/DoRA、微调显存配方、推理与 Agent 轨迹微调、灾难性遗忘控制、模型合并与知识蒸馏，附微调显存交互实验。"
+    />
+    <title>第六章：监督微调与适配 | AI 大模型与 Infra 手册</title>
+    <link rel="stylesheet" href="../../static/handbook.css" />
+  </head>
+  <body>
+    <div class="reading-progress" aria-hidden="true">
+      <div class="reading-progress-bar" id="reading-progress-bar"></div>
+    </div>
+
+    <div class="mobile-bar">
+      <button class="btn-ghost" id="mobile-menu-btn" type="button">☰ 目录</button>
+      <strong>06 · 监督微调与适配</strong>
+      <a class="btn-ghost" href="../index.html">总目录</a>
+    </div>
+
+    <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+
+    <div class="doc-shell">
+      <aside class="sidebar" id="sidebar" aria-label="章节目录">
+        <div class="sidebar-head">
+          <span class="chapter-badge">CHAPTER 06</span>
+          <h2 class="sidebar-title">监督微调与适配</h2>
+          <p class="sidebar-sub">把“只会续写的 Base 模型”改造成“听懂指令、会调工具的助手”</p>
+        </div>
+        <div class="sidebar-search">
+          <input id="toc-filter" type="search" placeholder="筛选本章节小节..." aria-label="筛选本章节小节" />
+        </div>
+        <nav class="toc-nav">
+          <div class="toc-group"><a class="toc-link active" href="#sft-data"><span class="toc-num">6.1</span><span>指令数据与模板</span></a></div>
+          <div class="toc-group"><a class="toc-link" href="#full-ft"><span class="toc-num">6.2</span><span>全参数微调</span></a></div>
+          <div class="toc-group"><a class="toc-link" href="#peft"><span class="toc-num">6.3</span><span>参数高效微调 (LoRA/QLoRA)</span></a></div>
+          <div class="toc-group"><a class="toc-link" href="#sft-mem"><span class="toc-num">6.4</span><span>显存与吞吐优化</span></a></div>
+          <div class="toc-group"><a class="toc-link" href="#reasoning-agent-sft"><span class="toc-num">6.5</span><span>推理与 Agent 微调</span></a></div>
+          <div class="toc-group"><a class="toc-link" href="#forgetting"><span class="toc-num">6.6</span><span>持续学习与遗忘控制</span></a></div>
+          <div class="toc-group"><a class="toc-link" href="#merging-distill"><span class="toc-num">6.7</span><span>模型合并与蒸馏</span></a></div>
+          <div class="toc-group"><a class="toc-link" href="#sft-eval"><span class="toc-num">6.8</span><span>数据选择与评测导出</span></a></div>
+        </nav>
+        <div class="sidebar-foot">
+          <a class="btn-ghost" href="../index.html">← 章节目录</a>
+          <a class="btn-ghost" href="../../llm-lifecycle-mindmap.html">知识图谱</a>
+          <button class="btn-ghost" id="theme-toggle" type="button">☾ 深色模式</button>
+        </div>
+      </aside>
+
+      <main class="main-wrap">
+        <article class="doc-article">
+          <header class="hero-card">
+            <div class="hero-meta">
+              <span class="pill pill-accent">第 06 章 · Supervised Fine-Tuning</span>
+              <span class="pill">8 大模块 · 100+ 知识点 · 1 个交互实验</span>
+              <span class="pill">LIMA 原则：质量远胜数量</span>
+            </div>
+            <h1>第六章：监督微调与适配</h1>
+            <p class="hero-lead">
+              预训练赋予了模型庞大的知识库，但 Base 模型还不会“一问一答”。<strong>监督微调（SFT）</strong>并不指望在几万条数据里重新塞入百科全书——LIMA 论文（2023）证明约 1000 条精选指令数据就能显著激活指令跟随能力。SFT 真正教给模型的是<strong>对话格式、思维链推理、工具调用和拒答边界</strong>，是“知识唤醒 + 行为塑形”，而不是“知识注入”。这一章讲透数据、模板、Loss Mask、全参与 PEFT、显存账本以及 2025 年最热的推理/Agent 轨迹微调。
+            </p>
+            <div class="hero-grid">
+              <div class="hero-stat">
+                <strong>核心公式</strong>
+                <span>L = −(1/|A|)·Σ log P(x<sub>t</sub>|x<sub>&lt;t</sub>)，A = Assistant Token 集合；LoRA: W′ = W + (α/r)·B·A</span>
+              </div>
+              <div class="hero-stat">
+                <strong>显存直觉</strong>
+                <span>Full FT ≈ 16 B/参数 + 激活；LoRA 只训练 ~1% 参数但底座要 2B/参数；QLoRA 底座压到 ~0.5B/参数</span>
+              </div>
+              <div class="hero-stat">
+                <strong>选型主线</strong>
+                <span>数据少/算力少 → LoRA/QLoRA；大改行为/海量数据 → Full FT；多技能并存 → 多 LoRA + 合并</span>
+              </div>
+              <div class="hero-stat">
+                <strong>2025+ 关键词</strong>
+                <span>拒绝采样数据 · 推理蒸馏 · Agent 轨迹 SFT · On-policy 蒸馏 · DoRA · 多 LoRA 热插拔</span>
+              </div>
+            </div>
+          </header>
+
+          <!-- 6.1 指令数据与模板 -->
+          <section class="chapter-section" id="sft-data">
+            <div class="section-header">
+              <div class="section-kicker">Section 6.1 · Instruction Data &amp; Chat Template</div>
+              <h2>指令数据、聊天模板与 Loss Mask</h2>
+              <p class="section-desc">训练模板必须与线上推理模板严丝合缝，差一个换行符或 EOS 都会导致线上胡乱复读。</p>
+            </div>
+            <div class="topic-block">
+              <ul>
+                <li><strong>指令数据构造</strong>：覆盖单轮 Instruction-Response、多轮对话、代码与工具调用、数学推理轨迹、拒答与安全样本、长上下文、多语言与困难纠错负例。规模上，开源生态常用 1 万~100 万条高质量样本（如 WizardLM、UltraChat、OpenHermes、Tulu 3 混合集、各类 R1 蒸馏推理集）；经验配比大致是<strong>通用对话 + 推理/代码 + 工具调用</strong>三驾马车，各自都要防“过头”（全推理数据会让助手变得啰嗦，全闲聊数据会丧失推理能力）。2025 年的数据来源大头是<strong>强模型拒绝采样</strong>：同一问题采 N 个答案 → 规则/验证器/RM 筛出最好的 → 入库。</li>
+                <li><strong>Chat Template 与角色隔离</strong>：通过 <code>System / User / Assistant</code> 标记严格切分轮次，并用 <strong>EOS（如 <code>&lt;|im_end|&gt;</code>）</strong> 教会模型何时停止发言。一个 ChatML 风格模板长这样：
+                  <div class="formula-box">
+                    <div class="formula-main" style="font-size: 13.5px; white-space: pre-wrap;">&lt;|im_start|&gt;system
+你是乐于助人的助手。&lt;|im_end|&gt;
+&lt;|im_start|&gt;user
+9.11 和 9.9 哪个大？&lt;|im_end|&gt;
+&lt;|im_start|&gt;assistant
+9.9 更大……&lt;|im_end|&gt;</div>
+                    <div class="formula-note">
+                      只有 <code>assistant</code> 段落的 Token（含结尾 <code>&lt;|im_end|&gt;</code>）参与 Loss；<code>system</code>、<code>user</code> 段和工具返回段全部 Mask。这个模板的每个字节在训练、推理、评测三处都必须由<strong>同一个 tokenizer.apply_chat_template</strong> 生成。
+                    </div>
+                  </div>
+                </li>
+                <li><strong>Prompt Token Mask / Assistant-only Loss / Tool Result Mask</strong>：在计算交叉熵损失时，将 System、User 提问和外部 Tool 返回的结果全部 Mask 为 <code>-100</code>，<strong>只对模型自己生成的 Assistant 回复计算梯度</strong>。一个常见坑：多轮对话里“每轮 assistant 都算 Loss”才是对的，只算最后一轮会让模型学不会中间轮的回复节奏；反过来，把 tool_response 也算进 Loss，模型会学着“伪造工具结果”。</li>
+                <li><strong>Sequence Packing &amp; 模板版本管理</strong>：多条短对话可打包进同一个长上下文配合块对角 Mask 提升吞吐；任何模板微调都需严格绑定版本。实操上把 chat template 存在 tokenizer 配置（<code>chat_template.json</code>）里随模型一起分发，严禁“训练时用 A 模板、推理网关为了好看自己拼 B 模板”。</li>
+                <li><strong>一个容易忽略的坑：System Prompt 一致性</strong>：如果训练数据里几乎没有 system 段，而线上天天塞一大段 system prompt，模型的行为会漂移。稳妥做法是训练时按比例混合“带/不带/空 system”样本，并把常用系统提示语纳入分布。</li>
+              </ul>
+              <div class="callout callout-warm">
+                <div class="callout-title">⚠️ 常见误区</div>
+                <ul>
+                  <li><strong>“SFT 数据越多越好”</strong>——低质量/重复/格式错的数据会把模型带偏；一万条精标数据胜过一百万条水数据，且 SFT 1~3 个 Epoch 就够，宁可欠拟合也别过拟合。</li>
+                  <li><strong>“SFT 能灌新知识”</strong>——知识主要来自预训练（第 01 章）；SFT 是“唤醒与格式”，想让模型掌握新事实总量，请回到 CPT 或 RAG。</li>
+                  <li><strong>“SFT 数据不需要防污染”</strong>——评测题进了 SFT 集，评测分数会虚高，这是 2024 年多个开源模型被质疑的主要原因（第 02 章去污染同样适用于 SFT 数据）。</li>
+                </ul>
+              </div>
+            </div>
+          </section>
+
+          <!-- 6.2 全参数微调 -->
+          <section class="chapter-section" id="full-ft">
+            <div class="section-header">
+              <div class="section-kicker">Section 6.2 · Full Fine-tuning</div>
+              <h2>全参数微调：容量充足但显存与遗忘风险更高</h2>
+            </div>
+            <div class="topic-block">
+              <ul>
+                <li><strong>超参数规律</strong>：相比预训练，SFT 学习率通常低 10 倍左右（如 <code>1e-5 ~ 2e-5</code>），训练 2~3 个 Epoch 即可（数据量大时 1 个 Epoch 反而更稳）；过大的学习率或过多 Epoch 会导致严重过拟合与通用能力退化。全局 Batch 常见 128~512 条样本或数十万 Token 级，配 Warmup + Cosine。</li>
+                <li><strong>算力账</strong>：Full FT 的 FLOPs 仍是 <code>6ND</code>，但 SFT 的 <code>D</code> 只有 10M~几 B Token（对比预训练的 15T），所以算力上只占预训练的千分之一量级；<strong>贵的是显存和工程</strong>：静态状态 16B/参数（7B ≈ 112GB、70B ≈ 1.12TB）+ 激活，必须上 ZeRO/FSDP；SFT 对“灾难性遗忘”也最敏感——参数动得越多，越容易把预训练能力“洗掉”（见 6.6）。</li>
+                <li><strong>分层策略与分布式微调</strong>：支持对 Embedding/LM Head 解冻或冻结，采用分层学习率（底层低、顶层高）、BF16 混合精度、Gradient Checkpointing、梯度累积与 ZeRO/FSDP 分布式微调；有些团队会把 SFT 前几百步做成“冷却学习率小热身”，然后才进入主训练。</li>
+                <li><strong>什么时候值得 Full FT 而不是 LoRA</strong>：数据量很大（十万条量级以上）、行为改动剧烈（比如要学一个全新输出格式体系或长推理风格）、你有几十张卡——此时 Full FT 的表达上限更高；否则 LoRA 往往“够用且便宜”。</li>
+              </ul>
+            </div>
+          </section>
+
+          <!-- 6.3 PEFT -->
+          <section class="chapter-section" id="peft">
+            <div class="section-header">
+              <div class="section-kicker">Section 6.3 · Parameter-Efficient Fine-Tuning</div>
+              <h2>参数高效微调：在有限显存下适配领域和任务</h2>
+              <p class="section-desc">微调本质上只需要在原权重矩阵 <code>W</code> 上做低秩增量修正：<code>W' = W + ΔW = W + (α/r)·B·A</code>。</p>
+            </div>
+            <div class="topic-block">
+              <div class="formula-box">
+                <div class="formula-main">h = W₀ x + (α / r) · B · A · x &nbsp;&nbsp;，其中 A ∈ R<sup>r×k</sup>（随机初始化）、B ∈ R<sup>d×r</sup>（零初始化）</div>
+                <div class="formula-note">
+                  冻结 <code>W₀</code>（学不到梯度），只训练低秩旁路 <code>A、B</code>。r（秩）常见取 8~64，α 常取 2r；B 初始为零保证训练起点与底座完全一致。可训练参数量从 <code>d×k</code> 降为 <code>r×(d+k)</code>——7B 模型用 r=16 时只训练 ~0.1%~1% 的参数，<strong>训练完可把 BA 乘上 α/r 直接加回 W₀ 合并（merge）</strong>，推理零额外延迟；也可以在服务端热插拔多个 LoRA 适配器（S-LoRA、vLLM multi-LoRA）。
+                </div>
+              </div>
+              <ul>
+                <li><strong>LoRA 实践要点</strong>：Target Modules 建议覆盖 <strong>Attention QKV/O 与 FFN 全部线性层</strong>（all-linear），而不是只挂 Q 和 V——这是 2024 年大量消融实验的结论；LoRA 学习率通常比 Full FT 高一个数量级（1e-4~3e-4）；数据要多跑几轮 Epoch 才能追平全参效果；r 越大容量越强但边际收益递减；用 rank-stabilized LoRA（rsLoRA）可让高 rank 更稳。</li>
+                <li><strong>QLoRA</strong>：将冻结的底座权重以 <strong>4-bit NormalFloat (NF4) + 双重量化</strong>（量化常数本身再量化，每参数省 ~0.37 bit）存在显存里，配合 <strong>Paged Optimizer</strong>（用统一内存给梯度峰值分页）防止 OOM——让单张 24GB 消费卡能微调 7B~13B、单张 48~80GB 能微调 30B~70B 级模型。代价是训练速度比 BF16 LoRA 慢 20%~40%（反量化开销），推理若保留 4-bit 需引擎支持（bitsandbytes/GGUF 等）。</li>
+                <li><strong>DoRA / Adapter / IA3 / Prefix &amp; Prompt Tuning</strong>：DoRA 把权重分解为“幅度”和“方向”分别微调（方向走 LoRA、幅度单独学），小 rank 下效果更逼近全参；Adapter 在层间插入小瓶颈模块（推理有额外延迟）；IA3 学缩放向量（参数极少）；Prompt/Prefix Tuning 在输入前拼可训练向量，参数最少但对任务容量与上下文长度有占用。工程共识：<strong>LoRA/DoRA 是当前性价比之王，Prompt 类适合 API 受限时使用</strong>。</li>
+              </ul>
+
+              <!-- Interactive Lab: Full FT vs LoRA vs QLoRA -->
+              <div class="lab-card" id="lab-peft">
+                <div class="lab-head">
+                  <span class="lab-title">🧪 交互实验：Full Fine-tuning vs LoRA vs QLoRA 显存对比</span>
+                  <span class="lab-badge">微调选型</span>
+                </div>
+                <div class="lab-controls">
+                  <div class="control-item">
+                    <label><span>底座模型参数量</span><span id="sft-p-val">7 B</span></label>
+                    <input type="range" id="sft-p-slider" min="1" max="70" step="1" value="7" />
+                  </div>
+                  <div class="control-item">
+                    <label><span>微调方案</span></label>
+                    <select id="sft-mode">
+                      <option value="full">全参数微调 Full FT (BF16 + AdamW)</option>
+                      <option value="lora">LoRA (BF16底座 + ~1% 可训练参数)</option>
+                      <option value="qlora" selected>QLoRA (4-bit底座 + ~1% 可训练参数)</option>
+                    </select>
+                  </div>
+                </div>
+                <div class="lab-metrics">
+                  <div class="metric-box">
+                    <div class="metric-label">底座权重显存</div>
+                    <div class="metric-val" id="sft-base-mem">-</div>
+                  </div>
+                  <div class="metric-box">
+                    <div class="metric-label">梯度 + 优化器显存</div>
+                    <div class="metric-val" id="sft-opt-mem">-</div>
+                  </div>
+                  <div class="metric-box">
+                    <div class="metric-label">总静态显存需求</div>
+                    <div class="metric-val" id="sft-tot-mem">-</div>
+                    <div class="metric-sub" id="sft-gpu-rec">-</div>
+                  </div>
+                </div>
+                <div class="metric-sub" style="margin-top: 10px;">
+                  注意“还有第三笔账”：<strong>激活值显存</strong>（与 batch × 序列长度 × 模型层数成正比，靠 Gradient Checkpointing 可压数倍）与<b>推理引擎兼容性</b>（4-bit 底座若要直接推理，需引擎支持 NF4 反量化或合并后再量化到 FP8/INT4）。
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- 6.4 显存优化 -->
+          <section class="chapter-section" id="sft-mem">
+            <div class="section-header">
+              <div class="section-kicker">Section 6.4 · Memory &amp; Throughput</div>
+              <h2>显存与吞吐优化：常见微调配方一张表</h2>
+            </div>
+            <div class="topic-block">
+              <p>
+                综合运用 <strong>Activation Checkpointing</strong>、<strong>Paged Optimizer</strong>、<strong>4/8-bit 量化</strong>、<strong>CPU Offload</strong>、<strong>序列并行（Ulysses/Ring）</strong>、<strong>ZeRO/FSDP</strong>、<strong>Sequence Packing</strong> 与 <strong>动态 Batch（按长度分桶减少 Padding）</strong>，在有限 GPU 上榨干最高微调吞吐。下面是社区和论文里常见的“能跑起来”的配方面板：
+              </p>
+              <div class="table-wrap">
+                <table>
+                  <thead><tr><th>场景</th><th>方案</th><th>可训练参数</th><th>典型硬件</th><th>关键开关</th></tr></thead>
+                  <tbody>
+                    <tr><td>7B 快速实验</td><td>QLoRA（r=16, all-linear）</td><td>~0.5%</td><td>1×24GB 消费卡</td><td>GC + paged optimizer + 长度分桶</td></tr>
+                    <tr><td>7B 认真微调</td><td>LoRA（r=32~64, BF16）</td><td>~1%</td><td>1×80GB（或 2×48GB）</td><td>all-linear + packing + FlashAttention</td></tr>
+                    <tr><td>70B 领域适配</td><td>QLoRA（r=16~32）</td><td>~0.3%</td><td>2~4×80GB</td><td>FSDP/TP 分片 4-bit 底座 + GC</td></tr>
+                    <tr><td>7B 全参</td><td>Full FT（BF16）</td><td>100%</td><td>4~8×80GB</td><td>ZeRO-3/FSDP + GC + 梯度累积</td></tr>
+                    <tr><td>70B 全参</td><td>Full FT（BF16）</td><td>100%</td><td>32~64×80GB</td><td>ZeRO-3 + TP/PP + 大 Bucket</td></tr>
+                  </tbody>
+                </table>
+              </div>
+              <div class="callout callout-info">
+                <div class="callout-title">⚙️ AI Infra 视角</div>
+                <p>
+                  SFT 的吞吐瓶颈往往不在 GPU 算力，而在<strong>数据侧</strong>：动态拼 batch 的 CPU 预处理（应用 chat template、mask、packing）若放在 Python 单线程里，很容易撑爆 GPU 的步耗时。生产做法：提前离线 tokenize 并缓存为二进制分片，训练时只做 mmap 读取；长度分桶 + 动态 batch 让每步有效 Token 数稳定，避免“一长就爆”的锯齿显存。
+                </p>
+              </div>
+            </div>
+          </section>
+
+          <!-- 6.5 推理与 Agent 微调 -->
+          <section class="chapter-section" id="reasoning-agent-sft">
+            <div class="section-header">
+              <div class="section-kicker">Section 6.5 · Reasoning &amp; Agent SFT</div>
+              <h2>推理能力微调 与 工具/Agent 微调</h2>
+            </div>
+            <div class="topic-block">
+              <ul>
+                <li><strong>推理能力微调（CoT/Reasoning Distillation）</strong>：核心流水线是“强模型生成 → 验证器筛对 → 保留完整思维链 → 让学生模仿”。DeepSeek-R1 公开的实践是用约 <strong>80 万条</strong>经筛选的推理样本 SFT 蒸馏到 Qwen/Llama 1.5B~70B：小模型在 AIME 等数学基准上大幅反超同规模原版。要点：① 用可验证奖励（答案匹配/单元测试）把错误轨迹踢掉，<strong>绝不让训练数据里出现“想错但装对”的链</strong>；② 控制推理长度与格式终止符（<code>&lt;think&gt;...&lt;/think&gt;</code> 后紧跟答案）；③ 注意“模仿上限 ≈ 教师上限”，SFT 蒸馏能逼近但不能超越老师，要突破得靠 RL（第 07 章）。</li>
+                <li><strong>“过度思考”与格式塌缩</strong>：纯推理数据会让模型对简单问题也写几千字；工程上要混入适当比例的“短答案/直接答”样本，或在格式上限制思考预算。</li>
+                <li><strong>工具与 Agent 微调</strong>：定义清晰的 Function/Tool Schema（JSON Schema 参数、必填项、错误返回格式），构造包含多轮 <code>调用 → 沙盒执行结果回填 → 观察 → 错误恢复</code> 的完整轨迹，让模型学会规划子任务并遵守工具权限边界。2025 年的 Agent SFT 重点覆盖：多工具并行调用、失败重试与降级、长程多步任务（搜索/写代码/跑测试）、以及把工具返回当作“用户之外的另一类环境反馈”；训练数据常来自<strong>真实 Agent 在沙箱里的 rollout 日志</strong>（成功轨迹 + 失败后自愈轨迹），配合拒绝采样与脱敏。轨迹里的角色与 Loss Mask 规则同 6.1：tool_response 不算 Loss。</li>
+              </ul>
+            </div>
+          </section>
+
+          <!-- 6.6 遗忘控制 -->
+          <section class="chapter-section" id="forgetting">
+            <div class="section-header">
+              <div class="section-kicker">Section 6.6 · Catastrophic Forgetting</div>
+              <h2>持续学习与灾难性遗忘控制</h2>
+            </div>
+            <div class="topic-block">
+              <p>
+                领域微调不能以“把通用智商洗没了”为代价。核心手段：混入 5%~15% 通用数据做 <strong>Replay</strong>、使用 <strong>Adapter/LoRA 隔离</strong>不同业务技能、KL/L2 正则约束（例如向参考模型拉近：<code>β·KL(π_θ ‖ π_ref)</code>，或用“参数偏离惩罚”防止权重走太远）、分层解冻（只开高层）、早停；以及每次训练必跑<strong>通用能力回归测试</strong>（见 6.8）。研究上也验证了：<strong>模型合并在一定程度上也能“补回”被微调洗掉的能力</strong>（把微调后的权重与底座按比例线性插值/加权）。
+              </p>
+              <div class="callout callout-warm">
+                <div class="callout-title">⚠️ 对齐税（Alignment Tax）是同一件事的反面</div>
+                <p>
+                  微调/对齐通常会带来“领域涨分、通用略掉”的权衡——业界叫 alignment tax。控制方法本质上是同一套：数据要有覆盖度（别只喂窄领域）、学习率要小、步数要少、回归测试要硬。Narrow SFT 训太久时常见的现象是：<strong>基准分数没崩，但长对话/复杂指令的稳健性明显变差</strong>——这类退化只有靠系统化的回归评测才能发现。
+                </p>
+              </div>
+            </div>
+          </section>
+
+          <!-- 6.7 模型合并与蒸馏 -->
+          <section class="chapter-section" id="merging-distill">
+            <div class="section-header">
+              <div class="section-kicker">Section 6.7 · Merging &amp; Distillation</div>
+              <h2>模型合并与教师蒸馏</h2>
+            </div>
+            <div class="topic-block">
+              <ul>
+                <li><strong>模型合并（Model Merging）</strong>：无需重新训练，直接在权重空间融合多个专长模型（例如“代码专家 + 中文聊天专家”）。前提是这些模型<strong>同构且来自同一底座</strong>（权重空间可对齐）。常用方法：<strong>Linear Merge / Model Soup</strong>（直接加权平均，最朴素）、球面插值 <strong>SLERP</strong>（步长走球面大圆，更稳）、<strong>Task Arithmetic</strong>（任务向量 = 微调权重 − 底座权重，按系数相加）、解决符号冲突的 <strong>TIES Merging</strong>（trim 小值、elect 符号一致、disjoint merge）、随机丢弃冗余增量的 <strong>DARE</strong>、以及 <strong>LoRA Merge</strong>（多个 LoRA 适配器按权重合并回底座）。开源工具 mergekit 让这一切在消费卡上就能做；局限是合并不是“真融合”——能力冲突时会出现“两个都学了个七成”。</li>
+                <li><strong>知识蒸馏（Distillation）</strong>：包括 Logit 分布蒸馏（教师 soft label + 温度 T，见第 01 章公式）、中间 Feature 蒸馏、Sequence-level 合成数据蒸馏、On-policy 蒸馏（2025 年走红：学生自己生成，老师逐 Token 打分纠偏——用更少算力迁移推理能力）以及 Reasoning 思维链蒸馏（6.5 节）。同时警惕：学生容量不足导致的“蒸馏损耗”、教师偏差与幻觉的传播、以及教师输出受许可条款约束等现实问题。</li>
+              </ul>
+            </div>
+          </section>
+
+          <!-- 6.8 数据选择与评测导出 -->
+          <section class="chapter-section" id="sft-eval">
+            <div class="section-header">
+              <div class="section-kicker">Section 6.8 · Selection, Eval &amp; Export</div>
+              <h2>数据质量选择与微调评测导出</h2>
+            </div>
+            <div class="topic-block">
+              <ul>
+                <li><strong>数据选择的方法论</strong>：① 难度分层——太简单的样本贡献小、太难的样本（远超模型当前水平）噪声大，优先保留“跳一跳够得着”的中高难度样本（Instruction-Following Difficulty 类指标即为其量化）；② 多样性采样——用 Embedding 聚类覆盖率选样，防止 80% 数据都在问同一类问题；③ 去污染（对评测集做 n-gram 隔离）；④ 用 Reward Model / 强模型做质量打分过滤；⑤ 小数据量时做“少即是多”实验：用 1k/5k/20k 子集找拐点，避免盲目堆量。</li>
+                <li><strong>微调后的评测闭环</strong>：训练完在 Holdout 验证集上做：<strong>能力回归</strong>（通用知识/推理基准不得明显掉分）、<strong>格式与指令遵循</strong>（IFEval 类约束检查、模板一致性校验）、<strong>安全拒答</strong>（越狱/违规样本）、<strong>过拟合检测</strong>（训练 Loss 与验证 Loss 分离拐点、重复样本记忆检查）、以及线上灰度 A/B（胜率、采纳率、差评率）。</li>
+                <li><strong>导出与部署交接</strong>：LoRA 先合并回底座权重，统一导出为 <strong>safetensors</strong> 分片 + <code>config.json</code> + tokenizer 全套文件（词表/tokenizer.json/chat_template）+ generation 配置；校验 vLLM/SGLang 加载后的 chat template 与训练一致、生成停止符正确（配全 eos_token_id / stop_token_ids 列表，见第 03 章）；最后补一份 Model Card：数据来源、训练超参、评测结果、已知局限——这是后续第 11 章部署与回滚的依据。</li>
+              </ul>
+            </div>
+          </section>
+
+          <footer class="chapter-footer">
+            <div>
+              <strong>第六章完 · 监督微调与适配</strong>
+              <div style="font-size: 13px; color: var(--muted);">已覆盖知识图谱 06 分支全部 12 个模块、99 个核心知识点，并补充了 2025 年推理蒸馏、Agent 轨迹与 LoRA 实践细节</div>
+            </div>
+            <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+              <a class="btn-ghost" href="../05-pretraining/index.html">← 上一章：05 预训练与训练系统</a>
+              <a class="btn-ghost" href="../index.html">总目录</a>
+              <a class="btn-primary" href="../07-alignment/index.html">下一章：07 对齐、偏好与强化学习 →</a>
+            </div>
+          </footer>
+        </article>
+      </main>
+    </div>
+
+    <script src="../../static/handbook.js"></script>
+    <script>
+      (() => {
+        const pSlider = document.getElementById("sft-p-slider");
+        const modeEl = document.getElementById("sft-mode");
+
+        function update() {
+          const P = parseInt(pSlider.value, 10);
+          const mode = modeEl.value;
+          document.getElementById("sft-p-val").textContent = `${P} B`;
+
+          let baseGB = 0;
+          let optGB = 0;
+          if (mode === "full") {
+            baseGB = 2 * P;
+            optGB = 14 * P;
+          } else if (mode === "lora") {
+            baseGB = 2 * P;
+            optGB = 14 * (P * 0.015);
+          } else {
+            baseGB = 0.55 * P; // 4-bit + double quant overhead
+            optGB = 14 * (P * 0.015);
+          }
+
+          const tot = baseGB + optGB;
+          document.getElementById("sft-base-mem").textContent = `${baseGB.toFixed(1)} GB`;
+          document.getElementById("sft-opt-mem").textContent = `${optGB.toFixed(1)} GB`;
+          document.getElementById("sft-tot-mem").textContent = `${tot.toFixed(1)} GB`;
+          document.getElementById("sft-gpu-rec").textContent =
+            tot <= 20 ? "单张 24GB 消费卡可跑" : tot <= 70 ? "单张 80GB A100/H100 可跑" : `需 ${Math.ceil(tot / 70)} 张 80GB GPU 分布式微调`;
+        }
+
+        pSlider.addEventListener("input", update);
+        modeEl.addEventListener("change", update);
+        update();
+      })();
+    </script>
+  </body>
+</html>

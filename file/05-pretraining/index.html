@@ -1,0 +1,426 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      name="description"
+      content="第五章：预训练与训练系统——从训练超参数、BF16/FP8 混合精度、AdamW 显存账本，到 DP/ZeRO/FSDP/TP/PP/EP/CP 分布式并行、NCCL 与网络拓扑、激活重计算、FlashAttention、Loss Spike 稳定性、Checkpoint 容错与集群调度，附训练显存交互实验。"
+    />
+    <title>第五章：预训练与训练系统 | AI 大模型与 Infra 手册</title>
+    <link rel="stylesheet" href="../../static/handbook.css" />
+  </head>
+  <body>
+    <div class="reading-progress" aria-hidden="true">
+      <div class="reading-progress-bar" id="reading-progress-bar"></div>
+    </div>
+
+    <div class="mobile-bar">
+      <button class="btn-ghost" id="mobile-menu-btn" type="button">☰ 目录</button>
+      <strong>05 · 预训练与训练系统</strong>
+      <a class="btn-ghost" href="../index.html">总目录</a>
+    </div>
+
+    <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+
+    <div class="doc-shell">
+      <aside class="sidebar" id="sidebar" aria-label="章节目录">
+        <div class="sidebar-head">
+          <span class="chapter-badge">CHAPTER 05</span>
+          <h2 class="sidebar-title">预训练与训练系统</h2>
+          <p class="sidebar-sub">如何把千亿参数模型平稳、高效地跑在千卡/万卡集群上</p>
+        </div>
+
+        <div class="sidebar-search">
+          <input id="toc-filter" type="search" placeholder="筛选本章节小节..." aria-label="筛选本章节小节" />
+        </div>
+
+        <nav class="toc-nav">
+          <div class="toc-group"><a class="toc-link active" href="#hp-recipe"><span class="toc-num">5.1</span><span>训练目标与超参数</span></a></div>
+          <div class="toc-group"><a class="toc-link" href="#curriculum"><span class="toc-num">5.2</span><span>数据课程与采样</span></a></div>
+          <div class="toc-group"><a class="toc-link" href="#precision"><span class="toc-num">5.3</span><span>数值精度</span></a></div>
+          <div class="toc-group"><a class="toc-link" href="#optimizers"><span class="toc-num">5.4</span><span>优化器与显存账本</span></a></div>
+          <div class="toc-group"><a class="toc-link" href="#dist-parallel"><span class="toc-num">5.5</span><span>分布式并行策略</span></a></div>
+          <div class="toc-group"><a class="toc-link" href="#comm-net"><span class="toc-num">5.6</span><span>通信与网络</span></a></div>
+          <div class="toc-group"><a class="toc-link" href="#mem-compute-opt"><span class="toc-num">5.7</span><span>显存与计算优化</span></a></div>
+          <div class="toc-group"><a class="toc-link" href="#stability"><span class="toc-num">5.8</span><span>稳定性与损失曲线</span></a></div>
+          <div class="toc-group"><a class="toc-link" href="#ckpt"><span class="toc-num">5.9</span><span>Checkpoint 与弹性恢复</span></a></div>
+          <div class="toc-group"><a class="toc-link" href="#cluster"><span class="toc-num">5.10</span><span>集群调度与监控</span></a></div>
+          <div class="toc-group"><a class="toc-link" href="#cpt"><span class="toc-num">5.11</span><span>继续预训练与扩展</span></a></div>
+        </nav>
+
+        <div class="sidebar-foot">
+          <a class="btn-ghost" href="../index.html">← 章节目录</a>
+          <a class="btn-ghost" href="../../llm-lifecycle-mindmap.html">知识图谱</a>
+          <button class="btn-ghost" id="theme-toggle" type="button">☾ 深色模式</button>
+        </div>
+      </aside>
+
+      <main class="main-wrap">
+        <article class="doc-article">
+          <header class="hero-card">
+            <div class="hero-meta">
+              <span class="pill pill-accent">第 05 章 · Pretraining Systems</span>
+              <span class="pill">11 大模块 · 110+ 知识点 · 1 个交互实验</span>
+              <span class="pill">硬核分布式训练与集群工程</span>
+            </div>
+            <h1>第五章：预训练与训练系统</h1>
+            <p class="hero-lead">
+              训练一个 70B+ 模型就像指挥一支几千人的交响乐团连续演奏两个月：<strong>单卡装不下（显存墙）、单机算不完（算力墙）、机器之间同步慢（通信墙）、随时会有卡烧坏（稳定性与容错墙）</strong>。公开的经验数字是：Llama 3 405B 用 16,384 张 H100 跑了 54 天，期间经历数百次作业中断；DeepSeek-V3 用 2048 张 H800 跑出 2.788M GPU-hours，MFU 约 35%。本章拆解支撑万卡预训练的完整系统工程——从一支学习率到一条光模块。
+            </p>
+            <div class="hero-grid">
+              <div class="hero-stat">
+                <strong>核心公式</strong>
+                <span>总 GPU 数 = TP × PP × DP；混合精度 AdamW ≈ 16 Bytes/参数；训练 FLOPs ≈ 6ND</span>
+              </div>
+              <div class="hero-stat">
+                <strong>显存三本账</strong>
+                <span>静态权重/梯度/优化器状态 + 前向激活值 + 通信缓冲与碎片</span>
+              </div>
+              <div class="hero-stat">
+                <strong>核心指标</strong>
+                <span>MFU（算力利用率）、MBU（带宽利用率）、Tokens/s、Loss 曲线与梯度范数</span>
+              </div>
+              <div class="hero-stat">
+                <strong>2025+ 关键词</strong>
+                <span>FP8 训练 · ZeRO-3/FSDP2 · 序列并行 · 专家并行 · 异步 Checkpoint · Muon 优化器</span>
+              </div>
+            </div>
+          </header>
+
+          <!-- 5.1 训练目标与超参数 -->
+          <section class="chapter-section" id="hp-recipe">
+            <div class="section-header">
+              <div class="section-kicker">Section 5.1 · Objectives &amp; Hyperparameters</div>
+              <h2>训练目标与超参数：一份稳定的“预训练配方”长什么样</h2>
+              <p class="section-desc">预训练的目标函数极简（交叉熵），难的是把几十个超参数在“千卡跑两个月不翻车”的约束下配平。</p>
+            </div>
+            <div class="topic-block">
+              <ul>
+                <li><strong>目标函数</strong>：对打包好的定长序列做 Next-token 交叉熵（每个 Token 都算 Loss，详见第 01/03 章）；总损失偶尔加 Z-loss（见第 04 章）稳定数值。监控时换算成 Perplexity = exp(Loss) 更直观。</li>
+                <li><strong>Batch Tokens 与 Learning Rate Schedule</strong>：大模型常用数百万 Token 的超大 Global Batch（如 <strong>4M~16M Tokens</strong>），并用“Batch 预热”从小批量逐步放大（Llama 3 405B 一路放大到千万级）。学习率采用线性 <strong>Warmup</strong>（几百到几千步）后接 <strong>Cosine Decay</strong>（衰减到峰值的 0.1 倍）或更灵活的 <strong>WSD（Warmup-Stable-Decay）</strong>——WSD 在稳定期不衰减，允许随时切出分支做退火实验、发现新数据配比再复用主干，这正是多阶段退火（第 02 章）能低成本反复试验的前提。典型峰值学习率：8B 级 ~3e-4，70B 级 ~1.5e-4，405B 级 ~8e-5 —— 模型越大，学习率越小。</li>
+                <li><strong>AdamW 超参</strong>：<code>β₁ = 0.9，β₂ = 0.95</code>（大模型更常用 0.95 而非 0.999，对梯度噪声更敏感、收敛略快）、<code>eps = 1e-8</code>；权重衰减 <code>weight_decay ≈ 0.1</code> 防止权重无限膨胀；梯度裁剪 <code>max_norm ≈ 1.0</code> 防止偶发脏数据引发梯度爆炸。超参迁移靠 muP（第 01 章）——在 100M 模型上定好再等比放大。</li>
+                <li><strong>数据课程、长上下文阶段与 Checkpoint 游标同步</strong>：先通用语料打底（如 4K~8K 序列），中后期提权代码/数学，并插入 32K/128K 长文阶段（RoPE 缩放 + 长文档数据），最后进入高质量“退火”阶段；分布式断点续训时，数据游标、Replay 比例与随机种子必须与全局步数精确对齐（见 5.2）。</li>
+              </ul>
+              <div class="callout callout-warm">
+                <div class="callout-title">⚠️ 常见误区</div>
+                <p>
+                  “超参数照抄论文就能复现”——不行。<strong>最优 Batch/LR 与模型宽度、数据配比、序列长度强耦合</strong>：换一批数据或改词表，临界 batch（Critical Batch Size）就可能漂移；这就是为什么大团队宁可用 muP + 小规模代理实验来标定，也不盲目抄配置。
+                </p>
+              </div>
+            </div>
+          </section>
+
+          <!-- 5.2 数据课程与采样 -->
+          <section class="chapter-section" id="curriculum">
+            <div class="section-header">
+              <div class="section-kicker">Section 5.2 · Curriculum &amp; Sampling</div>
+              <h2>数据课程与采样：训练过程中的数据不是静止的</h2>
+            </div>
+            <div class="topic-block">
+              <ul>
+                <li><strong>多阶段数据混合</strong>：训练预算是分段切好的：早期广撒网（网页为主、4K 序列），中期加入长文/代码（32K 序列 + RoPE 放大），退火期切到最高质量的数学/代码/教材/合成数据子集——同一个“配方”，数据配比与序列长度随阶段变化。</li>
+                <li><strong>确定性采样与断点游标</strong>：万卡并行时每个 DP Rank 吃不同的数据分片，靠“全局步数 → 哈希到分片/偏移”的确定性映射保证可复现；重启后从 Checkpoint 里读回游标，一 Token 不重不漏。工程上常用“流式分片 + 内存缓冲 shuffle”，让随机性不至于破坏磁盘顺序读。</li>
+                <li><strong>长上下文阶段的细节</strong>：序列从 4K 拉到 32K/128K 时，Batch 里的 Token 数不变，但样本数大幅减少；同时注意力 FLOPs 占比上升，要用序列并行（CP）、RoPE 外推与长文数据配比一起配合（见 4.8 与 5.5）。</li>
+              </ul>
+            </div>
+          </section>
+
+          <!-- 5.3 数值精度 -->
+          <section class="chapter-section" id="precision">
+            <div class="section-header">
+              <div class="section-kicker">Section 5.3 · Numerical Precision</div>
+              <h2>数值精度：吞吐、稳定性和硬件能力之间的平衡</h2>
+              <p class="section-desc">每降低一倍比特数，显存与带宽至少减半、Tensor Core 吞吐往往翻倍——但数值稳定性是悬在头上的剑。</p>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>精度格式</th><th>比特位分配 (符号/指数/尾数)</th><th>动态范围与特点</th><th>工程应用</th></tr></thead>
+                <tbody>
+                  <tr><td><strong>FP32 / TF32</strong></td><td>1 / 8 / 23 (TF32 截尾数至10)</td><td>精度最高但显存与带宽开销最大</td><td>用于优化器 Master Weight 与累加器；TF32 加速 FP32 矩阵乘</td></tr>
+                  <tr><td><strong>BF16 (Brain Float16)</strong></td><td>1 / 8 / 7</td><td><strong>指数位与 FP32 相同</strong>，极难溢出，无需 Loss Scaling</td><td>现代 GPU (A100/H100) 预训练绝对主力</td></tr>
+                  <tr><td><strong>FP16</strong></td><td>1 / 5 / 10</td><td>动态范围窄，梯度极易下溢变 0 或溢出变 NaN</td><td>必须配合动态 Loss Scaling，老卡 (V100) 常用</td></tr>
+                  <tr><td><strong>FP8 (E4M3 / E5M2)</strong></td><td>1 / 4 / 3 或 1 / 5 / 2</td><td>H100/B200 算力翻倍！需分块缩放（Block-wise Scaling）与随机舍入（Stochastic Rounding）</td><td>DeepSeek-V3 等前沿千亿训练已全面落地；E4M3 用于前向权重/激活，E5M2 用于梯度</td></tr>
+                  <tr><td><strong>FP4 / MXFP4</strong></td><td>1 / 2 / 1 / 块级缩放</td><td>Blackwell 世代新格式，面向推理与微调</td><td>2025 年起旗舰开源权重（如 gpt-oss 系列）采用，推理显存再砍半</td></tr>
+                </tbody>
+              </table>
+            </div>
+            <div class="topic-block">
+              <p>
+                混合精度的核心套路是：<strong>前向/反向的矩阵乘用低精度（BF16/FP8），参数更新与累加用 FP32</strong>。DeepSeek-V3 的 FP8 方案值得抄作业：① 线性层权重用 128×128 块做 scaling、激活用 1×128 块；② 关键算子（LayerNorm、Softmax、优化器状态、Loss）保持高精度；③ 高精度累加器吸收低精度矩阵乘；④ 用随机舍入抑制舍入偏差累积——最终 FP8 训练效果与 BF16 持平，把 2048 卡 H800 的训练成本压到 557.6 万美元（第 01 章详解过这笔账）。
+              </p>
+              <div class="callout callout-info">
+                <div class="callout-title">⚙️ AI Infra 视角</div>
+                <p>
+                  精度选择是<strong>“三本账”联动</strong>：BF16→FP8 让权重/激活显存减半、带宽减半、算力翻倍——但在大模型里它更直接的收益是<strong>让通信（梯度 All-Reduce）减半</strong>，因为梯度也以 FP8 传输。代价是每块张量的量化 scaling 计算与精度检查点，工程复杂度显著上升；小团队用 BF16 就够，FP8 是“省出来的每一个小时都很贵”时才会上的优化。
+                </p>
+              </div>
+            </div>
+          </section>
+
+          <!-- 5.4 优化器与显存账本 -->
+          <section class="chapter-section" id="optimizers">
+            <div class="section-header">
+              <div class="section-kicker">Section 5.4 · Optimizers &amp; Memory Accounting</div>
+              <h2>优化器与显存账本：为什么 7B 模型训练需要上百 GB 显存？</h2>
+              <p class="section-desc">很多新手以为 7B 模型 FP16 只有 14GB，一张 24GB 显卡就能全参训练——实际上 <strong>AdamW 优化器状态比权重本身还重得多</strong>！</p>
+            </div>
+            <div class="topic-block">
+              <div class="formula-box">
+                <div class="formula-main">混合精度 AdamW 每参数静态显存 = 2B (BF16权重) + 2B (BF16梯度) + 12B (FP32 Master Weight + 一阶矩 m + 二阶矩 v) = 16 Bytes / 参数</div>
+                <div class="formula-note">
+                  AdamW 更新式：<code>m ← β₁m + (1−β₁)g</code>，<code>v ← β₂v + (1−β₂)g²</code>，<code>θ ← θ − lr · m̂/(√v̂ + ε) − lr·wd·θ</code>。其中 m、v、master weight 都要求 FP32（各 4 Bytes）——所以 7B 模型仅静态状态就需要 7B × 16 Bytes = <strong>112 GB</strong>，70B 需要 <strong>1.12 TB</strong>（都不含前向激活值与通信缓冲区）。
+                </div>
+              </div>
+              <div class="table-wrap">
+                <table>
+                  <thead><tr><th>显存账本条目</th><th>量级（每参数/每 Token）</th><th>关键变量</th><th>治理手段</th></tr></thead>
+                  <tbody>
+                    <tr><td>BF16 权重</td><td>2 Bytes/参数</td><td>参数总量 N</td><td>TP 切分、FSDP 分片、量化</td></tr>
+                    <tr><td>BF16 梯度</td><td>2 Bytes/参数</td><td>N</td><td>ZeRO-2、梯度累积（微批不必全存）</td></tr>
+                    <tr><td>优化器状态（FP32）</td><td>12 Bytes/参数</td><td>N</td><td>ZeRO-1/3、Offload 到 CPU、Muon 等新优化器</td></tr>
+                    <tr><td>前向激活值</td><td>∝ batch × seq × d × layers</td><td>序列长度、批量、层数</td><td>Activation Checkpointing、序列并行、小微批</td></tr>
+                    <tr><td>通信缓冲 + 碎片</td><td>数 GB 或更多</td><td>并行规模、bucket 大小</td><td>Bucket 调优、CUDA Graph、分配器调参</td></tr>
+                  </tbody>
+                </table>
+              </div>
+              <p>
+                除了经典的 AdamW，2024-2025 年优化器研究有实质进展：<strong>Muon</strong>（基于矩阵正交化更新的二阶近似思路，Kimi K2 等万亿模型已在大规模使用，报告优化器状态减半、样本效率提升）成为最受关注的新星；Lion、Adafactor、Shampoo 等则在特定规模探索中。但生产预训练的默认仍然是 AdamW——<strong>优化器的“账”好算，稳定性和生态是更贵的成本</strong>。
+              </p>
+            </div>
+
+            <!-- Interactive Lab: Training Memory Calculator -->
+            <div class="lab-card" id="lab-train-mem">
+              <div class="lab-head">
+                <span class="lab-title">🧪 交互实验：混合精度训练显存账本与 ZeRO 切分估算</span>
+                <span class="lab-badge">AI Infra 核心算账</span>
+              </div>
+              <div class="lab-controls">
+                <div class="control-item">
+                  <label><span>模型参数量</span><span id="tm-p-val">7 B</span></label>
+                  <input type="range" id="tm-p-slider" min="1" max="70" step="1" value="7" />
+                </div>
+                <div class="control-item">
+                  <label><span>数据并行度 (GPU 卡数)</span><span id="tm-gpu-val">8 卡</span></label>
+                  <input type="range" id="tm-gpu-slider" min="1" max="64" step="1" value="8" />
+                </div>
+                <div class="control-item">
+                  <label><span>ZeRO / FSDP 切分级别</span></label>
+                  <select id="tm-zero">
+                    <option value="0">DDP (不切分，每卡存全套 16N)</option>
+                    <option value="1">ZeRO-1 (只切优化器状态 12N)</option>
+                    <option value="2">ZeRO-2 (切优化器 + 梯度 14N)</option>
+                    <option value="3" selected>ZeRO-3 / FSDP (全切 16N/GPU)</option>
+                  </select>
+                </div>
+              </div>
+              <div class="lab-metrics">
+                <div class="metric-box">
+                  <div class="metric-label">单卡静态显存占用</div>
+                  <div class="metric-val" id="tm-per-gpu">-</div>
+                  <div class="metric-sub">不含前向激活值 Activation</div>
+                </div>
+                <div class="metric-box">
+                  <div class="metric-label">集群总静态显存</div>
+                  <div class="metric-val" id="tm-total">-</div>
+                  <div class="metric-sub">权重 + 梯度 + AdamW 状态</div>
+                </div>
+              </div>
+              <div class="metric-sub" id="tm-note" style="margin-top: 10px;"></div>
+            </div>
+          </section>
+
+          <!-- 5.5 分布式并行 -->
+          <section class="chapter-section" id="dist-parallel">
+            <div class="section-header">
+              <div class="section-kicker">Section 5.5 · Distributed Parallelism</div>
+              <h2>分布式训练：3D / 4D 并行把超大模型拆到集群中</h2>
+              <p class="section-desc">所有并行策略都围绕一个恒等式组织：<strong>总 GPU 数 = TP × PP × DP</strong>（MoE 再加 EP、长文再加 CP）。选型取决于“哪条链路的通信最便宜”。</p>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>并行维度</th><th>切分对象</th><th>通信原语与时机</th><th>适用拓扑</th></tr></thead>
+                <tbody>
+                  <tr><td><strong>DP / ZeRO / FSDP</strong></td><td>切分 Batch 数据（ZeRO-1/2/3 进一步切分优化器/梯度/权重）</td><td>All-Reduce（或 Reduce-Scatter + All-Gather）</td><td>跨机 RDMA 网络即可扩展</td></tr>
+                  <tr><td><strong>Tensor Parallel (TP)</strong></td><td>把单层内的矩阵乘（QKV、FFN）按行/列切开</td><td>每层前向和反向都要做 2 次 All-Reduce，极度频繁</td><td><strong>必须限制在单机 8 卡 NVLink 内</strong></td></tr>
+                  <tr><td><strong>Pipeline Parallel (PP)</strong></td><td>把模型的 80 层按层数切给不同机器（卡1算1-20层，卡2算21-40层）</td><td>点对点 Send/Recv 传递激活值，需 1F1B / DualPipe 减少气泡（Bubble）</td><td>适合跨节点低带宽互联</td></tr>
+                  <tr><td><strong>Expert Parallel (EP)</strong></td><td>把 MoE 的不同专家分到不同卡上</td><td>All-to-All 分发与回收 Token</td><td>依赖高带宽低延迟互联</td></tr>
+                  <tr><td><strong>Context / Sequence Parallel (CP/SP)</strong></td><td>把超长序列（如 128K）沿序列长度维度切分到多卡</td><td>Ring Attention 或 Ulysses All-to-All</td><td>长上下文训练刚需</td></tr>
+                </tbody>
+              </table>
+            </div>
+            <div class="topic-block">
+              <ul>
+                <li><strong>ZeRO 三阶段的内存算术</strong>：每参数 16 Bytes 静息状态（见上节公式），ZeRO-1 只切 12B 的优化器状态、ZeRO-2 再切 2B 梯度、ZeRO-3/FSDP 连 2B 权重也切——单卡静态显存从 16N 降到约 16N/DP。代价是 ZeRO-3 前向/反向时要 All-Gather 参数、反向要 Reduce-Scatter 梯度，<strong>通信量随切分粒度上升</strong>；实践中常配合“梯度累积 + 大 Bucket + 计算/通信 Overlap”把开销藏掉。2024 年后 FSDP2（per-parameter 分片，PyTorch 原生）成为 Dense 大模型的主流实现。</li>
+                <li><strong>3D 并行的典型配置</strong>：以 Llama 3 405B 为例，16,384 张 H100 的组织方式是 TP=8（单机内）、PP=16（跨机）、其余做 DP=128——“机内走 NVLink 扛最频的 TP 通信，机间走 IB 做较稀的 PP 点对点与 DP 梯度同步”。这就是“3D/4D 并行”的本质：<strong>按通信带宽从高到低，匹配需要频率从高到低的通信模式</strong>。</li>
+                <li><strong>流水线气泡</strong>：PP 的经典问题是“后面的 stage 等前面的 stage”，气泡比例约 <code>(p−1)/(m+p−1)</code>（p 为 stage 数，m 为微批数）——靠把全局 batch 切成更多微批（micro-batch）、1F1B 调度（一前向一反向交替）以及 2024 年的 Zero-Bubble / DualPipe（用双向流水线把气泡压近于零，DeepSeek-V3 使用）来缓解。</li>
+                <li><strong>为什么不直接用 DP</strong>：DP 是“最省心”的并行（每卡一份完整模型），但 16N 的静息显存不允许 70B 单卡放得下；TP 省显存但通信最凶（每层两次 All-Reduce）；PP 通信最少但引入气泡。真实的万卡训练是这道“通信 × 显存 × 气泡”三元方程的工程解。</li>
+              </ul>
+            </div>
+          </section>
+
+          <!-- 5.6 通信与网络 -->
+          <section class="chapter-section" id="comm-net">
+            <div class="section-header">
+              <div class="section-kicker">Section 5.6 · Communication &amp; Networking</div>
+              <h2>通信与网络：大规模训练通常受通信而非算力限制</h2>
+            </div>
+            <div class="topic-block">
+              <ul>
+                <li><strong>硬件互联金字塔</strong>：卡内 HBM 带宽（~3.35 TB/s on H100） &gt; 机内 <strong>NVLink / NVSwitch</strong>（H100 代约 900 GB/s 双向 / 单卡；Blackwell 代 NVLink 5 约 1.8 TB/s） &gt; 机间 <strong>InfiniBand NDR（400 Gb/s ≈ 50 GB/s 每端口）/ RoCE v2 RDMA</strong> &gt; 普通以太网。每跨一层，带宽掉一个数量级——所以并行策略的“通信频率”必须和对齐的互联层级一致。</li>
+                <li><strong>NCCL 集合通信原语</strong>：<code>All-Reduce</code>（等价于 <code>Reduce-Scatter</code> + <code>All-Gather</code>）用于同步梯度；<code>All-to-All</code> 用于 MoE 路由与 Ulysses 序列并行；<code>All-Gather / Reduce-Scatter</code> 是 ZeRO/FSDP 的日常。Ring All-Reduce 的通信量约 <code>2(N−1)/N × M</code>（M 为梯度字节数）——基本与卡数无关，这也是 DP 可扩展的关键；跨节点大集群常用树形/分层算法（先机内、再机间）。</li>
+                <li><strong>通信与计算重叠（Overlap）</strong>：不等整层或整网算完再通信，而是利用多 CUDA Stream，在算第 L 层的反向传播时，后台异步同步第 L+1 层的梯度（配合 Bucket 通信桶），把通信时间藏在计算背后；EP 的 All-to-All 用两段式 dispatch-combine 与计算交错。</li>
+                <li><strong>网络拓扑与无损网络</strong>：经典方案是“脊叶（Spine-Leaf）Fat-Tree + 按 Rail 对齐放置”，保证任意两卡间最多跳数低、带宽共享少；IB 靠硬件信用流控天然无损，RoCE v2 要在以太网上用 PFC（优先级流控）+ ECN（拥塞通知）+ DCQCN 调出无损——这也是很多团队宁可贵价买 IB 的原因。排障工具：<code>ib_write_bw</code> 测带宽、<code>nccl-tests</code> 测集合通信、<code>NCCL_DEBUG=INFO</code> 看拓扑。</li>
+              </ul>
+              <div class="callout callout-warm">
+                <div class="callout-title">⚠️ 常见误区</div>
+                <p>
+                  “集群的瓶颈总是 GPU 算力”——大规模训练中最常见的真实故障是<strong>网络慢、丢包、慢节点（straggler）</strong>：一张卡的计算变慢会让所有卡在 All-Reduce 上干等，直观表现是 MFU 整体下滑。所以真实的训练监控里，<strong>每张卡的步时（step time）分布</strong>和网络重传/PFC pause 计数，比“总 Loss”更早暴露问题。
+                </p>
+              </div>
+            </div>
+          </section>
+
+          <!-- 5.7 显存与计算优化 -->
+          <section class="chapter-section" id="mem-compute-opt">
+            <div class="section-header">
+              <div class="section-kicker">Section 5.7 · Memory &amp; Compute Optimization</div>
+              <h2>显存与计算优化：让模型放得下且跑得快</h2>
+            </div>
+            <div class="topic-block">
+              <ul>
+                <li><strong>Activation Checkpointing（激活重计算）</strong>：前向传播时不保存中间层的全部激活值，只保存关键检查点，反向传播用到时再临时重算一遍——用约 33% 的额外计算（前向重算）换取 70%+ 的激活显存节省。2024 年后还出现“选择性重计算”（只重算最占内存的注意力层）与“重计算卸载”，把算力-显存曲线再拉平一档。</li>
+                <li><strong>FlashAttention &amp; 算子融合 / CUDA &amp; Triton Kernel</strong>：把 QKᵀ、softmax、乘 V 融合成一次 SRAM（片上高速缓存）内完成的分块计算，不把 O(L²) 的注意力矩阵写回 HBM——显存从 O(L²) 降到 O(L)，速度提升数倍；再叠加 RMSNorm+Residual、SwiGLU 等融合 kernel，把“多次读写 HBM 的小算子”合并成一个高速 Kernel。用 <strong>CUDA Graph</strong> 消除 Python CPU Launch 开销。</li>
+                <li><strong>CPU / NVMe Offload &amp; 内存池碎片治理</strong>：显存实在不够时把部分优化器状态卸载到主机内存（ZeRO-Offload），甚至参数分片落到 NVMe；同时调优 PyTorch Caching Allocator（<code>PYTORCH_CUDA_ALLOC_CONF</code>）防止显存碎片 OOM。Offload 会受 PCIe ~64 GB/s（Gen5）的带宽限制，适合“显存极缺但计算有余”的场景。</li>
+                <li><strong>重计算 + 融合 + 并行的组合效益</strong>：这些技术不是互斥的——典型 70B 训练配方 = BF16 + FlashAttention + 选择性激活重计算 + ZeRO-3/FSDP + TP=8 + PP=16 + 通信 Overlap，最终把单卡 MFU 做到 40% 左右已经是很健康的水平。</li>
+              </ul>
+            </div>
+          </section>
+
+          <!-- 5.8 稳定性与损失曲线 -->
+          <section class="chapter-section" id="stability">
+            <div class="section-header">
+              <div class="section-kicker">Section 5.8 · Stability &amp; Loss Curve</div>
+              <h2>稳定性与损失曲线：训练不是“跑起来”，而是“活着到终点”</h2>
+            </div>
+            <div class="topic-block">
+              <ul>
+                <li><strong>Loss Spike 与 NaN 排查</strong>：监控系统持续盯三个信号：Loss 尖峰、Gradient Norm 暴涨、参数范数异常。发现 Spike 后的标准动作：① 定位到具体数据切片（是否有毒数据/格式错误）；② 从最近的健康 Checkpoint <strong>回滚</strong>并跳过该切片；③ 临时降低学习率或提高梯度裁剪阈值重启。Chebyshev 式“每隔一段时间重置 Adam 二阶矩”等技巧也会被用于救火。</li>
+                <li><strong>数值稳定性设计</strong>：QK-Norm、Z-loss、FP32 累加、Router FP32（MoE）、logit softcap——前面章节讲过的结构“防抖”手段，本质都是给万卡训练买保险：一次 Loss 崩坏可能烧掉几万美元。</li>
+                <li><strong>静默数据损坏（SDC）</strong>：GPU 偶发的“算错了但没报错”（ECC 纠正不了、电压/温度导致的位翻转）会污染梯度却不留痕迹。实践上用 DCGM 采集 Xid/ECC 计数、定期做全网健康检查（如 microbenchmark 与校验和），发现问题卡就隔离换掉——这也是“弹性训练”必须存在的原因。</li>
+              </ul>
+            </div>
+          </section>
+
+          <!-- 5.9 Checkpoint 与弹性恢复 -->
+          <section class="chapter-section" id="ckpt">
+            <div class="section-header">
+              <div class="section-kicker">Section 5.9 · Checkpoint &amp; Fault Tolerance</div>
+              <h2>Checkpoint 与弹性恢复：把“必然发生的故障”变成“几分钟的空闲”</h2>
+            </div>
+            <div class="topic-block">
+              <ul>
+                <li><strong>故障是常态</strong>：万卡规模下公开经验是平均每几小时就有一次节点级故障（掉卡、IB 链路抖动、ECC 报错、电源/散热事件）；Llama 3 405B 的 54 天预训练报告了数百次作业中断。因此容错的单位不是“天”，而是“分钟级恢复”。</li>
+                <li><strong>Checkpoint 的格式与内容</strong>：权重用 <code>safetensors</code>（零拷贝 mmap、防 pickle 注入），分布式场景用 Torch DCP / Megatron 分片格式；<strong>必须一并保存</strong>的不只是权重：优化器状态、学习率调度步数、数据游标、随机数状态、ZeRO 分片元数据。一套 70B 级的“完整训练态”约 <code>70B × 14~16 B ≈ 1 TB</code> 量级，存 3~5 份历史 + 每个都要写入分布式存储——<strong>Checkpoint 存储与带宽是集群容量规划里的常客</strong>。</li>
+                <li><strong>异步分片写入</strong>：同步写 Checkpoint 会让所有卡停住几分钟甚至十几分钟。现代框架做“异步 Checkpoint”：先把显存快照复制到 CPU 内存/独立进程，GPU 立即继续训练，后台分片写到 S3/分布式文件系统；<strong>写失败不影响训练</strong>，但下一次保存要确认上次完整落盘。保存频率常见 30 分钟~数小时，取决于“单次保存开销”与“故障时回滚重算成本”的平衡。</li>
+                <li><strong>弹性训练</strong>：调度层检测到故障后，重新拉起作业并自动剔除坏节点、换入热备节点；各 Rank 从共享存储拉回分片 Checkpoint，重建通信组（NCCL communicator）继续跑。Fine-grained 场景下结合“热备冗余节点”可以把恢复时间压到分钟级。</li>
+              </ul>
+            </div>
+          </section>
+
+          <!-- 5.10 集群调度与监控 -->
+          <section class="chapter-section" id="cluster">
+            <div class="section-header">
+              <div class="section-kicker">Section 5.10 · Cluster Scheduling &amp; Monitoring</div>
+              <h2>集群调度与训练监控：看得见，才能撑得住</h2>
+            </div>
+            <div class="topic-block">
+              <ul>
+                <li><strong>Slurm / Kubernetes（Volcano/Kueue）</strong>：提供拓扑感知放置（尽量把同一作业放在同一台 Spine/Leaf 交换机下）、队列配额、抢占与存储高吞吐预热；训练大作业需要 Gang Scheduling（整组同时起步，避免只起一半 worker 的“半死作业”）与优雅驱逐（给 Preempt 任务留保存窗口）。</li>
+                <li><strong>核心监控指标</strong>：除了 Loss 曲线，Infra 工程师紧盯 <strong>Tokens/s</strong>、<strong>MFU（Model FLOPs Utilization，算力利用率）</strong>、<strong>MBU（显存带宽利用率）</strong>、每卡步时分布（找 straggler）、NVLink/IB 丢包率、PFC pause、GPU ECC/Xid 错误、显存碎片与 OOM 事件、DataLoader 吞吐与磁盘等待。</li>
+                <li><strong>可观测性栈</strong>：Prometheus + Grafana + DCGM Exporter 做 GPU 节点监控；WandB/TensorBoard 记 Loss 与 LR；Profiler（nsys、PyTorch Profiler、NCCL trace）定位算子级瓶颈；日志与指标按作业 ID 聚合，故障时可一键回放“从哪个节点开始慢的”。</li>
+              </ul>
+            </div>
+          </section>
+
+          <!-- 5.11 继续预训练与扩展 -->
+          <section class="chapter-section" id="cpt">
+            <div class="section-header">
+              <div class="section-kicker">Section 5.11 · Continued Pretraining</div>
+              <h2>继续预训练与扩展（CPT）：站在便宜 90% 的起点上</h2>
+            </div>
+            <div class="topic-block">
+              <p>
+                从零预训练一个 70B 动辄数千万美元、两个月；<strong>Continued Pretraining（CPT）</strong>在强力 Base 模型上接着训，只花 1%~10% 的算力就能换来领域适配、超长上下文、多语种或模态扩展。四条经典场景与配方：
+              </p>
+              <ul>
+                <li><strong>领域自适应（Domain-adaptive）</strong>：医疗/金融/法律/代码专有语料 1B~100B Token 量级，学习率为原预训练的 10%~30%，训 1~3 个 epoch；必须混入 <strong>5%~15% 通用数据 Replay</strong> 防止灾难性遗忘，并在通用评测集上做“回退监控”。</li>
+                <li><strong>长上下文扩展（Long-context）</strong>：RoPE base 放大 / YaRN + 长文档语料（书籍、代码仓、长对话）+ 逐步拉长序列（8K→32K→128K），学习率退火；完成后必须用 RULER 类基准验证“有效长度”（第 04 章）。</li>
+                <li><strong>多语种扩充</strong>：低资源语言语料 + 词表扩展（沿用第 03 章“均值初始化 + 冻结主干再解冻”套路）+ 回放原语言数据防止中英能力回退。</li>
+                <li><strong>中期训练 / 退火（Mid-training）</strong>：在 SFT 之前插入的高质量数据退火阶段——本质就是一次“短而精”的 CPT，用数学/代码/教材/合成数据 + 学习率衰减把 Base 能力再拔高一档；2024 年后几乎所有开源旗舰（Llama 3、Qwen2.5、DeepSeek-V3）都把这一步作为标准配方。</li>
+              </ul>
+              <div class="callout callout-warm">
+                <div class="callout-title">⚠️ 常见误区</div>
+                <ul>
+                  <li>“领域 CPT 语料越纯越好”——纯领域数据会让模型在通用任务上掉分，正式配方必须配 Replay 与回归评测。</li>
+                  <li>“CPT 能替代 RAG”——CPT 改变的是模型内在知识（有遗忘风险、更新慢）；高频变更的知识仍应走检索。</li>
+                </ul>
+              </div>
+            </div>
+          </section>
+
+          <footer class="chapter-footer">
+            <div>
+              <strong>第五章完 · 预训练与训练系统</strong>
+              <div style="font-size: 13px; color: var(--muted);">已覆盖知识图谱 05 分支全部 12 个模块、101 个核心知识点，并补充了 FP8、FSDP2、Muon、异步 Checkpoint 等工程细节</div>
+            </div>
+            <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+              <a class="btn-ghost" href="../04-architecture/index.html">← 上一章：04 模型架构</a>
+              <a class="btn-ghost" href="../index.html">总目录</a>
+              <a class="btn-primary" href="../06-sft/index.html">下一章：06 监督微调与适配 →</a>
+            </div>
+          </footer>
+        </article>
+      </main>
+    </div>
+
+    <script src="../../static/handbook.js"></script>
+    <script>
+      (() => {
+        const pSlider = document.getElementById("tm-p-slider");
+        const gSlider = document.getElementById("tm-gpu-slider");
+        const zSel = document.getElementById("tm-zero");
+        const noteEl = document.getElementById("tm-note");
+
+        function update() {
+          const P = parseInt(pSlider.value, 10); // Billion
+          const G = parseInt(gSlider.value, 10);
+          const Z = parseInt(zSel.value, 10);
+
+          document.getElementById("tm-p-val").textContent = `${P} B`;
+          document.getElementById("tm-gpu-val").textContent = `${G} 卡`;
+
+          let perGpuGB = 0;
+          if (Z === 0) perGpuGB = 16 * P;
+          else if (Z === 1) perGpuGB = 4 * P + (12 * P) / G;
+          else if (Z === 2) perGpuGB = 2 * P + (14 * P) / G;
+          else perGpuGB = (16 * P) / G;
+
+          document.getElementById("tm-per-gpu").textContent = `${perGpuGB.toFixed(1)} GB`;
+          document.getElementById("tm-total").textContent = `${(perGpuGB * G).toFixed(0)} GB`;
+
+          const fits80 = perGpuGB <= 80;
+          noteEl.textContent =
+            `▸ 当前单卡静态显存 ${perGpuGB.toFixed(1)} GB ${fits80 ? "（80GB 单卡放得下静态状态）" : "（已超 80GB 单卡上限）"}——注意这只是"静息体重"：` +
+            `还要加前向激活值（与 batch × 序列长度 × 层数成正比，靠 Activation Checkpointing 压缩数倍）以及通信缓冲与显存碎片。` +
+            `经验上真实训练请再留 20~40GB 余量，或用 ZeRO-3/FSDP 继续切分；ZeRO-1→3 每升一级省显存，也每升一级多一轮 All-Gather/Reduce-Scatter 通信。`;
+        }
+
+        pSlider.addEventListener("input", update);
+        gSlider.addEventListener("input", update);
+        zSel.addEventListener("change", update);
+        update();
+      })();
+    </script>
+  </body>
+</html>

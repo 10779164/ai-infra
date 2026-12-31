@@ -1,0 +1,226 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="共享平台（贯穿 L1-L5）：集群调度与多租户配额（K8s/Slurm/Volcano/Kueue）、数据与镜像加速、模型仓库与实验管理、全栈可观测性、自动化故障自愈、安全治理与 FinOps 成本优化。" />
+    <title>共享平台 | AI Infra 分层技术栈</title>
+    <link rel="stylesheet" href="../../../static/handbook.css" />
+  </head>
+  <body>
+    <div class="reading-progress" aria-hidden="true"><div class="reading-progress-bar" id="reading-progress-bar"></div></div>
+    <div class="mobile-bar">
+      <button class="btn-ghost" id="mobile-menu-btn" type="button">☰ 目录</button>
+      <strong>共享平台 · Shared Platform</strong>
+      <a class="btn-ghost" href="../index.html">技术栈</a>
+    </div>
+    <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+
+    <div class="doc-shell">
+      <aside class="sidebar" id="sidebar" aria-label="章节目录">
+        <div class="sidebar-head">
+          <span class="chapter-badge" style="background:var(--warm-soft);color:var(--warm);">CROSS-LAYER · PLATFORM</span>
+          <h2 class="sidebar-title">共享平台</h2>
+          <p class="sidebar-sub">贯穿 L1–L5：把昂贵的 GPU 集群变成多人共享、高可用、可计费的工程平台</p>
+        </div>
+        <div class="sidebar-search"><input id="toc-filter" type="search" placeholder="筛选本章节小节..." aria-label="筛选本章节小节" /></div>
+        <nav class="toc-nav">
+          <div class="toc-group"><a class="toc-link active" href="#why-platform"><span class="toc-num">P.1</span><span>为什么需要共享平台</span></a></div>
+          <div class="toc-group"><a class="toc-link" href="#scheduling"><span class="toc-num">P.2</span><span>集群调度与资源池化</span></a></div>
+          <div class="toc-group"><a class="toc-link" href="#assets"><span class="toc-num">P.3</span><span>镜像、模型与数据底座</span></a></div>
+          <div class="toc-group"><a class="toc-link" href="#observability"><span class="toc-num">P.4</span><span>全栈可观测性</span></a></div>
+          <div class="toc-group"><a class="toc-link" href="#self-healing"><span class="toc-num">P.5</span><span>故障自愈与节点生命周期</span></a></div>
+          <div class="toc-group"><a class="toc-link" href="#security-finops"><span class="toc-num">P.6</span><span>多租户安全与 FinOps</span></a></div>
+          <div class="toc-group"><a class="toc-link" href="#dev-exp"><span class="toc-num">P.7</span><span>研发体验与 MLOps 闭环</span></a></div>
+        </nav>
+        <div class="sidebar-foot">
+          <a class="btn-ghost" href="../index.html">← 技术栈</a>
+          <a class="btn-ghost" href="../../index.html">总目录</a>
+          <button class="btn-ghost" id="theme-toggle" type="button">☾ 深色模式</button>
+        </div>
+      </aside>
+
+      <main class="main-wrap">
+        <article class="doc-article">
+          <header class="hero-card">
+            <div class="hero-meta">
+              <span class="pill" style="background:var(--warm-soft);color:var(--warm);border-color:transparent;">Cross-Layer · Shared Platform</span>
+              <span class="pill">7 个模块 · 1 个交互实验</span>
+              <span class="pill">贯穿 L1 到 L5 的公共底座</span>
+            </div>
+            <h1>共享平台（Shared Platform）</h1>
+            <p class="hero-lead">
+              在架构图右侧，有一根竖条把 <strong>L1 到 L5</strong> 全部串联起来，这就是<strong>共享平台</strong>。
+              如果说 L1–L5 解决的是“单个任务怎么跑得快”，共享平台解决的就是：<strong>几十个团队、几百个训练与推理作业、上万张 GPU 混跑在同一套基础设施上，如何做到公平调度、秒级拉起、自动排障、安全隔离且不浪费一分钱算力？</strong>
+            </p>
+            <div class="hero-grid">
+              <div class="hero-stat"><strong>资源调度</strong><span>Gang Scheduling、拓扑感知、配额与潮汐抢占</span></div>
+              <div class="hero-stat"><strong>全栈观测</strong><span>从 GPU 温度/Xid 到 MFU/TTFT 一屏打通</span></div>
+              <div class="hero-stat"><strong>工程效能</strong><span>镜像加速、模型仓库、自动自愈与 FinOps 账单</span></div>
+            </div>
+          </header>
+
+          <section class="chapter-section" id="why-platform">
+            <div class="section-header">
+              <div class="section-kicker">Section P.1 · Cross-Layer Glue</div>
+              <h2>为什么共享平台必须贯穿 L1–L5？</h2>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>对接层级</th><th>共享平台向下/横向提供的能力</th><th>没有平台时的典型痛点</th></tr></thead>
+                <tbody>
+                  <tr><td><strong>对接 L1 硬件</strong></td><td>资产管理、机柜/交换机拓扑建模、功耗与健康巡检</td><td>作业跨机柜随机分布，IB 跨 Spine 拥塞</td></tr>
+                  <tr><td><strong>对接 L2 驱动/OS</strong></td><td>统一节点镜像、GPU Operator、驱动灰度升级与隔离</td><td>每台机器驱动版本不一致，上线即报错</td></tr>
+                  <tr><td><strong>对接 L3 算子/通信</strong></td><td>采集 DCGM/NCCL 指标、自动触发 nccl-tests 巡检</td><td>出现慢节点或带宽降级无人察觉</td></tr>
+                  <tr><td><strong>对接 L4 框架</strong></td><td>标准化训练镜像、PyTorch/Ray/Slurm 运行环境托管</td><td>算法同学花半周配环境、装依赖</td></tr>
+                  <tr><td><strong>对接 L5 系统</strong></td><td>作业生命周期托管、弹性扩缩容、AI 网关、评测与发布</td><td>手动 SSH 启停任务，半夜掉卡无人拉起</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </section>
+
+          <section class="chapter-section" id="scheduling">
+            <div class="section-header">
+              <div class="section-kicker">Section P.2 · Scheduling &amp; Resource Pooling</div>
+              <h2>集群调度与资源池化：K8s vs Slurm</h2>
+              <p class="section-desc">大模型调度不是“找一台有空卡的机器塞进去”那么简单，必须同时解决成组调度、拓扑亲和与多租户公平性。</p>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>调度器</th><th>核心优势</th><th>短板与演进</th></tr></thead>
+                <tbody>
+                  <tr><td><strong>Slurm</strong></td><td>原生 HPC 基因，百万核级低延迟调度，对裸金属/大规模预训练极稳</td><td>对在线推理服务、弹性扩缩容与云原生生态支持较弱</td></tr>
+                  <tr><td><strong>Kubernetes + Volcano / Kueue</strong></td><td>云原生统一底座，一套集群同时跑训练、推理、数据处理与 Web 服务</td><td>原生调度器缺成组调度与拓扑感知，需配合 Volcano/Kueue/Koordinator</td></tr>
+                  <tr><td><strong>Ray（任务编排层）</strong></td><td>细粒度 Actor 调度，适合 RL 训推一体（verl）与分布式数据清洗</td><td>通常作为上层编排跑在 K8s（KubeRay）或 Slurm 之上</td></tr>
+                </tbody>
+              </table>
+            </div>
+            <div class="topic-block">
+              <ul>
+                <li><strong>成组调度（Gang Scheduling）</strong>：一个 64 卡训练作业要么 64 张卡同时就绪，要么一张也不占，防止多个大作业各自抢到一半卡后<strong>死锁互等</strong>。</li>
+                <li><strong>拓扑感知调度（Topology-Aware Scheduling）</strong>：尽量把同一个训练作业的节点调度到同一台 Leaf 交换机或同一个 NVLink 超节点域内，减少跨 Spine 跳数。</li>
+                <li><strong>潮汐混部与借用抢占（Quota &amp; Preemption）</strong>：推理流量白天高、夜间低；共享平台在夜间把闲置推理卡自动借给离线训练/批量评测（低优先级队列），白天流量回来时触发优雅抢占（先存 Checkpoint 再让出卡），把全集群利用率从 40% 拉到 75%+。</li>
+                <li><strong>碎片整理（Bin-packing）</strong>：小卡任务（1卡/2卡）优先往已有零散占用的节点紧凑装箱，把整机 8 卡留给大训练作业。</li>
+              </ul>
+
+              <div class="lab-card">
+                <div class="lab-head"><span class="lab-title">🧪 交互实验：潮汐混部与集群利用率收益模拟器</span><span class="lab-badge">平台价值算账</span></div>
+                <div class="lab-controls">
+                  <div class="control-item"><label><span>集群总卡数 (H100)</span><span id="pl-g-val">512</span></label><input type="range" id="pl-g" min="64" max="4096" step="64" value="512" /></div>
+                  <div class="control-item"><label><span>推理白天峰值占比</span><span id="pl-inf-val">50%</span></label><input type="range" id="pl-inf" min="20" max="80" step="5" value="50" /></div>
+                  <div class="control-item"><label><span>夜间闲置回收比例</span><span id="pl-rec-val">70%</span></label><input type="range" id="pl-rec" min="0" max="90" step="5" value="70" /></div>
+                </div>
+                <div class="lab-metrics">
+                  <div class="metric-box"><div class="metric-label">静态隔离日均有效卡时</div><div class="metric-val" id="pl-static">-</div><div class="metric-sub">推理夜间低谷（假设 35% 负载）白白闲置</div></div>
+                  <div class="metric-box"><div class="metric-label">潮汐混部日均有效卡时</div><div class="metric-val" id="pl-mixed">-</div><div class="metric-sub">夜间闲置卡借给离线训练/评测</div></div>
+                  <div class="metric-box"><div class="metric-label">等效免费新增 GPU</div><div class="metric-val" id="pl-gain">-</div><div class="metric-sub">按 24h 满载折算</div></div>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <section class="chapter-section" id="assets">
+            <div class="section-header">
+              <div class="section-kicker">Section P.3 · Images, Models &amp; Data</div>
+              <h2>镜像、模型与数据加速底座</h2>
+            </div>
+            <div class="topic-block">
+              <ul>
+                <li><strong>超大容器镜像加速</strong>：带 CUDA + PyTorch + FlashAttention 的镜像动辄 15~30 GB，千节点同时拉取会直接打爆镜像仓库。平台通过 <strong>P2P 分发（Dragonfly / Kraken）</strong>、<strong>按需懒加载（Nydus / eStargz）</strong> 与节点本地镜像预热，把启动时间从 10 分钟压到 20 秒内。</li>
+                <li><strong>统一模型与数据集仓库（Model Registry）</strong>：类似企业内部版 HuggingFace，管理权重版本、Safetensors 校验、血缘（由哪份数据/哪次实验产出）与权限审批；结合本地 NVMe 缓存加速推理冷启动。</li>
+                <li><strong>数据湖与分布式缓存层</strong>：通过 JuiceFS / Alluxio / 3FS 等把对象存储包装成高吞吐 POSIX 文件系统，为训练 Dataloader 提供毫秒级随机读和近线速顺序读。</li>
+              </ul>
+            </div>
+          </section>
+
+          <section class="chapter-section" id="observability">
+            <div class="section-header">
+              <div class="section-kicker">Section P.4 · Full-Stack Observability</div>
+              <h2>全栈可观测性：一屏打通 L1 到 L5</h2>
+            </div>
+            <div class="topic-block">
+              <ul>
+                <li><strong>指标（Metrics）</strong>：Prometheus / VictoriaMetrics 统一汇聚 <code>DCGM Exporter</code>（GPU 算力/显存/温度/功耗/Xid/ECC）、<code>IB/RoCE 网卡计数器</code>（丢包、PFC 暂停帧、ECN 标记）、<code>训练指标</code>（Loss、Grad Norm、MFU、Step Time）与 <code>推理指标</code>（TTFT、TPOT、KV Cache 命中率、队列长度）。</li>
+                <li><strong>日志与链路追踪（Logs &amp; Traces）</strong>：分布式作业几千个 Rank 的日志集中聚合与关键词告警（如自动捕获 <code>CUDA OOM</code>、<code>NCCL timeout</code>）；在线推理与 Agent 多跳调用通过 OpenTelemetry 串联端到端 Trace。</li>
+                <li><strong>自动性能画像（Continuous Profiling）</strong>：平台定期对低 MFU 作业自动抽样抓 Trace，提示算法或工程团队“你的作业 40% 时间在等 DataLoader / 通信未重叠”。</li>
+              </ul>
+            </div>
+          </section>
+
+          <section class="chapter-section" id="self-healing">
+            <div class="section-header">
+              <div class="section-kicker">Section P.5 · Self-Healing</div>
+              <h2>故障自愈与节点生命周期管理</h2>
+              <p class="section-desc">千卡集群靠人肉值班盯屏注定崩盘，必须把运维经验沉淀成自动化闭环。</p>
+            </div>
+            <div class="topic-block">
+              <ol>
+                <li><strong>事前巡检（Pre-flight Check）</strong>：作业启动前自动跑轻量体检（GPU 可见性、ECC、IB 链路、小规模 All-Reduce），剔除亚健康节点。</li>
+                <li><strong>事中监控（Node Problem Detector）</strong>：实时监听内核 <code>dmesg</code> 的 Xid 48/64/74/79、掉卡、光模块掉线与慢节点指标。</li>
+                <li><strong>自动隔离（Cordon &amp; Drain）</strong>：一旦发现故障节点，平台立刻打污点禁止新任务调度，并触发训练作业优雅中断或热替换备机。</li>
+                <li><strong>自动诊断与报修</strong>：对隔离节点自动跑 <code>dcgmi diag -r 3</code>，能软重置恢复的自动回池，确认硬件损坏的自动提工单给 IDC 换卡/换光模块。</li>
+              </ol>
+            </div>
+          </section>
+
+          <section class="chapter-section" id="security-finops">
+            <div class="section-header">
+              <div class="section-kicker">Section P.6 · Security &amp; FinOps</div>
+              <h2>多租户安全隔离与 FinOps 成本治理</h2>
+            </div>
+            <div class="topic-block">
+              <ul>
+                <li><strong>多租户安全</strong>：RBAC 权限控制、模型权重与私有训练数据加密存储与访问审计、容器最小权限运行、代码执行沙盒（gVisor / Firecracker）以及推理 API 网关的鉴权、配额与安全护栏。</li>
+                <li><strong>FinOps 成本核算</strong>：把昂贵的 GPU 折旧、电费与存储费用按<strong>项目 / 团队 / 模型 / 作业</strong>精确分摊（Showback / Chargeback），识别“长期占卡但 GPU 利用率 &lt; 10%”的僵尸 Notebook 或低效作业并自动提醒回收。</li>
+              </ul>
+            </div>
+          </section>
+
+          <section class="chapter-section" id="dev-exp">
+            <div class="section-header">
+              <div class="section-kicker">Section P.7 · Developer Experience &amp; MLOps</div>
+              <h2>研发体验与 MLOps 闭环</h2>
+            </div>
+            <div class="topic-block">
+              <p>
+                一个好的共享平台应该让算法工程师<strong>忘掉底层基础设施的复杂性</strong>：一键拉起带 GPU 的云端开发机（DevBox / Jupyter）、一行命令提交分布式训练与超参搜索、自动记录实验指标（WandB / MLflow）、训练结束自动触发评测门禁（EvalOps）、通过后一键灰度发布到在线推理网关，并把线上 Bad Case 自动回流到下一轮数据闭环。
+              </p>
+            </div>
+          </section>
+
+          <footer class="chapter-footer">
+            <div><strong>共享平台完 · AI Infra 全栈收官</strong><div style="font-size:13px;color:var(--muted);">已完整覆盖 L1–L5 与共享平台全部核心内容</div></div>
+            <div style="display:flex;gap:10px;flex-wrap:wrap;">
+              <a class="btn-ghost" href="../L5-systems/index.html">← L5 训练与推理系统</a>
+              <a class="btn-primary" href="../index.html">返回技术栈总览</a>
+              <a class="btn-ghost" href="../../index.html">章节总目录</a>
+            </div>
+          </footer>
+        </article>
+      </main>
+    </div>
+
+    <script src="../../../static/handbook.js"></script>
+    <script>
+      (() => {
+        const g = document.getElementById("pl-g"), inf = document.getElementById("pl-inf"), rec = document.getElementById("pl-rec");
+        function update() {
+          const G = +g.value, infPct = +inf.value / 100, recPct = +rec.value / 100;
+          document.getElementById("pl-g-val").textContent = G.toLocaleString();
+          document.getElementById("pl-inf-val").textContent = inf.value + "%";
+          document.getElementById("pl-rec-val").textContent = rec.value + "%";
+          const infG = G * infPct, trainG = G - infG;
+          // 假设推理白天 12h 满载，夜间 12h 仅需 35% 卡；训练 24h 满载
+          const staticHours = trainG * 24 + infG * 12 + infG * 0.35 * 12;
+          const idleInfHours = infG * 0.65 * 12;
+          const gainedHours = idleInfHours * recPct;
+          const mixedHours = staticHours + gainedHours;
+          document.getElementById("pl-static").textContent = Math.round(staticHours).toLocaleString() + " 卡时";
+          document.getElementById("pl-mixed").textContent = Math.round(mixedHours).toLocaleString() + " 卡时";
+          document.getElementById("pl-gain").textContent = "+" + (gainedHours / 24).toFixed(1) + " 张 H100";
+        }
+        [g, inf, rec].forEach((e) => e.addEventListener("input", update)); update();
+      })();
+    </script>
+  </body>
+</html>

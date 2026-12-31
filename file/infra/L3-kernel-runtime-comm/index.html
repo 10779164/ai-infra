@@ -1,0 +1,281 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="L3 算子、运行时与通信：CUDA 编程模型、显存层次与访存优化、cuBLAS/cuDNN/CUTLASS/Triton、FlashAttention 与算子融合、CUDA Stream/Graph 与显存分配器、NCCL 集合通信原语与带宽公式。" />
+    <title>L3 算子、运行时与通信 | AI Infra 分层技术栈</title>
+    <link rel="stylesheet" href="../../../static/handbook.css" />
+    <style>
+      pre.cmd { background: var(--code-bg); color: var(--code-ink); border-radius: var(--radius-sm); padding: 14px 16px; overflow-x: auto; font-family: var(--mono); font-size: 13px; line-height: 1.65; margin: 12px 0; }
+      pre.cmd .c { color: #7f9a8d; }
+    </style>
+  </head>
+  <body>
+    <div class="reading-progress" aria-hidden="true"><div class="reading-progress-bar" id="reading-progress-bar"></div></div>
+    <div class="mobile-bar">
+      <button class="btn-ghost" id="mobile-menu-btn" type="button">☰ 目录</button>
+      <strong>L3 · 算子、运行时与通信</strong>
+      <a class="btn-ghost" href="../index.html">技术栈</a>
+    </div>
+    <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+
+    <div class="doc-shell">
+      <aside class="sidebar" id="sidebar" aria-label="章节目录">
+        <div class="sidebar-head">
+          <span class="chapter-badge">INFRA STACK · L3</span>
+          <h2 class="sidebar-title">算子、运行时与通信</h2>
+          <p class="sidebar-sub">真正在 GPU 上执行、在卡间流动的代码</p>
+        </div>
+        <div class="sidebar-search"><input id="toc-filter" type="search" placeholder="筛选本章节小节..." aria-label="筛选本章节小节" /></div>
+        <nav class="toc-nav">
+          <div class="toc-group"><a class="toc-link active" href="#cuda-model"><span class="toc-num">3.1</span><span>CUDA 编程模型</span></a></div>
+          <div class="toc-group"><a class="toc-link" href="#memory-opt"><span class="toc-num">3.2</span><span>访存优化核心技巧</span></a></div>
+          <div class="toc-group"><a class="toc-link" href="#kernel-libs"><span class="toc-num">3.3</span><span>算子库与 Kernel 开发工具</span></a></div>
+          <div class="toc-group"><a class="toc-link" href="#fusion"><span class="toc-num">3.4</span><span>算子融合与 FlashAttention</span></a></div>
+          <div class="toc-group"><a class="toc-link" href="#runtime"><span class="toc-num">3.5</span><span>运行时：Stream、Graph、显存</span></a></div>
+          <div class="toc-group"><a class="toc-link" href="#nccl"><span class="toc-num">3.6</span><span>集合通信与 NCCL</span></a></div>
+          <div class="toc-group"><a class="toc-link" href="#profiling"><span class="toc-num">3.7</span><span>性能分析工具</span></a></div>
+        </nav>
+        <div class="sidebar-foot">
+          <a class="btn-ghost" href="../index.html">← 技术栈</a>
+          <a class="btn-ghost" href="../../index.html">总目录</a>
+          <button class="btn-ghost" id="theme-toggle" type="button">☾ 深色模式</button>
+        </div>
+      </aside>
+
+      <main class="main-wrap">
+        <article class="doc-article">
+          <header class="hero-card">
+            <div class="hero-meta">
+              <span class="pill pill-accent">L3 · Kernel, Runtime &amp; Communication</span>
+              <span class="pill">7 个模块 · 1 个交互实验</span>
+            </div>
+            <h1>L3 算子、运行时与通信</h1>
+            <p class="hero-lead">
+              PyTorch 里一行 <code>torch.matmul(a, b)</code>，最终会变成成千上万个 GPU 线程同时执行的一段 <strong>Kernel</strong>；
+              一次 <code>loss.backward()</code> 背后，梯度会通过 <strong>NCCL</strong> 在几千张卡之间同步。这一层是性能工程师的主战场：
+              <strong>算子写得好不好、运行时调度得巧不巧、通信藏得深不深</strong>，直接决定 MFU 是 30% 还是 55%。
+            </p>
+          </header>
+
+          <section class="chapter-section" id="cuda-model">
+            <div class="section-header">
+              <div class="section-kicker">Section 3.1 · CUDA Programming Model</div>
+              <h2>CUDA 编程模型：Grid、Block、Warp、Thread</h2>
+            </div>
+            <div class="topic-block">
+              <div class="callout">
+                <div class="callout-title">💡 通俗类比：一场大型考试的阅卷</div>
+                <p>
+                  <strong>Grid</strong> 是全部考卷；<strong>Block</strong> 是一个阅卷组（被分配到某个 SM 教室，组内成员可以通过 Shared Memory 共享笔记）；
+                  <strong>Warp</strong> 是 32 个阅卷员组成的小队，他们<strong>必须同步执行同一条指令</strong>（SIMT）；<strong>Thread</strong> 是单个阅卷员，各自批一道题。
+                </p>
+              </div>
+              <ul>
+                <li><strong>Warp 是调度的基本单位</strong>：32 个线程执行同一条指令。如果 <code>if/else</code> 让一半线程走 A 分支、一半走 B，就会串行执行两遍——这叫 <strong>Warp Divergence（分支发散）</strong>。</li>
+                <li><strong>Occupancy（占用率）</strong>：一个 SM 上同时驻留的 Warp 数越多，越能用“切换 Warp”来掩盖访存延迟。寄存器和 Shared Memory 用得太多会降低占用率。</li>
+                <li><strong>延迟掩盖</strong>：GPU 不靠大缓存降低延迟，而是靠<strong>海量线程轮流执行</strong>——一个 Warp 等数据时，立刻切换去算另一个 Warp。</li>
+              </ul>
+              <pre class="cmd"><span class="c">// 最简单的 CUDA Kernel：向量加法 C = A + B</span>
+__global__ void vec_add(const float* A, const float* B, float* C, int n) {
+    int i = blockIdx.x * blockDim.x + threadIdx.x;   <span class="c">// 全局线程编号</span>
+    if (i &lt; n) C[i] = A[i] + B[i];
+}
+<span class="c">// 启动：每个 Block 256 个线程，共 ceil(n/256) 个 Block</span>
+vec_add&lt;&lt;&lt;(n + 255) / 256, 256&gt;&gt;&gt;(dA, dB, dC, n);</pre>
+            </div>
+          </section>
+
+          <section class="chapter-section" id="memory-opt">
+            <div class="section-header">
+              <div class="section-kicker">Section 3.2 · Memory Optimization</div>
+              <h2>访存优化核心技巧</h2>
+              <p class="section-desc">大部分 Kernel 都是访存受限的（见 L1 Roofline），所以优化的主线永远是：<strong>少读、读得整齐、读一次多用几次</strong>。</p>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>技巧</th><th>原理</th><th>效果</th></tr></thead>
+                <tbody>
+                  <tr><td><strong>合并访存 Coalescing</strong></td><td>同一 Warp 的 32 个线程访问连续地址，硬件合并成少量事务</td><td>带宽利用率可提升数倍</td></tr>
+                  <tr><td><strong>分块 Tiling</strong></td><td>把大矩阵切成小块载入 Shared Memory，块内反复复用</td><td>GEMM 的核心，大幅减少 HBM 读取次数</td></tr>
+                  <tr><td><strong>避免 Bank Conflict</strong></td><td>Shared Memory 分 32 个 Bank，多线程同时访问同一 Bank 会串行</td><td>通过 Padding 或 Swizzle 错开访问</td></tr>
+                  <tr><td><strong>向量化加载</strong></td><td>用 <code>float4</code> 一次读 16 字节</td><td>减少指令数</td></tr>
+                  <tr><td><strong>异步拷贝 / TMA</strong></td><td>Ampere 的 <code>cp.async</code>、Hopper 的 TMA 让搬运与计算流水并行</td><td>掩盖访存延迟</td></tr>
+                  <tr><td><strong>低精度</strong></td><td>BF16 → FP8 → FP4，同样带宽搬更多数据</td><td>访存量减半，Tensor Core 算力翻倍</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </section>
+
+          <section class="chapter-section" id="kernel-libs">
+            <div class="section-header">
+              <div class="section-kicker">Section 3.3 · Kernel Libraries</div>
+              <h2>算子库与 Kernel 开发工具</h2>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>名称</th><th>定位</th><th>谁在用</th></tr></thead>
+                <tbody>
+                  <tr><td><strong>cuBLAS / cuBLASLt</strong></td><td>NVIDIA 官方 GEMM 库，闭源高度调优</td><td>PyTorch 的 <code>matmul</code> 默认调用</td></tr>
+                  <tr><td><strong>cuDNN</strong></td><td>卷积、归一化、注意力等深度学习原语</td><td>框架底层通用</td></tr>
+                  <tr><td><strong>CUTLASS / CuTe</strong></td><td>NVIDIA 开源 C++ 模板库，可组装定制 GEMM 与融合 Kernel</td><td>FlashAttention-3、各类 FP8/MoE GEMM</td></tr>
+                  <tr><td><strong>Triton</strong></td><td>OpenAI 开源的 Python DSL，以 Block 为粒度编程，编译器自动处理线程细节</td><td>torch.compile 的 Inductor 后端、vLLM/SGLang 自定义算子</td></tr>
+                  <tr><td><strong>FlashInfer / DeepGEMM 等</strong></td><td>面向 LLM 推理/训练的专用高性能 Kernel 库</td><td>vLLM、SGLang、DeepSeek 系列</td></tr>
+                  <tr><td><strong>厂商生态</strong></td><td>AMD ROCm（HIP / rocBLAS / Composable Kernel）、昇腾 CANN（Ascend C）</td><td>非 NVIDIA 硬件适配</td></tr>
+                </tbody>
+              </table>
+            </div>
+            <div class="callout callout-info">
+              <div class="callout-title">⚙️ 选型建议</div>
+              <p>能用现成库就用现成库；需要融合多个算子时优先尝试 <strong>Triton</strong>（开发快、可移植）；追求极致性能、需要精细控制 Tensor Core 与 TMA 时再下沉到 <strong>CUTLASS / CUDA C++</strong>。</p>
+            </div>
+          </section>
+
+          <section class="chapter-section" id="fusion">
+            <div class="section-header">
+              <div class="section-kicker">Section 3.4 · Kernel Fusion &amp; FlashAttention</div>
+              <h2>算子融合与 FlashAttention</h2>
+            </div>
+            <div class="topic-block">
+              <p>
+                <strong>算子融合</strong>：把多个逐元素/规约操作合并成一个 Kernel。例如 <code>y = gelu(x @ W + b)</code>，不融合时要把中间结果写回 HBM 再读出来 2 次；融合后中间结果全程待在寄存器里，只读写一次 HBM。
+              </p>
+              <div class="callout callout-warm">
+                <div class="callout-title">🔑 FlashAttention 为什么快？</div>
+                <p>
+                  标准 Attention 需要把 <code>[T, T]</code> 的分数矩阵完整写入 HBM（T=32K 时单头就要 2GB），再读出来做 Softmax，再写回、再读出乘 V。
+                  FlashAttention 把 Q、K、V 分块载入 Shared Memory，用<strong>在线 Softmax（Online Softmax）</strong>技巧边算边累加，<strong>从不把完整的 T×T 矩阵写回 HBM</strong>。
+                  显存占用从 O(T²) 降到 O(T)，速度提升 2~4 倍。后续 FA2 优化了并行划分，FA3 利用 Hopper 的 TMA 与 FP8 进一步提速。
+                </p>
+              </div>
+            </div>
+          </section>
+
+          <section class="chapter-section" id="runtime">
+            <div class="section-header">
+              <div class="section-kicker">Section 3.5 · Runtime</div>
+              <h2>运行时：Stream、CUDA Graph 与显存分配器</h2>
+            </div>
+            <div class="topic-block">
+              <ul>
+                <li><strong>CUDA Stream</strong>：GPU 上的“任务队列”。同一 Stream 内顺序执行，不同 Stream 之间可以并发。<strong>计算与通信重叠</strong>就是把 NCCL 通信放在单独的 Stream 上，与计算 Stream 并行。</li>
+                <li><strong>Kernel Launch 开销</strong>：每次 CPU 发射一个 Kernel 大约需要几微秒。Decode 阶段一个 Step 可能有上千个小 Kernel，CPU 发射速度反而成为瓶颈（CPU-bound）。</li>
+                <li><strong>CUDA Graph</strong>：把一整串 Kernel 调用“录制”成一张静态图，之后一次提交、整图重放，几乎消除 Launch 开销。vLLM / SGLang 在 Decode 阶段大量使用。代价是要求<strong>形状固定</strong>，所以通常按若干个 Batch Size 分别录制。</li>
+                <li><strong>显存分配器</strong>：<code>cudaMalloc</code> 很慢且会同步。PyTorch 使用 <strong>Caching Allocator</strong> 缓存已释放的显存块复用。<code>nvidia-smi</code> 看到的显存占用包含缓存池，比实际张量占用大；频繁变化的形状会造成<strong>显存碎片</strong>，可通过 <code>PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True</code> 缓解。</li>
+                <li><strong>Pinned Memory</strong>：锁页主机内存，使 CPU→GPU 拷贝可以异步进行且带宽更高，DataLoader 的 <code>pin_memory=True</code> 即是此意。</li>
+              </ul>
+            </div>
+          </section>
+
+          <section class="chapter-section" id="nccl">
+            <div class="section-header">
+              <div class="section-kicker">Section 3.6 · Collective Communication</div>
+              <h2>集合通信与 NCCL</h2>
+              <p class="section-desc">分布式训练 / 推理中，GPU 之间交换数据的标准方式是“集合通信原语”，NVIDIA 的实现叫 NCCL（读作 Nickel）。</p>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>原语</th><th>做什么</th><th>典型用途</th></tr></thead>
+                <tbody>
+                  <tr><td><strong>All-Reduce</strong></td><td>每张卡贡献一份数据，求和后每张卡都拿到完整结果</td><td>DDP 梯度同步、TP 层输出合并</td></tr>
+                  <tr><td><strong>Reduce-Scatter</strong></td><td>求和后结果切片，每张卡只拿一片</td><td>ZeRO / FSDP 梯度分片</td></tr>
+                  <tr><td><strong>All-Gather</strong></td><td>每张卡贡献一片，最终每张卡拿到全部切片拼接</td><td>FSDP 前向时收集完整权重</td></tr>
+                  <tr><td><strong>All-to-All</strong></td><td>每张卡给其他每张卡发不同的数据</td><td>MoE 专家并行的 Token 分发与回收</td></tr>
+                  <tr><td><strong>Broadcast / Send-Recv</strong></td><td>一对多广播 / 点对点</td><td>权重初始化、流水线并行传激活</td></tr>
+                </tbody>
+              </table>
+            </div>
+            <div class="topic-block">
+              <div class="formula-box">
+                <div class="formula-main">Ring All-Reduce 耗时 ≈ 2 × (N − 1) / N × S ÷ B</div>
+                <div class="formula-note">
+                  S 为数据量，N 为卡数，B 为单卡链路带宽。核心结论：<strong>Ring 算法下每张卡的通信量几乎与卡数无关</strong>（约 2S），这是数据并行能扩展到上千卡的关键。
+                  nccl-tests 报告的 <strong>busbw</strong> = algbw × 2(N−1)/N，用来和硬件链路带宽直接比较。
+                </div>
+              </div>
+              <ul>
+                <li><strong>Ring vs Tree</strong>：Ring 带宽最优但延迟随 N 线性增长；Tree 延迟为对数级，适合小消息、大规模。NCCL 会根据消息大小与拓扑自动选择。</li>
+                <li><strong>分层通信</strong>：机内走 NVLink、机间走 IB，NCCL 会自动构建分层环/树。</li>
+                <li><strong>MoE 专用通信库</strong>：如 DeepEP 针对 All-to-All 做了 NVLink + RDMA 混合优化与低延迟 Decode 模式。</li>
+                <li><strong>常见问题</strong>：NCCL Hang（某个 rank 卡住，所有人一起等）、超时、带宽不达标——排查时打开 <code>NCCL_DEBUG=INFO</code>，确认使用的网卡与 GDRDMA。</li>
+              </ul>
+              <div class="lab-card">
+                <div class="lab-head"><span class="lab-title">🧪 交互实验：梯度 All-Reduce 通信时间估算</span><span class="lab-badge">通信算账</span></div>
+                <div class="lab-controls">
+                  <div class="control-item"><label><span>模型参数量 (B)</span><span id="ar-p-val">7</span></label><input type="range" id="ar-p" min="1" max="70" step="1" value="7" /></div>
+                  <div class="control-item"><label><span>参与卡数 N</span><span id="ar-n-val">64</span></label><input type="range" id="ar-n" min="2" max="1024" step="2" value="64" /></div>
+                  <div class="control-item">
+                    <label><span>有效链路带宽</span></label>
+                    <select id="ar-bw">
+                      <option value="360">机内 NVLink (~360 GB/s busbw)</option>
+                      <option value="45" selected>跨机 400G IB (~45 GB/s)</option>
+                      <option value="12">跨机 100G 以太网 (~12 GB/s)</option>
+                    </select>
+                  </div>
+                </div>
+                <div class="lab-metrics">
+                  <div class="metric-box"><div class="metric-label">梯度数据量 (BF16)</div><div class="metric-val" id="ar-s">-</div></div>
+                  <div class="metric-box"><div class="metric-label">单卡实际传输量</div><div class="metric-val" id="ar-vol">-</div><div class="metric-sub">2(N−1)/N × S</div></div>
+                  <div class="metric-box"><div class="metric-label">单次 All-Reduce 耗时</div><div class="metric-val" id="ar-t">-</div><div class="metric-sub">需要尽量与反向计算重叠</div></div>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <section class="chapter-section" id="profiling">
+            <div class="section-header">
+              <div class="section-kicker">Section 3.7 · Profiling</div>
+              <h2>性能分析工具</h2>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>工具</th><th>粒度</th><th>回答什么问题</th></tr></thead>
+                <tbody>
+                  <tr><td><strong>PyTorch Profiler</strong></td><td>算子级 + 时间线</td><td>哪个算子最耗时？CPU 是否成为瓶颈？</td></tr>
+                  <tr><td><strong>Nsight Systems (nsys)</strong></td><td>系统级时间线</td><td>计算与通信是否重叠？GPU 是否有空闲气泡？</td></tr>
+                  <tr><td><strong>Nsight Compute (ncu)</strong></td><td>单个 Kernel 深度剖析</td><td>这个 Kernel 是算力受限还是访存受限？占用率多少？</td></tr>
+                  <tr><td><strong>nccl-tests</strong></td><td>通信基准</td><td>集合通信带宽是否达标？</td></tr>
+                  <tr><td><strong>DCGM</strong></td><td>设备级指标</td><td>SM 活跃度、Tensor Core 利用率、显存带宽利用率</td></tr>
+                </tbody>
+              </table>
+            </div>
+            <pre class="cmd"><span class="c"># 抓取完整时间线</span>
+nsys profile -o trace --trace=cuda,nvtx,osrt python train.py
+<span class="c"># 剖析单个 Kernel</span>
+ncu --set full -k regex:flash -o kernel_report python infer.py
+<span class="c"># 测试 8 卡 All-Reduce 带宽</span>
+./build/all_reduce_perf -b 8M -e 4G -f 2 -g 8</pre>
+          </section>
+
+          <footer class="chapter-footer">
+            <div><strong>L3 完 · 算子、运行时与通信</strong><div style="font-size:13px;color:var(--muted);">下一层：框架如何自动组织这些算子</div></div>
+            <div style="display:flex;gap:10px;flex-wrap:wrap;">
+              <a class="btn-ghost" href="../L2-os-driver/index.html">← 上一层：L2 操作系统与驱动</a>
+              <a class="btn-primary" href="../L4-framework/index.html">下一层：L4 框架与编译 →</a>
+            </div>
+          </footer>
+        </article>
+      </main>
+    </div>
+
+    <script src="../../../static/handbook.js"></script>
+    <script>
+      (() => {
+        const p = document.getElementById("ar-p"), n = document.getElementById("ar-n"), bw = document.getElementById("ar-bw");
+        function update() {
+          const P = +p.value, N = +n.value, B = +bw.value;
+          document.getElementById("ar-p-val").textContent = P;
+          document.getElementById("ar-n-val").textContent = N;
+          const S = P * 2; // GB
+          const vol = (2 * (N - 1) / N) * S;
+          const t = vol / B;
+          document.getElementById("ar-s").textContent = S.toFixed(0) + " GB";
+          document.getElementById("ar-vol").textContent = vol.toFixed(1) + " GB";
+          document.getElementById("ar-t").textContent = t < 1 ? (t * 1000).toFixed(0) + " ms" : t.toFixed(2) + " s";
+        }
+        [p, n].forEach((e) => e.addEventListener("input", update)); bw.addEventListener("change", update); update();
+      })();
+    </script>
+  </body>
+</html>

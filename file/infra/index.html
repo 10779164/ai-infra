@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="AI Infra 分层技术栈总览：L1 硬件与基础资源、L2 操作系统与驱动、L3 算子运行时与通信、L4 框架与编译、L5 训练与推理系统，以及贯穿各层的共享平台。" />
+    <title>AI Infra 分层技术栈总览 | AI 大模型与 Infra 手册</title>
+    <link rel="stylesheet" href="../../static/handbook.css" />
+    <style>
+      .stack-wrap { display: grid; grid-template-columns: 1fr 120px; gap: 14px; margin: 18px 0; }
+      .stack-layers { display: flex; flex-direction: column; gap: 10px; }
+      .stack-layer {
+        display: grid; grid-template-columns: 58px 1fr auto; align-items: center; gap: 14px;
+        padding: 16px 18px; border-radius: 12px; border: 1px solid var(--line);
+        background: var(--surface); color: var(--ink); text-decoration: none;
+        transition: transform .15s ease, border-color .15s ease, box-shadow .15s ease;
+      }
+      .stack-layer:hover { transform: translateX(4px); border-color: var(--accent); box-shadow: var(--shadow-md); text-decoration: none; }
+      .stack-code { font-family: var(--mono); font-size: 18px; font-weight: 800; color: var(--accent); }
+      .stack-layer strong { display: block; font-size: 16px; }
+      .stack-layer span.sub { font-size: 12.5px; color: var(--muted); }
+      .stack-go { font-size: 12.5px; font-weight: 700; color: var(--accent); white-space: nowrap; }
+      .stack-platform {
+        display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;
+        border-radius: 12px; border: 1px solid var(--warm); background: var(--warm-soft); color: var(--warm);
+        text-decoration: none; font-weight: 800; writing-mode: vertical-rl; letter-spacing: .35em; font-size: 18px;
+      }
+      .stack-platform:hover { text-decoration: none; filter: brightness(.96); }
+      @media (max-width: 720px) {
+        .stack-wrap { grid-template-columns: 1fr; }
+        .stack-platform { writing-mode: horizontal-tb; letter-spacing: .1em; padding: 16px; }
+        .stack-layer { grid-template-columns: 46px 1fr; }
+        .stack-go { display: none; }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="reading-progress" aria-hidden="true"><div class="reading-progress-bar" id="reading-progress-bar"></div></div>
+    <main class="main-wrap" style="margin-left:0;">
+      <article class="doc-article">
+        <div style="display:flex; justify-content:space-between; gap:10px; flex-wrap:wrap; margin-bottom:18px;">
+          <a class="btn-ghost" href="../index.html">← 章节总目录</a>
+          <div style="display:flex; gap:8px;">
+            <a class="btn-ghost" href="../../llm-lifecycle-mindmap.html">知识图谱</a>
+            <button class="btn-ghost" id="theme-toggle" type="button">☾ 深色模式</button>
+          </div>
+        </div>
+
+        <header class="hero-card">
+          <div class="hero-meta">
+            <span class="pill pill-accent">AI Infra Stack</span>
+            <span class="pill">5 层技术栈 + 1 个共享平台</span>
+            <span class="pill">自底向上 · 从芯片到服务</span>
+          </div>
+          <h1>AI Infra 分层技术栈总览</h1>
+          <p class="hero-lead">
+            一次“问大模型一个问题”的背后，是一条从<strong>芯片晶体管</strong>一路延伸到<strong>在线服务 API</strong> 的长链路。
+            把它按职责切成 5 层，再加上一个横跨所有层的<strong>共享平台</strong>，就能看清每个 AI Infra 岗位在做什么、问题出在哪一层、优化该从哪里下手。
+          </p>
+        </header>
+
+        <section class="chapter-section">
+          <div class="section-header">
+            <div class="section-kicker">Stack Map</div>
+            <h2>分层全景图（点击任一层进入对应文档）</h2>
+            <p class="section-desc">越往下越接近物理世界（算力、带宽、功耗），越往上越接近业务（吞吐、延迟、成本）。</p>
+          </div>
+          <div class="stack-wrap">
+            <div class="stack-layers">
+              <a class="stack-layer" href="./L5-systems/index.html">
+                <span class="stack-code">L5</span>
+                <span><strong>训练与推理系统</strong><span class="sub">Megatron / DeepSpeed / vLLM / SGLang / verl：把模型变成可训练、可服务的系统</span></span>
+                <span class="stack-go">阅读 →</span>
+              </a>
+              <a class="stack-layer" href="./L4-framework/index.html">
+                <span class="stack-code">L4</span>
+                <span><strong>框架与编译</strong><span class="sub">PyTorch / JAX / torch.compile / XLA / TensorRT / MLIR：把模型代码翻译成高效计算图</span></span>
+                <span class="stack-go">阅读 →</span>
+              </a>
+              <a class="stack-layer" href="./L3-kernel-runtime-comm/index.html">
+                <span class="stack-code">L3</span>
+                <span><strong>算子、运行时与通信</strong><span class="sub">CUDA / cuBLAS / CUTLASS / Triton / FlashAttention / NCCL：真正在 GPU 上跑的代码</span></span>
+                <span class="stack-go">阅读 →</span>
+              </a>
+              <a class="stack-layer" href="./L2-os-driver/index.html">
+                <span class="stack-code">L2</span>
+                <span><strong>操作系统与驱动</strong><span class="sub">Linux 内核 / NVIDIA 驱动 / OFED / 容器运行时 / MIG：让软件能安全稳定地用上硬件</span></span>
+                <span class="stack-go">阅读 →</span>
+              </a>
+              <a class="stack-layer" href="./L1-hardware/index.html">
+                <span class="stack-code">L1</span>
+                <span><strong>硬件与基础资源</strong><span class="sub">GPU / HBM / NVLink / InfiniBand / NVMe / 供电散热：一切性能的物理天花板</span></span>
+                <span class="stack-go">阅读 →</span>
+              </a>
+            </div>
+            <a class="stack-platform" href="./platform/index.html" title="共享平台">共享平台</a>
+          </div>
+        </section>
+
+        <section class="chapter-section">
+          <div class="section-header">
+            <div class="section-kicker">How to Read</div>
+            <h2>一张表看懂每层“管什么、看什么指标、常见瓶颈”</h2>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>层级</th><th>核心职责</th><th>关键指标</th><th>典型故障 / 瓶颈</th></tr></thead>
+              <tbody>
+                <tr><td><strong>L5 训练与推理系统</strong></td><td>并行策略、调度批处理、容错续训、服务化</td><td>MFU、Tokens/s、TTFT、TPOT、Goodput</td><td>流水线气泡、长尾请求、KV Cache 不足、Loss Spike</td></tr>
+                <tr><td><strong>L4 框架与编译</strong></td><td>自动求导、图捕获、算子融合、代码生成</td><td>编译耗时、图断点数、Kernel 数量</td><td>Graph Break、动态 Shape 反复重编译、精度回归</td></tr>
+                <tr><td><strong>L3 算子运行时通信</strong></td><td>高性能 Kernel、显存分配、Stream 调度、集合通信</td><td>Kernel 耗时、SM 占用率、busbw</td><td>访存受限、Launch 开销、通信未重叠、NCCL hang</td></tr>
+                <tr><td><strong>L2 操作系统与驱动</strong></td><td>驱动、内核参数、容器 GPU 透传、RDMA 栈、虚拟化</td><td>驱动/CUDA 兼容性、Xid、ECC</td><td>版本不匹配、Xid 79 掉卡、GPUDirect 未生效</td></tr>
+                <tr><td><strong>L1 硬件与基础资源</strong></td><td>算力、显存、互联、网络、存储、供电散热</td><td>TFLOPS、HBM 带宽、NVLink/IB 带宽、PUE</td><td>显存墙、带宽墙、光模块故障、过热降频</td></tr>
+                <tr><td><strong>共享平台</strong></td><td>资源调度、多租户、存储与镜像、监控告警、成本</td><td>GPU 分配率/利用率、排队时长、故障恢复时长</td><td>碎片化、抢占冲突、配额不均、慢节点拖累全局</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="callout">
+            <div class="callout-title">💡 排障口诀：自顶向下看现象，自底向上找根因</div>
+            <p>
+              用户只会说“推理变慢了”（L5 现象）。可能的根因是：框架图断点导致回退 Eager（L4）、某个 Kernel 退化（L3）、驱动升级后 GPUDirect 失效（L2）、甚至是机房空调故障导致 GPU 降频（L1）。分层的意义就在于——<strong>每层都有自己的观测手段，逐层排除</strong>。
+            </p>
+          </div>
+        </section>
+
+        <section class="chapter-section">
+          <div class="section-header">
+            <div class="section-kicker">Learning Path</div>
+            <h2>推荐学习路径</h2>
+          </div>
+          <div class="topic-block">
+            <ol>
+              <li><strong>先建立物理直觉（L1）</strong>：记住几个关键数字——H100 的 BF16 算力约 989 TFLOPS、HBM 带宽约 3.35 TB/s、NVLink 900 GB/s、IB 单口 400 Gb/s。后面所有优化都是在和这些数字赛跑。</li>
+              <li><strong>会搭环境、会排障（L2）</strong>：能独立装好驱动 + CUDA + 容器 + RDMA，看懂 <code>nvidia-smi</code> 和 Xid 日志。</li>
+              <li><strong>理解 GPU 程序如何执行（L3）</strong>：Grid/Block/Warp、显存层次、Roofline、NCCL 原语与带宽公式。</li>
+              <li><strong>理解框架在帮你做什么（L4）</strong>：Autograd、Dispatcher、torch.compile 三件套、算子融合。</li>
+              <li><strong>系统级取舍（L5）</strong>：并行策略组合、推理批处理调度、训推一体 RL。</li>
+              <li><strong>平台化（共享平台）</strong>：把一次性的集群变成可多人共享、可观测、可计费的生产平台。</li>
+            </ol>
+          </div>
+        </section>
+
+        <footer class="chapter-footer">
+          <div><strong>AI Infra 分层技术栈</strong><div style="font-size:13px;color:var(--muted);">建议从 L1 自底向上阅读</div></div>
+          <a class="btn-primary" href="./L1-hardware/index.html">从 L1 开始阅读 →</a>
+        </footer>
+      </article>
+    </main>
+    <script src="../../static/handbook.js"></script>
+  </body>
+</html>

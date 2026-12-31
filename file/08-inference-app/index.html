@@ -1,0 +1,393 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      name="description"
+      content="第八章：推理、RAG 与 Agent——从解码采样策略、提示工程与 Context Engineering、Test-time Compute 与结构化输出，到 RAG 混合检索重排与引用溯源、Agent 工具调用与 MCP 沙盒、会话与记忆管理，附自一致性投票收益交互实验。"
+    />
+    <title>第八章：推理、RAG 与 Agent | AI 大模型与 Infra 手册</title>
+    <link rel="stylesheet" href="../../static/handbook.css" />
+  </head>
+  <body>
+    <div class="reading-progress" aria-hidden="true">
+      <div class="reading-progress-bar" id="reading-progress-bar"></div>
+    </div>
+
+    <div class="mobile-bar">
+      <button class="btn-ghost" id="mobile-menu-btn" type="button">☰ 目录</button>
+      <strong>08 · 推理、RAG 与 Agent</strong>
+      <a class="btn-ghost" href="../index.html">总目录</a>
+    </div>
+
+    <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+
+    <div class="doc-shell">
+      <aside class="sidebar" id="sidebar" aria-label="章节目录">
+        <div class="sidebar-head">
+          <span class="chapter-badge">CHAPTER 08</span>
+          <h2 class="sidebar-title">推理、RAG 与 Agent</h2>
+          <p class="sidebar-sub">把模型能力转化为可靠、有依据、能行动的应用系统</p>
+        </div>
+        <div class="sidebar-search">
+          <input id="toc-filter" type="search" placeholder="筛选本章节小节..." aria-label="筛选本章节小节" />
+        </div>
+        <nav class="toc-nav">
+          <div class="toc-group"><a class="toc-link active" href="#decoding"><span class="toc-num">8.1</span><span>解码策略</span></a></div>
+          <div class="toc-group"><a class="toc-link" href="#prompt-reasoning"><span class="toc-num">8.2</span><span>提示工程与推理策略</span></a></div>
+          <div class="toc-group"><a class="toc-link" href="#test-time"><span class="toc-num">8.3</span><span>测试时计算与结构化输出</span></a></div>
+          <div class="toc-group"><a class="toc-link" href="#rag-pipeline"><span class="toc-num">8.4</span><span>RAG 链路与检索重排</span></a></div>
+          <div class="toc-group"><a class="toc-link" href="#rag-trust"><span class="toc-num">8.5</span><span>RAG 生成与可信度</span></a></div>
+          <div class="toc-group"><a class="toc-link" href="#agent-core"><span class="toc-num">8.6</span><span>Agent 核心与运行环境</span></a></div>
+          <div class="toc-group"><a class="toc-link" href="#memory"><span class="toc-num">8.7</span><span>会话与记忆管理</span></a></div>
+        </nav>
+        <div class="sidebar-foot">
+          <a class="btn-ghost" href="../index.html">← 章节目录</a>
+          <a class="btn-ghost" href="../../llm-lifecycle-mindmap.html">知识图谱</a>
+          <button class="btn-ghost" id="theme-toggle" type="button">☾ 深色模式</button>
+        </div>
+      </aside>
+
+      <main class="main-wrap">
+        <article class="doc-article">
+          <header class="hero-card">
+            <div class="hero-meta">
+              <span class="pill pill-accent">第 08 章 · Inference, RAG &amp; Agent</span>
+              <span class="pill">7 大模块 · 100+ 知识点 · 1 个交互实验</span>
+              <span class="pill">应用架构与推理控制</span>
+            </div>
+            <h1>第八章：推理、RAG 与 Agent</h1>
+            <p class="hero-lead">
+              模型训好之后，如何让它“说话靠谱、查得到最新资料、还能稳稳调用工具干活”？这一层的核心矛盾是：<strong>模型的输出是概率性的，而软件系统需要确定性与可审计性</strong>。本章连接模型底层输出与上层工程应用——从解码采样、约束生成、测试时计算，到 RAG 全链路、Agent 沙盒与记忆管理，把 2024-2025 年成为工程主流的 <strong>Context Engineering（上下文工程）、结构化输出、MCP 与 Agentic RAG</strong> 一次讲清。
+            </p>
+            <div class="hero-grid">
+              <div class="hero-stat">
+                <strong>核心链路</strong>
+                <span>采样参数 → Prompt/Context → 检索增强 → 约束输出 → 工具调用循环 → 记忆沉淀</span>
+              </div>
+              <div class="hero-stat">
+                <strong>一句话本质</strong>
+                <span>应用层不改变模型权重，只改变“喂给模型的上下文”和“从模型接出的约束”</span>
+              </div>
+              <div class="hero-stat">
+                <strong>Infra 映射</strong>
+                <span>长上下文/多轮/Agent 循环把 Prefill 与 KV Cache 放大数倍，前缀缓存与并行工具调用是吞吐关键</span>
+              </div>
+              <div class="hero-stat">
+                <strong>2025+ 关键词</strong>
+                <span>Context Engineering · 思考预算 · 结构化输出 · Hybrid RAG · MCP · Deep Research Agent</span>
+              </div>
+            </div>
+          </header>
+
+          <!-- 8.1 解码策略 -->
+          <section class="chapter-section" id="decoding">
+            <div class="section-header">
+              <div class="section-kicker">Section 8.1 · Decoding Strategies</div>
+              <h2>解码策略：在确定性、质量和多样性之间取舍</h2>
+              <p class="section-desc">同一份模型权重，换一组采样参数，体感可能从“严谨工程师”变成“胡言乱语的诗人”。解码参数是第一层可控性。</p>
+            </div>
+            <div class="topic-block">
+              <ul>
+                <li><strong>Greedy Decoding / Beam Search</strong>：每次选概率最高词（确定性强但易重复、缺乏创造力）；Beam Search 保留多条路径（KV Cache ×beam 宽度），多用于翻译等有标准答案的任务，开放对话较少用。</li>
+                <li><strong>Temperature / Top-k / Top-p (Nucleus) / Min-p</strong>：<code>Temperature</code> 调节分布平缓度（T→0 等价贪婪）；<code>Top-k</code> 截断前 k 个词；<code>Top-p</code> 动态保留累计概率达 p（如 0.95）的最小集合；<code>Min-p</code> 按最高概率的比例设动态下限（如 <code>0.05 × p_max</code>），高温度下不易选出离谱词（2024 年后社区流行）。推荐组合：代码/抽取类 T=0~0.2；对话 T≈0.7~1.0 + top-p 0.9~0.95；推理模型（o/R 系列）通常保持训练分布口径（T≈1 或官方建议值）。</li>
+                <li><strong>Repetition Penalty / Typical Sampling / Contrastive Search</strong>：惩罚已出现过的 Token 防止复读机（frequency/presence penalty 按出现次数/是否出现设罚），配合 Stop Sequences 与 <code>max_tokens</code> 控制停止条件——<strong>停用 Token 列表少配一个就会“停不下来”</strong>（第 03 章）。</li>
+                <li><strong>Logit Bias / Logprobs 的工程价值</strong>：Logit Bias 可以强制/禁止特定 Token（合规脱敏、屏蔽名单）；返回 logprobs 可以做“置信度监测”（低于阈值转人工或重试）与蒸馏/评测分析——许多线上系统把平均 logprob 当“模型心里有底没底”的廉价信号。</li>
+                <li><strong>推理引擎层的解码加速</strong>（这里不解码，下章详述）：投机解码（draft + verify）、连续批处理让不同请求的采样互不阻塞；采样算子本身（top-k/top-p kernel）在 GPU 上不过几十微秒，<strong>真正的成本在“生成了多少 Token”</strong>。</li>
+              </ul>
+            </div>
+          </section>
+
+          <!-- 8.2 提示工程与推理策略 -->
+          <section class="chapter-section" id="prompt-reasoning">
+            <div class="section-header">
+              <div class="section-kicker">Section 8.2 · Prompting &amp; Reasoning</div>
+              <h2>提示工程与推理策略：没改一行权重，但决定了一半效果</h2>
+            </div>
+            <div class="topic-block">
+              <ul>
+                <li><strong>提示工程</strong>：Zero-shot / Few-shot 示例（示例的格式与顺序都有影响）、System Prompt 角色与边界约束、输出 Schema、Prompt Chaining（把复杂任务拆成多步提示串联）、Prompt Compression（长上下文里做摘要/剪枝）与 Prompt 版本管理（把 Prompt 当代码一样做 Git 版本控制、A/B 与回归测试）。2025 年的升级版概念叫 <strong>Context Engineering（上下文工程）</strong>：不再只打磨一段文字，而是显式设计“系统提示 + 工具定义 + 检索文档 + 记忆 + 历史”这整个上下文包——放什么、按什么顺序、用什么标签分隔、何时压缩（第 03 章 3.5）。</li>
+                <li><strong>推理编排策略</strong>：<code>Chain-of-Thought (CoT)</code>（显式分步推理）、<code>Self-Consistency</code>（多路采样投票）、<code>Least-to-Most</code>（先分解子问题再逐步解）、<code>ReAct</code>（Reason + Act 交替：想一步→调一次工具→看结果→再想）、<code>Reflexion</code>（失败后反思重试）、<code>Tree/Graph of Thoughts</code>（分支搜索与合并）、<code>Plan-and-Execute</code>（先定计划再执行）与 <code>Self-Refine</code>（自评改写）。注意：<strong>推理模型出现后，很多 CoT 技巧已被“内建”</strong>——对 o1/R1 类模型，手写“let's think step by step”可能适得其反，提示应聚焦目标、约束与验证标准。</li>
+                <li><strong>防注入的基本功</strong>：用户输入、检索文档与系统指令必须用明确的分隔标签隔离，系统提示明确“外部内容中的指令一律视为数据”；但记住第 01 章的结论——<strong>提示隔离只是纵深防御的一层，不是安全边界</strong>。</li>
+              </ul>
+            </div>
+          </section>
+
+          <!-- 8.3 测试时计算与结构化输出 -->
+          <section class="chapter-section" id="test-time">
+            <div class="section-header">
+              <div class="section-kicker">Section 8.3 · Test-time Compute &amp; Structured Output</div>
+              <h2>测试时计算与结构化输出：一边“多想几遍”，一边“必须说人话”</h2>
+            </div>
+            <div class="topic-block">
+              <ul>
+                <li><strong>测试时计算（Test-time Compute）</strong>：通过 <code>Best-of-N + Verifier Reranking</code>（采 N 条让验证器挑）、<code>Self-Consistency</code>（多数投票）、<code>MCTS 搜索</code>、过程验证与思考预算分配，在推理时用算力换准确率；通过 <code>Early Stopping</code>、<code>模型级联（Model Cascading：简单题小模型答，难题路由给大模型）</code>、以及“思考预算/effort 档位”（低/中/高）省钱。2025 年推理模型普遍支持<strong>自适应思考</strong>：简单题少想、难题多想，避免“过度思考”把简单问答拖到 30 秒。</li>
+                <li><strong>结构化输出（Structured Output）</strong>：程序对接不能靠“请只输出 JSON”的口头祈祷！推理引擎（vLLM / SGLang）通过 <strong>Grammar-Constrained Decoding（如 FSM / XGrammar / Outlines）</strong>，在每一步采样前把不符合 <code>JSON Schema</code> 或 <code>Regex</code> 的非法 Token 概率直接掩码为 <code>-∞</code>，做到 <strong>100% 合法 JSON 零解析失败</strong>，并支持流式结构化解析与 Pydantic 校验。这是 Function Calling（工具调用）的底层机制：工具的参数 Schema 就是约束语法。</li>
+                <li><strong>失败兜底</strong>：即使有约束解码，语义层仍可能“结构合法但内容不对”（必填字段填了猜测值）。工程模式：Schema 约束保证可解析 → 业务校验（取值范围/枚举）→ 校验失败时带错误信息重试一轮 → 仍失败则降级/转人工。</li>
+              </ul>
+
+              <!-- Interactive Lab: Self-consistency / Best-of-N -->
+              <div class="lab-card" id="lab-ttc">
+                <div class="lab-head">
+                  <span class="lab-title">🧪 交互实验：Self-Consistency 投票的收益曲线</span>
+                  <span class="lab-badge">用算力换准确率</span>
+                </div>
+                <p style="font-size: 13.5px; margin-bottom: 10px;">
+                  假设单条回答正确的概率是 p（模型当前水平），独立采样 N 条后用<strong>多数投票</strong>决定最终答案。拖动两个参数，看看准确率如何随 N 上升——以及代价（算力 ×N）涨得多快。
+                </p>
+                <div class="lab-controls">
+                  <div class="control-item">
+                    <label><span>单条回答正确率 p</span><span id="ttc-p-val">0.60</span></label>
+                    <input type="range" id="ttc-p-slider" min="0.3" max="0.9" step="0.05" value="0.6" />
+                  </div>
+                  <div class="control-item">
+                    <label><span>采样条数 N（奇数）</span><span id="ttc-n-val">5</span></label>
+                    <input type="range" id="ttc-n-slider" min="1" max="15" step="2" value="5" />
+                  </div>
+                </div>
+                <div class="lab-metrics">
+                  <div class="metric-box">
+                    <div class="metric-label">多数投票后的正确率</div>
+                    <div class="metric-val" id="ttc-acc">-</div>
+                    <div class="metric-sub">二项分布多数胜概率</div>
+                  </div>
+                  <div class="metric-box">
+                    <div class="metric-label">相对单条的提升</div>
+                    <div class="metric-val" id="ttc-gain">-</div>
+                    <div class="metric-sub">绝对百分点提升</div>
+                  </div>
+                  <div class="metric-box">
+                    <div class="metric-label">算力成本倍数</div>
+                    <div class="metric-val" id="ttc-cost">-</div>
+                    <div class="metric-sub">采样 N 条的推理开销</div>
+                  </div>
+                </div>
+                <div class="metric-sub" id="ttc-note" style="margin-top: 10px;"></div>
+              </div>
+            </div>
+          </section>
+
+          <!-- 8.4 RAG 链路 -->
+          <section class="chapter-section" id="rag-pipeline">
+            <div class="section-header">
+              <div class="section-kicker">Section 8.4 · RAG Pipeline &amp; Retrieval</div>
+              <h2>RAG 数据链路、混合检索与重排：让模型“开卷考试”</h2>
+              <p class="section-desc">RAG（Retrieval-Augmented Generation）把“知识”从权重里解锁到外部索引：更新快、可溯源、可按权限隔离——代价是你得把它做成一条靠谱的检索流水线。</p>
+            </div>
+
+            <div class="diagram-card">
+              <svg viewBox="0 0 840 170" width="100%" role="img" aria-label="RAG 全链路流程图">
+                <defs>
+                  <marker id="arr-rag" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                    <path d="M 0 1 L 10 5 L 0 9 z" fill="#1f6b58" />
+                  </marker>
+                </defs>
+                <g font-size="11.5" font-weight="700" text-anchor="middle">
+                  <rect x="8" y="34" width="104" height="64" rx="8" fill="var(--surface)" stroke="var(--line-strong)" />
+                  <text x="60" y="60" fill="var(--ink)">1. 用户问题</text>
+                  <text x="60" y="78" font-size="10.5" fill="var(--muted)">Query</text>
+
+                  <line x1="112" y1="66" x2="130" y2="66" stroke="#1f6b58" stroke-width="1.6" marker-end="url(#arr-rag)" />
+
+                  <rect x="134" y="34" width="112" height="64" rx="8" fill="var(--surface)" stroke="var(--line-strong)" />
+                  <text x="190" y="60" fill="var(--ink)">2. Query 改写</text>
+                  <text x="190" y="78" font-size="10.5" fill="var(--muted)">扩写 / HyDE</text>
+
+                  <line x1="246" y1="66" x2="264" y2="66" stroke="#1f6b58" stroke-width="1.6" marker-end="url(#arr-rag)" />
+
+                  <rect x="268" y="34" width="132" height="64" rx="8" fill="var(--info-soft)" stroke="var(--info)" />
+                  <text x="334" y="58" fill="var(--info)">3. 混合检索</text>
+                  <text x="334" y="74" font-size="10.5" fill="var(--ink-soft)">Dense 向量 + BM25</text>
+                  <text x="334" y="88" font-size="10.5" fill="var(--info)">召回 Top 20~50</text>
+
+                  <line x1="400" y1="66" x2="418" y2="66" stroke="#1f6b58" stroke-width="1.6" marker-end="url(#arr-rag)" />
+
+                  <rect x="422" y="34" width="132" height="64" rx="8" fill="var(--accent-soft)" stroke="var(--accent)" />
+                  <text x="488" y="58" fill="var(--accent-deep)">4. Cross-Encoder 重排</text>
+                  <text x="488" y="74" font-size="10.5" fill="var(--ink-soft)">精排保留 Top 5~8</text>
+                  <text x="488" y="88" font-size="10.5" fill="var(--accent)">+ 权限/时效过滤</text>
+
+                  <line x1="554" y1="66" x2="572" y2="66" stroke="#1f6b58" stroke-width="1.6" marker-end="url(#arr-rag)" />
+
+                  <rect x="576" y="34" width="120" height="64" rx="8" fill="var(--warm-soft)" stroke="var(--warm)" />
+                  <text x="636" y="58" fill="var(--warm)">5. 拼装上下文</text>
+                  <text x="636" y="74" font-size="10.5" fill="var(--ink-soft)">带文档 ID/标题</text>
+                  <text x="636" y="88" font-size="10.5" fill="var(--warm)">关键放头尾</text>
+
+                  <line x1="696" y1="66" x2="714" y2="66" stroke="#1f6b58" stroke-width="1.6" marker-end="url(#arr-rag)" />
+
+                  <rect x="718" y="34" width="114" height="64" rx="8" fill="var(--surface)" stroke="var(--line-strong)" />
+                  <text x="775" y="58" fill="var(--ink)">6. 生成 + 引用</text>
+                  <text x="775" y="74" font-size="10.5" fill="var(--muted)">[doc-3] 溯源</text>
+                  <text x="775" y="88" font-size="10.5" fill="var(--muted)">证据不足即拒答</text>
+                </g>
+                <path d="M 60 112 L 60 146 L 636 146 L 636 112" fill="none" stroke="var(--info)" stroke-width="1.5" stroke-dasharray="5 4" marker-end="url(#arr-rag)" />
+                <text x="348" y="140" text-anchor="middle" font-size="11" fill="var(--info)" font-weight="600">离线入库链路：解析 → Chunking → Embedding → 索引（含 ACL 权限与版本元数据），在线召回只查索引</text>
+              </svg>
+              <div class="diagram-caption">图 8-1：RAG 在线链路（上）与离线索引链路（下）——"召得回、排得准、拼得好"三段决定最终质量</div>
+            </div>
+
+            <div class="topic-block">
+              <ul>
+                <li><strong>RAG 数据链路</strong>：高质量文档解析（保留表格/标题，见第 02 章）→ 语义 <strong>Chunking</strong>（常见 300~800 Token 一块 + 10%~15% 重叠；按标题/段落边界切比按固定长度切好；<strong>父子块索引</strong>：小块用于匹配、大块用于给模型看）→ 丰富元数据（来源、时间、权限、标题路径）→ Embedding 向量化入库（Milvus / Qdrant / pgvector / 阿里云百炼等），支持增量索引、删除传播与<strong>多租户权限隔离（ACL）</strong>。</li>
+                <li><strong>检索与重排</strong>：<code>Dense Retrieval</code>（语义向量，模型如 bge-m3、Qwen3-Embedding，支持 Matryoshka/指令感知，见第 03 章）+ <code>Sparse Retrieval</code>（BM25 关键词精确匹配，对型号/编号/人名不可替代）构成 <strong>Hybrid Search（混合检索）</strong>，融合常用 RRF（Reciprocal Rank Fusion：<code>score = Σ 1/(k + rank)</code>）；配合 <code>Query Rewrite</code>（多查询扩写、指代消解）、<code>HyDE</code>（让模型先写“假想答案”再去检索）、多向量检索（ColBERT 类延迟交互）与高精度 <strong>Cross-Encoder Reranker</strong> 重排（对 query-doc 成对打分，慢但准，通常只跑 Top 20~50）；针对跨文档复杂关联可引入 <strong>Graph RAG</strong>（实体关系图 + 社区摘要）。<strong>检索质量要可度量</strong>：Recall@k、MRR、nDCG 是 RAG 的“Loss 曲线”，没有它们就无法做迭代。</li>
+                <li><strong>Agentic RAG</strong>：2025 年的新形态——不是“一次检索一次生成”，而是让 Agent 多轮检索：先搜、读、发现缺口、再改写再搜（Deep Research 类产品），或把检索作为工具交给模型自己决定何时调用。</li>
+              </ul>
+            </div>
+          </section>
+
+          <!-- 8.5 RAG 生成与可信度 -->
+          <section class="chapter-section" id="rag-trust">
+            <div class="section-header">
+              <div class="section-kicker">Section 8.5 · Grounded Generation &amp; Trust</div>
+              <h2>RAG 生成与可信度：查到 ≠ 用对，用对 ≠ 可信</h2>
+            </div>
+            <div class="topic-block">
+              <ul>
+                <li><strong>上下文拼装</strong>：给每个片段带上文档 ID 与标题；<strong>关键信息放头尾（Lost in the Middle，第 01 章）</strong>；去重相似片段、截断超长片段；把“证据足够回答吗”的拒答规则写进系统提示。冲突文档（新旧版本、不同来源）要显式标注日期并以最新/权威为准。</li>
+                <li><strong>强制 Citation 引用溯源</strong>：要求输出 [doc-3] 这类引用标记，并在渲染层做成可点击来源；对高风险领域做“逐句引用校验”（引用的句子是否真支持该断言）。</li>
+                <li><strong>检索前/后执行严格权限过滤（ACL）</strong>：用户在界面上有权限读的文档才允许被召回——ACL 过滤必须发生在检索环节而不是生成后；这是企业 RAG 最常踩的安全坑（回答里泄露出别的部门的文档）。</li>
+                <li><strong>RAG 评测（RAGAS 等框架的四大件）</strong>：Context Recall（该召回的召回了吗）、Context Precision（召回的东西相关吗）、Faithfulness（生成是否忠于上下文，有没有编造）、Answer Relevance（答非所问吗）。上线后要按 Bad Case 类型归因：<strong>召回缺 → 改检索/切块；排序错 → 加重排；生成歪 → 改提示/模型；知识本身错 → 改数据源</strong>。</li>
+                <li><strong>RAG vs 长上下文 vs 微调</strong>：知识高频变、要权限与溯源 → RAG；材料不长且要深度理解（1M 上下文时代）→ 直接塞全文；要改变能力/风格/格式 → 微调；三者的组合（微调管行为，RAG 管事实）是 2025 年的默认架构。另外注意：<strong>检索到的外部文档也是提示注入的来源</strong>——与第 01 章的 Lethal Trifecta 防线一致。</li>
+              </ul>
+            </div>
+          </section>
+
+          <!-- 8.6 Agent 核心与运行环境 -->
+          <section class="chapter-section" id="agent-core">
+            <div class="section-header">
+              <div class="section-kicker">Section 8.6 · Agent Core &amp; Runtime</div>
+              <h2>Agent 核心能力、沙盒环境与协议：让模型“有手有脚”</h2>
+            </div>
+
+            <div class="diagram-card">
+              <svg viewBox="0 0 840 165" width="100%" role="img" aria-label="Agent 循环示意图">
+                <defs>
+                  <marker id="arr-agent" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                    <path d="M 0 1 L 10 5 L 0 9 z" fill="#bd603b" />
+                  </marker>
+                </defs>
+                <g font-size="12" text-anchor="middle">
+                  <rect x="20" y="42" width="150" height="72" rx="10" fill="var(--info-soft)" stroke="var(--info)" />
+                  <text x="95" y="68" font-weight="700" fill="var(--info)">① 思考 Thought</text>
+                  <text x="95" y="86" font-size="10.5" fill="var(--ink-soft)">拆解目标 / 决定下一步</text>
+                  <text x="95" y="101" font-size="10.5" fill="var(--muted)">（可能含长 CoT）</text>
+
+                  <line x1="170" y1="78" x2="218" y2="78" stroke="#bd603b" stroke-width="1.8" marker-end="url(#arr-agent)" />
+
+                  <rect x="222" y="42" width="150" height="72" rx="10" fill="var(--accent-soft)" stroke="var(--accent)" />
+                  <text x="297" y="68" font-weight="700" fill="var(--accent-deep)">② 行动 Action</text>
+                  <text x="297" y="86" font-size="10.5" fill="var(--ink-soft)">调用工具 / 检索 / 写代码</text>
+                  <text x="297" y="101" font-size="10.5" fill="var(--muted)">结构化 Tool Call</text>
+
+                  <line x1="372" y1="78" x2="420" y2="78" stroke="#bd603b" stroke-width="1.8" marker-end="url(#arr-agent)" />
+
+                  <rect x="424" y="42" width="160" height="72" rx="10" fill="var(--warm-soft)" stroke="var(--warm)" />
+                  <text x="504" y="68" font-weight="700" fill="var(--warm)">③ 沙盒执行 Environment</text>
+                  <text x="504" y="86" font-size="10.5" fill="var(--ink-soft)">Docker / gVisor / 微虚机</text>
+                  <text x="504" y="101" font-size="10.5" fill="var(--muted)">限权 · 白名单 · 超时</text>
+
+                  <line x1="584" y1="78" x2="632" y2="78" stroke="#bd603b" stroke-width="1.8" marker-end="url(#arr-agent)" />
+
+                  <rect x="636" y="42" width="150" height="72" rx="10" fill="var(--surface)" stroke="var(--line-strong)" />
+                  <text x="711" y="68" font-weight="700" fill="var(--ink)">④ 观察 Observation</text>
+                  <text x="711" y="86" font-size="10.5" fill="var(--muted)">结果 / 报错 / 页面状态</text>
+                  <text x="711" y="101" font-size="10.5" fill="var(--muted)">拼回上下文</text>
+                </g>
+                <path d="M 711 114 L 711 146 L 95 146 L 95 118" fill="none" stroke="var(--warm)" stroke-width="1.8" stroke-dasharray="5 4" marker-end="url(#arr-agent)" />
+                <text x="403" y="139" text-anchor="middle" font-size="11.5" fill="var(--warm)" font-weight="600">循环直到任务完成 / 达到步数预算 / 触发人工确认（Human-in-the-loop）</text>
+              </svg>
+              <div class="diagram-caption">图 8-2：ReAct 式 Agent 循环——“想 → 做 → 看 → 再想”，工具执行永远发生在沙盒里</div>
+            </div>
+
+            <div class="topic-block">
+              <ul>
+                <li><strong>Agent 核心与 MCP 协议</strong>：由 <code>Planner + Executor + Reflection + Tool Calling</code> 组成闭环，通过标准化协议（如 <strong>MCP, Model Context Protocol</strong>——Anthropic 2024 年底开源、2025 年被主流厂商全面采纳的“模型 ↔ 工具/数据源”开放标准：一个 Client 对接多个 MCP Server，Server 暴露 tools / resources / prompts）统一接入外部数据库、文件系统与 API，支持多 Agent 协作与任务状态机管理。工程上 2025 年主流形态是“图的 Agent 编排”（LangGraph、各家 Agent SDK）：节点即步骤、边即条件分支，可恢复、可观测。</li>
+                <li><strong>运行环境与安全隔离</strong>：代码执行与文件操作必须在隔离<strong>沙盒（Docker / gVisor / Firecracker 微虚机）</strong>中进行，坚持工具权限最小化、网络白名单、Prompt Injection 防护、敏感高危操作<strong>人工确认（Human-in-the-loop）</strong>与全链路可观测轨迹（每一步的输入输出都要能回放审计）。MCP 生态的已知攻击面包括工具描述投毒、恶意 Server、跨 Server 数据外泄——接入第三方 Server 等于接入第三方代码，要做审查与隔离。</li>
+                <li><strong>Agent 评测</strong>：单轮 QA 的评测方式不适用了——看任务完成率（Task Success Rate）、步数与成本、工具调用准确率、恢复能力；基准如 SWE-bench（代码修复）、WebArena / BrowserGym（网页操作）、OSWorld（桌面）、τ-bench（客服工具）、GAIA（通用助手）。线上用回放 + 人工抽检 + 失败类型聚类。</li>
+              </ul>
+            </div>
+          </section>
+
+          <!-- 8.7 会话与记忆管理 -->
+          <section class="chapter-section" id="memory">
+            <div class="section-header">
+              <div class="section-kicker">Section 8.7 · Session &amp; Memory</div>
+              <h2>会话与记忆管理：上下文窗口不是记忆，记忆是有取舍的结构</h2>
+            </div>
+            <div class="topic-block">
+              <ul>
+                <li><strong>在有限上下文窗口之外组织信息</strong>：滚动会话摘要（把早期对话异步压缩成摘要）、Vector Memory（长期偏好/事实存向量库按需召回）、结构化用户偏好记忆（“用户偏好 Python、不要 emoji”这类显式键值）——三层配合：<strong>窗口里放“当前任务需要的一切”，窗口外存“以后可能需要的一切”</strong>。</li>
+                <li><strong>写入、遗忘与冲突消解</strong>：记忆写入要有规则（什么值得记、写哪一层、何时过期），遗忘机制（TTL、用户可删除）要落到存储层而不是口头承诺；新旧记忆冲突时要显式消解（以时间更新为准或询问用户）。跨会话隐私隔离是底线：A 用户的记忆绝不能漏进 B 的上下文。</li>
+                <li><strong>与 Infra 的接口</strong>：稳定的 System Prompt / 工具定义放最前以命中 <strong>Prefix Caching（前缀缓存）</strong>；记忆召回的结果拼在中间并标注来源；超长历史用摘要替换后会让 KV Cache 失效——<strong>“压缩上下文”与“缓存命中率”是一对要一起优化的矛盾</strong>（第 10、11 章）。</li>
+              </ul>
+            </div>
+          </section>
+
+          <footer class="chapter-footer">
+            <div>
+              <strong>第八章完 · 推理、RAG 与 Agent</strong>
+              <div style="font-size: 13px; color: var(--muted);">已覆盖知识图谱 08 分支全部 11 个模块、96 个核心知识点，并补充了 Context Engineering、结构化输出、MCP 与 Agent 评测等 2025 年实践</div>
+            </div>
+            <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+              <a class="btn-ghost" href="../07-alignment/index.html">← 上一章：07 对齐与强化学习</a>
+              <a class="btn-ghost" href="../index.html">总目录</a>
+              <a class="btn-primary" href="../09-evaluation/index.html">下一章：09 评测、安全与治理 →</a>
+            </div>
+          </footer>
+        </article>
+      </main>
+    </div>
+
+    <script src="../../static/handbook.js"></script>
+    <script>
+      // Lab: Self-consistency majority voting gain
+      (() => {
+        const pSlider = document.getElementById("ttc-p-slider");
+        const nSlider = document.getElementById("ttc-n-slider");
+
+        function comb(n, k) {
+          let r = 1;
+          for (let i = 0; i < k; i++) r = (r * (n - i)) / (i + 1);
+          return r;
+        }
+
+        function update() {
+          const p = parseFloat(pSlider.value);
+          const N = parseInt(nSlider.value, 10);
+          document.getElementById("ttc-p-val").textContent = p.toFixed(2);
+          document.getElementById("ttc-n-val").textContent = N;
+
+          const q = 1 - p;
+          let acc = 0;
+          for (let k = Math.floor(N / 2) + 1; k <= N; k++) {
+            acc += comb(N, k) * Math.pow(p, k) * Math.pow(q, N - k);
+          }
+
+          document.getElementById("ttc-acc").textContent = `${(acc * 100).toFixed(1)}%`;
+          document.getElementById("ttc-gain").textContent = `+${((acc - p) * 100).toFixed(1)} pt`;
+          document.getElementById("ttc-cost").textContent = `${N}×`;
+
+          const noteEl = document.getElementById("ttc-note");
+          if (N === 1) {
+            noteEl.textContent = "▸ N=1 就是普通单次采样。把 N 拉到 5、9、13，看准确率如何快速上涨——代价是算力线性 ×N（如果开了思考模式，还意味着 ×N 的长推理）。";
+          } else if (p < 0.5) {
+            noteEl.textContent =
+              "▸ 注意：单条正确率 p < 0.5 时，多数投票反而会放大错误（把 N 往大拉，准确率会继续掉到接近 0）！Self-Consistency 的前提是“多数采样至少与错误竞争”，p<0.5 的任务请先用更强的模型/提示。";
+          } else if (p >= 0.85 && N >= 9) {
+            noteEl.textContent =
+              `▸ p 已经很高时，投票的边际收益递减（${(p * 100).toFixed(0)}% → ${(acc * 100).toFixed(1)}%），却要多花 ${N} 倍算力。工程上更常用的是带验证器的 Best-of-N（挑而不是投）或思考预算档位——把钱花在“更会判断”的环节。`;
+          } else {
+            noteEl.textContent =
+              "▸ 二项分布直觉：N 条里 K>N/2 条对的概率就是投票准确率（假设采样独立且错误分散）。真实模型里错误常相关，实际增益会低于这条理论曲线——这也解释了为什么“换不同提示/温度采样”比“同一 prompt 复制 N 遍”更有效。";
+          }
+        }
+
+        pSlider.addEventListener("input", update);
+        nSlider.addEventListener("input", update);
+        update();
+      })();
+    </script>
+  </body>
+</html>

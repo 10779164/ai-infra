@@ -1,0 +1,289 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="L5 训练与推理系统：大规模训练系统设计（并行策略组合、容错与 Checkpoint、训练时长估算）、推理服务系统（vLLM/SGLang/TRT-LLM、调度与 PD 分离）、RL 训推一体系统与系统选型。" />
+    <title>L5 训练与推理系统 | AI Infra 分层技术栈</title>
+    <link rel="stylesheet" href="../../../static/handbook.css" />
+  </head>
+  <body>
+    <div class="reading-progress" aria-hidden="true"><div class="reading-progress-bar" id="reading-progress-bar"></div></div>
+    <div class="mobile-bar">
+      <button class="btn-ghost" id="mobile-menu-btn" type="button">☰ 目录</button>
+      <strong>L5 · 训练与推理系统</strong>
+      <a class="btn-ghost" href="../index.html">技术栈</a>
+    </div>
+    <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+
+    <div class="doc-shell">
+      <aside class="sidebar" id="sidebar" aria-label="章节目录">
+        <div class="sidebar-head">
+          <span class="chapter-badge">INFRA STACK · L5</span>
+          <h2 class="sidebar-title">训练与推理系统</h2>
+          <p class="sidebar-sub">把模型变成可训练、可服务、可迭代的完整系统</p>
+        </div>
+        <div class="sidebar-search"><input id="toc-filter" type="search" placeholder="筛选本章节小节..." aria-label="筛选本章节小节" /></div>
+        <nav class="toc-nav">
+          <div class="toc-group"><a class="toc-link active" href="#overview"><span class="toc-num">5.1</span><span>训练系统 vs 推理系统</span></a></div>
+          <div class="toc-group"><a class="toc-link" href="#parallel-plan"><span class="toc-num">5.2</span><span>训练并行策略规划</span></a></div>
+          <div class="toc-group"><a class="toc-link" href="#train-estimate"><span class="toc-num">5.3</span><span>训练时长与成本估算</span></a></div>
+          <div class="toc-group"><a class="toc-link" href="#fault-tolerance"><span class="toc-num">5.4</span><span>容错与 Checkpoint</span></a></div>
+          <div class="toc-group"><a class="toc-link" href="#serving"><span class="toc-num">5.5</span><span>推理服务系统架构</span></a></div>
+          <div class="toc-group"><a class="toc-link" href="#scheduling"><span class="toc-num">5.6</span><span>推理调度与 PD 分离</span></a></div>
+          <div class="toc-group"><a class="toc-link" href="#rl-system"><span class="toc-num">5.7</span><span>RL 训推一体系统</span></a></div>
+          <div class="toc-group"><a class="toc-link" href="#selection"><span class="toc-num">5.8</span><span>系统选型指南</span></a></div>
+        </nav>
+        <div class="sidebar-foot">
+          <a class="btn-ghost" href="../index.html">← 技术栈</a>
+          <a class="btn-ghost" href="../../index.html">总目录</a>
+          <button class="btn-ghost" id="theme-toggle" type="button">☾ 深色模式</button>
+        </div>
+      </aside>
+
+      <main class="main-wrap">
+        <article class="doc-article">
+          <header class="hero-card">
+            <div class="hero-meta">
+              <span class="pill pill-accent">L5 · Training &amp; Inference Systems</span>
+              <span class="pill">8 个模块 · 1 个交互实验</span>
+            </div>
+            <h1>L5 训练与推理系统</h1>
+            <p class="hero-lead">
+              下面四层提供了算力、驱动、算子和框架这些“零件”，L5 负责把它们组装成真正能干活的“整机”：
+              <strong>一个能稳定跑满两个月的万卡预训练作业</strong>，或<strong>一个每秒处理上万请求、首字延迟低于 500ms 的推理服务</strong>。
+              这一层的核心能力是<strong>系统级权衡</strong>——没有银弹，只有在吞吐、延迟、显存、成本、稳定性之间找平衡。
+            </p>
+          </header>
+
+          <section class="chapter-section" id="overview">
+            <div class="section-header">
+              <div class="section-kicker">Section 5.1 · Training vs Inference</div>
+              <h2>训练系统 vs 推理系统：两种完全不同的优化目标</h2>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>维度</th><th>训练系统</th><th>推理系统</th></tr></thead>
+                <tbody>
+                  <tr><td><strong>核心目标</strong></td><td>最大化吞吐（MFU）、缩短总训练时间</td><td>满足延迟 SLA 下最大化吞吐（Goodput）、最小化单位 Token 成本</td></tr>
+                  <tr><td><strong>负载特征</strong></td><td>形状固定、长时间稳定、同步执行</td><td>请求随机到达、长度差异巨大、潮汐波动</td></tr>
+                  <tr><td><strong>显存大头</strong></td><td>优化器状态 + 梯度 + 激活值</td><td>权重 + KV Cache</td></tr>
+                  <tr><td><strong>主要瓶颈</strong></td><td>通信、流水线气泡、故障恢复</td><td>Decode 访存带宽、KV Cache 容量、调度</td></tr>
+                  <tr><td><strong>代表系统</strong></td><td>Megatron-LM、DeepSpeed、TorchTitan</td><td>vLLM、SGLang、TensorRT-LLM</td></tr>
+                  <tr><td><strong>故障代价</strong></td><td>一卡故障全作业停摆，需回滚续训</td><td>单实例故障影响部分请求，可快速摘除重试</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </section>
+
+          <section class="chapter-section" id="parallel-plan">
+            <div class="section-header">
+              <div class="section-kicker">Section 5.2 · Parallelism Planning</div>
+              <h2>训练并行策略规划：怎么切一个千亿模型？</h2>
+              <p class="section-desc">总卡数 = TP × PP × CP × DP（MoE 还要叠加 EP）。规划的本质是把通信量大的维度放在带宽最高的链路上。</p>
+            </div>
+            <div class="topic-block">
+              <ol>
+                <li><strong>先定 TP（张量并行）</strong>：通信最频繁，必须限制在 NVLink 域内，通常 TP ≤ 8。模型单层太大放不下单卡时才开。</li>
+                <li><strong>再定 PP（流水线并行）</strong>：模型层数多、单机放不下时跨机切分，通信只是相邻段间传激活，对带宽要求低。需配合 <strong>1F1B / 交错调度 / DualPipe</strong> 降低气泡，并让 Micro-batch 数远大于 PP 段数。</li>
+                <li><strong>长序列开 CP（上下文并行）</strong>：序列 32K+ 时激活值爆炸，沿序列维切分。</li>
+                <li><strong>MoE 开 EP（专家并行）</strong>：专家分布到不同卡，All-to-All 通信，需关注负载均衡。</li>
+                <li><strong>剩下的全给 DP（数据并行）</strong>：配合 ZeRO-1/分布式优化器切分优化器状态，梯度同步与反向计算重叠。</li>
+              </ol>
+              <div class="callout callout-warm">
+                <div class="callout-title">🔑 气泡率公式</div>
+                <p>朴素 1F1B 流水线的气泡占比约为 <code>(PP − 1) / (m + PP − 1)</code>，其中 m 是 Micro-batch 数。PP=8、m=8 时气泡高达 47%；m=64 时降到约 10%。这就是为什么流水线并行需要很大的全局 Batch。</p>
+              </div>
+            </div>
+          </section>
+
+          <section class="chapter-section" id="train-estimate">
+            <div class="section-header">
+              <div class="section-kicker">Section 5.3 · Time &amp; Cost Estimation</div>
+              <h2>训练时长与成本估算</h2>
+            </div>
+            <div class="topic-block">
+              <div class="formula-box">
+                <div class="formula-main">训练天数 ≈ 6 × N × D ÷ (GPU 数 × 单卡峰值算力 × MFU) ÷ 86400</div>
+                <div class="formula-note">N 为激活参数量，D 为训练 Token 数。MFU 在优秀的千卡集群上一般为 35%~55%。再乘以 GPU 单价即可估算成本。</div>
+              </div>
+              <div class="lab-card">
+                <div class="lab-head"><span class="lab-title">🧪 交互实验：预训练时长与成本估算器</span><span class="lab-badge">立项必备</span></div>
+                <div class="lab-controls">
+                  <div class="control-item"><label><span>激活参数量 N (B)</span><span id="te-n-val">70</span></label><input type="range" id="te-n" min="1" max="400" step="1" value="70" /></div>
+                  <div class="control-item"><label><span>训练 Tokens D (T)</span><span id="te-d-val">15</span></label><input type="range" id="te-d" min="0.5" max="30" step="0.5" value="15" /></div>
+                  <div class="control-item"><label><span>GPU 数量</span><span id="te-g-val">4,096</span></label><input type="range" id="te-g" min="64" max="32768" step="64" value="4096" /></div>
+                  <div class="control-item">
+                    <label><span>GPU 型号（BF16 峰值）</span></label>
+                    <select id="te-hw"><option value="312">A100 (312 TF)</option><option value="989" selected>H100 (989 TF)</option><option value="2250">B200 (2250 TF)</option></select>
+                  </div>
+                  <div class="control-item"><label><span>MFU</span><span id="te-mfu-val">40%</span></label><input type="range" id="te-mfu" min="15" max="65" step="1" value="40" /></div>
+                  <div class="control-item"><label><span>GPU 单价 (美元/卡/时)</span><span id="te-price-val">2.0</span></label><input type="range" id="te-price" min="0.5" max="6" step="0.1" value="2.0" /></div>
+                </div>
+                <div class="lab-metrics">
+                  <div class="metric-box"><div class="metric-label">总计算量</div><div class="metric-val" id="te-flops">-</div></div>
+                  <div class="metric-box"><div class="metric-label">预计训练时长</div><div class="metric-val" id="te-days">-</div><div class="metric-sub">未计故障与 Checkpoint 停顿</div></div>
+                  <div class="metric-box"><div class="metric-label">GPU 机时</div><div class="metric-val" id="te-hours">-</div></div>
+                  <div class="metric-box"><div class="metric-label">算力成本估算</div><div class="metric-val" id="te-cost">-</div></div>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <section class="chapter-section" id="fault-tolerance">
+            <div class="section-header">
+              <div class="section-kicker">Section 5.4 · Fault Tolerance</div>
+              <h2>容错与 Checkpoint：大规模训练的生命线</h2>
+              <p class="section-desc">万卡集群中，平均每隔几小时就可能出现一次硬件故障。<strong>有效训练时间占比（Goodput）</strong>比峰值 MFU 更能反映系统水平。</p>
+            </div>
+            <div class="topic-block">
+              <ul>
+                <li><strong>分布式 Checkpoint</strong>：每个 rank 只保存自己的分片，并行写入；支持加载时改变并行配置（Resharding）。</li>
+                <li><strong>异步 Checkpoint</strong>：先把状态快速拷到主机内存，再由后台线程慢慢写入存储，GPU 训练几乎不停顿。</li>
+                <li><strong>多级存储</strong>：高频保存到本地内存/NVMe 或邻居节点内存，低频持久化到共享存储。</li>
+                <li><strong>故障检测与自动恢复</strong>：心跳 + NCCL 超时 + 指标异常（Loss/梯度范数/吞吐突降）检测；自动隔离坏节点、拉起备机、从最近 Checkpoint 续训。</li>
+                <li><strong>慢节点检测</strong>：没坏但变慢的节点（降频、链路降速）最隐蔽，会拖慢所有同步步骤，需对比每个 rank 的单步耗时找出“拖油瓶”。</li>
+                <li><strong>最优保存间隔</strong>：保存太勤浪费时间，太稀疏故障时回滚损失大。经验公式（Young 公式）：最优间隔 ≈ √(2 × 单次保存耗时 × 平均故障间隔)。</li>
+              </ul>
+            </div>
+          </section>
+
+          <section class="chapter-section" id="serving">
+            <div class="section-header">
+              <div class="section-kicker">Section 5.5 · Serving Architecture</div>
+              <h2>推理服务系统架构</h2>
+            </div>
+            <div class="diagram-card">
+              <svg viewBox="0 0 840 200" width="100%" role="img" aria-label="推理引擎内部架构">
+                <defs><marker id="arr5" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#1f6b58" /></marker></defs>
+                <g font-size="11.5" text-anchor="middle">
+                  <rect x="10" y="70" width="110" height="60" rx="8" fill="var(--surface)" stroke="var(--line-strong)" /><text x="65" y="96" font-weight="700" fill="var(--ink)">API Server</text><text x="65" y="114" fill="var(--muted)">OpenAI 协议</text>
+                  <line x1="120" y1="100" x2="140" y2="100" stroke="#1f6b58" stroke-width="1.6" marker-end="url(#arr5)" />
+                  <rect x="142" y="70" width="120" height="60" rx="8" fill="var(--surface)" stroke="var(--line-strong)" /><text x="202" y="96" font-weight="700" fill="var(--ink)">Tokenizer</text><text x="202" y="114" fill="var(--muted)">分词 / 模板</text>
+                  <line x1="262" y1="100" x2="282" y2="100" stroke="#1f6b58" stroke-width="1.6" marker-end="url(#arr5)" />
+                  <rect x="284" y="20" width="270" height="160" rx="10" fill="var(--accent-soft)" stroke="var(--accent)" />
+                  <text x="419" y="42" font-weight="700" fill="var(--accent-deep)">引擎核心 Engine Core</text>
+                  <rect x="300" y="54" width="238" height="34" rx="6" fill="var(--surface)" stroke="var(--line-strong)" /><text x="419" y="75" fill="var(--ink)">Scheduler：连续批处理 / Chunked Prefill</text>
+                  <rect x="300" y="96" width="238" height="34" rx="6" fill="var(--surface)" stroke="var(--line-strong)" /><text x="419" y="117" fill="var(--ink)">KV Cache Manager：分页 / 前缀缓存</text>
+                  <rect x="300" y="138" width="238" height="34" rx="6" fill="var(--surface)" stroke="var(--line-strong)" /><text x="419" y="159" fill="var(--ink)">Sampler：采样 / 结构化约束</text>
+                  <line x1="554" y1="100" x2="574" y2="100" stroke="#1f6b58" stroke-width="1.6" marker-end="url(#arr5)" />
+                  <rect x="576" y="50" width="254" height="100" rx="10" fill="var(--warm-soft)" stroke="var(--warm)" />
+                  <text x="703" y="74" font-weight="700" fill="var(--warm)">Model Executor（多卡 Worker）</text>
+                  <text x="703" y="98" fill="var(--ink-soft)">TP/PP/EP 并行 · CUDA Graph</text>
+                  <text x="703" y="120" fill="var(--ink-soft)">FlashAttention · 量化 GEMM</text>
+                </g>
+              </svg>
+              <div class="diagram-caption">图 L5-1：现代 LLM 推理引擎的典型模块划分</div>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>引擎</th><th>核心特色</th><th>适合</th></tr></thead>
+                <tbody>
+                  <tr><td><strong>vLLM</strong></td><td>PagedAttention、连续批处理、模型覆盖最广、社区最活跃</td><td>通用在线服务</td></tr>
+                  <tr><td><strong>SGLang</strong></td><td>RadixAttention 前缀缓存、结构化输出、大规模 MoE 部署优化</td><td>多轮对话、Agent、RAG、DeepSeek 类 MoE</td></tr>
+                  <tr><td><strong>TensorRT-LLM</strong></td><td>深度编译优化、FP8/FP4 极致性能</td><td>NVIDIA 硬件上的定型模型、低延迟</td></tr>
+                  <tr><td><strong>llama.cpp / Ollama</strong></td><td>GGUF 量化、CPU / Apple Silicon 友好</td><td>本地与端侧</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </section>
+
+          <section class="chapter-section" id="scheduling">
+            <div class="section-header">
+              <div class="section-kicker">Section 5.6 · Scheduling &amp; Disaggregation</div>
+              <h2>推理调度与 PD 分离</h2>
+            </div>
+            <div class="topic-block">
+              <ul>
+                <li><strong>连续批处理</strong>：以 Decode 单步为粒度增删请求，GPU 始终满载。</li>
+                <li><strong>Chunked Prefill</strong>：长 Prompt 分块与 Decode 混合执行，避免长请求阻塞所有人的生成。</li>
+                <li><strong>抢占与换出</strong>：KV Cache 不足时，暂停低优先级请求，将其 KV 换出到 CPU 或直接丢弃稍后重算。</li>
+                <li><strong>PD 分离（Prefill-Decode Disaggregation）</strong>：Prefill 节点专注算力密集的首字计算，Decode 节点专注带宽密集的逐字生成，中间通过 RDMA 传输 KV Cache。两类节点可独立扩缩容、独立选择并行策略，显著降低 TPOT 抖动。</li>
+                <li><strong>大规模 EP 部署</strong>：超大 MoE（如 671B）推理采用 Attention 数据并行 + MoE 专家并行跨多机部署，配合专家负载均衡与冗余专家。</li>
+                <li><strong>集群层路由</strong>：前缀感知（KV-aware）路由把相同前缀的请求送到同一实例；按负载、队列长度做全局调度（见共享平台）。</li>
+              </ul>
+            </div>
+          </section>
+
+          <section class="chapter-section" id="rl-system">
+            <div class="section-header">
+              <div class="section-kicker">Section 5.7 · RL Training Systems</div>
+              <h2>RL 训推一体系统：训练与推理的融合</h2>
+              <p class="section-desc">RLHF / RLVR / GRPO 让“训练系统”和“推理系统”第一次必须在同一个作业里紧密协作。</p>
+            </div>
+            <div class="topic-block">
+              <ol>
+                <li><strong>Rollout（生成）</strong>：用推理引擎（vLLM / SGLang）对一批 Prompt 采样大量回答，通常占总时间的 60%~80%。</li>
+                <li><strong>Reward（打分）</strong>：规则验证器、代码沙箱或奖励模型给回答打分。</li>
+                <li><strong>Train（更新）</strong>：用训练引擎（FSDP / Megatron）计算策略梯度并更新权重。</li>
+                <li><strong>Weight Sync（同步）</strong>：把新权重快速同步回推理引擎，开始下一轮。</li>
+              </ol>
+              <ul>
+                <li><strong>共置（Colocate）模式</strong>：训练与推理分时复用同一批 GPU，需要在两种引擎间快速切换显存（卸载/重载权重与 KV Cache）。</li>
+                <li><strong>分离（Disaggregated）模式</strong>：训练与推理各用一组 GPU，可流水并行甚至异步（off-policy）执行，但需高效的跨集群权重同步。</li>
+                <li><strong>长尾问题</strong>：推理模型的回答长度差异极大，一批里最长的那条决定整批耗时，需要部分 Rollout、动态批次与异步设计缓解。</li>
+                <li><strong>代表系统</strong>：verl、OpenRLHF、NeMo-RL、slime 等，通常以 Ray 作为编排层。</li>
+              </ul>
+            </div>
+          </section>
+
+          <section class="chapter-section" id="selection">
+            <div class="section-header">
+              <div class="section-kicker">Section 5.8 · Selection Guide</div>
+              <h2>系统选型指南</h2>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>场景</th><th>推荐组合</th></tr></thead>
+                <tbody>
+                  <tr><td>7B 以下微调 / 实验</td><td>PyTorch FSDP2 或 DeepSpeed ZeRO + LoRA，单机即可</td></tr>
+                  <tr><td>百亿级继续预训练</td><td>Megatron-Core / TorchTitan，TP=8 + DP，开启分布式优化器</td></tr>
+                  <tr><td>千亿级 MoE 预训练</td><td>Megatron-Core：TP + PP + EP + CP 多维并行，FP8，异步 Checkpoint</td></tr>
+                  <tr><td>通用在线推理</td><td>vLLM 或 SGLang，FP8 量化，前缀缓存</td></tr>
+                  <tr><td>超大 MoE 高并发推理</td><td>SGLang / vLLM 大规模 EP + PD 分离</td></tr>
+                  <tr><td>推理模型 RL 训练</td><td>verl / OpenRLHF：FSDP 或 Megatron 训练 + vLLM/SGLang Rollout</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </section>
+
+          <footer class="chapter-footer">
+            <div><strong>L5 完 · 训练与推理系统</strong><div style="font-size:13px;color:var(--muted);">最后：贯穿所有层的共享平台</div></div>
+            <div style="display:flex;gap:10px;flex-wrap:wrap;">
+              <a class="btn-ghost" href="../L4-framework/index.html">← 上一层：L4 框架与编译</a>
+              <a class="btn-primary" href="../platform/index.html">共享平台 →</a>
+            </div>
+          </footer>
+        </article>
+      </main>
+    </div>
+
+    <script src="../../../static/handbook.js"></script>
+    <script>
+      (() => {
+        const ids = ["te-n", "te-d", "te-g", "te-hw", "te-mfu", "te-price"];
+        const el = Object.fromEntries(ids.map((i) => [i, document.getElementById(i)]));
+        function update() {
+          const N = +el["te-n"].value * 1e9, D = +el["te-d"].value * 1e12, G = +el["te-g"].value;
+          const peak = +el["te-hw"].value * 1e12, mfu = +el["te-mfu"].value / 100, price = +el["te-price"].value;
+          document.getElementById("te-n-val").textContent = el["te-n"].value;
+          document.getElementById("te-d-val").textContent = el["te-d"].value;
+          document.getElementById("te-g-val").textContent = G.toLocaleString();
+          document.getElementById("te-mfu-val").textContent = el["te-mfu"].value + "%";
+          document.getElementById("te-price-val").textContent = price.toFixed(1);
+          const flops = 6 * N * D;
+          const sec = flops / (G * peak * mfu);
+          const days = sec / 86400;
+          const gpuHours = (G * sec) / 3600;
+          document.getElementById("te-flops").textContent = flops.toExponential(2) + " FLOPs";
+          document.getElementById("te-days").textContent = days.toFixed(1) + " 天";
+          document.getElementById("te-hours").textContent = (gpuHours / 1e4).toFixed(1) + " 万卡时";
+          const cost = gpuHours * price;
+          document.getElementById("te-cost").textContent = cost >= 1e6 ? "$" + (cost / 1e6).toFixed(2) + "M" : "$" + (cost / 1e3).toFixed(0) + "K";
+        }
+        ids.forEach((i) => el[i].addEventListener(el[i].tagName === "SELECT" ? "change" : "input", update));
+        update();
+      })();
+    </script>
+  </body>
+</html>

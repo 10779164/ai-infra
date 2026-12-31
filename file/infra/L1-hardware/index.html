@@ -1,0 +1,335 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="L1 硬件与基础资源：GPU 架构、HBM 显存、主流 AI 加速卡对比、CPU/NUMA、PCIe/NVLink/NVSwitch、InfiniBand/RoCE 网络拓扑、存储与机房供电散热，以及 Roofline 模型。" />
+    <title>L1 硬件与基础资源 | AI Infra 分层技术栈</title>
+    <link rel="stylesheet" href="../../../static/handbook.css" />
+  </head>
+  <body>
+    <div class="reading-progress" aria-hidden="true"><div class="reading-progress-bar" id="reading-progress-bar"></div></div>
+    <div class="mobile-bar">
+      <button class="btn-ghost" id="mobile-menu-btn" type="button">☰ 目录</button>
+      <strong>L1 · 硬件与基础资源</strong>
+      <a class="btn-ghost" href="../index.html">技术栈</a>
+    </div>
+    <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+
+    <div class="doc-shell">
+      <aside class="sidebar" id="sidebar" aria-label="章节目录">
+        <div class="sidebar-head">
+          <span class="chapter-badge">INFRA STACK · L1</span>
+          <h2 class="sidebar-title">硬件与基础资源</h2>
+          <p class="sidebar-sub">一切性能的物理天花板：算力、显存、互联、网络、存储、电力</p>
+        </div>
+        <div class="sidebar-search"><input id="toc-filter" type="search" placeholder="筛选本章节小节..." aria-label="筛选本章节小节" /></div>
+        <nav class="toc-nav">
+          <div class="toc-group"><a class="toc-link active" href="#gpu-arch"><span class="toc-num">1.1</span><span>GPU 架构与 Tensor Core</span></a></div>
+          <div class="toc-group"><a class="toc-link" href="#accelerators"><span class="toc-num">1.2</span><span>主流 AI 加速卡对比</span></a></div>
+          <div class="toc-group"><a class="toc-link" href="#roofline"><span class="toc-num">1.3</span><span>Roofline：算力墙与带宽墙</span></a></div>
+          <div class="toc-group"><a class="toc-link" href="#node"><span class="toc-num">1.4</span><span>单机：CPU、NUMA 与 PCIe</span></a></div>
+          <div class="toc-group"><a class="toc-link" href="#interconnect"><span class="toc-num">1.5</span><span>机内互联：NVLink / NVSwitch</span></a></div>
+          <div class="toc-group"><a class="toc-link" href="#network"><span class="toc-num">1.6</span><span>集群网络：IB / RoCE / 拓扑</span></a></div>
+          <div class="toc-group"><a class="toc-link" href="#storage"><span class="toc-num">1.7</span><span>存储层次</span></a></div>
+          <div class="toc-group"><a class="toc-link" href="#datacenter"><span class="toc-num">1.8</span><span>供电、散热与机房</span></a></div>
+        </nav>
+        <div class="sidebar-foot">
+          <a class="btn-ghost" href="../index.html">← 技术栈</a>
+          <a class="btn-ghost" href="../../index.html">总目录</a>
+          <button class="btn-ghost" id="theme-toggle" type="button">☾ 深色模式</button>
+        </div>
+      </aside>
+
+      <main class="main-wrap">
+        <article class="doc-article">
+          <header class="hero-card">
+            <div class="hero-meta">
+              <span class="pill pill-accent">L1 · Hardware &amp; Resources</span>
+              <span class="pill">8 个模块 · 2 个交互实验</span>
+            </div>
+            <h1>L1 硬件与基础资源</h1>
+            <p class="hero-lead">
+              软件优化再精妙，也跑不出硬件的物理上限。这一层回答三个问题：<strong>一张卡每秒能算多少？每秒能搬多少数据？卡与卡、机与机之间每秒能传多少？</strong>
+              记住这几组数字，你就拥有了判断“这个任务理论上要跑多久、瓶颈在哪”的第一把尺子。
+            </p>
+            <div class="hero-grid">
+              <div class="hero-stat"><strong>算力</strong><span>TFLOPS：每秒万亿次浮点运算</span></div>
+              <div class="hero-stat"><strong>显存带宽</strong><span>TB/s：HBM 到计算核心的搬运速度</span></div>
+              <div class="hero-stat"><strong>互联带宽</strong><span>NVLink GB/s、IB Gb/s：卡间与机间通信</span></div>
+            </div>
+          </header>
+
+          <section class="chapter-section" id="gpu-arch">
+            <div class="section-header">
+              <div class="section-kicker">Section 1.1 · GPU Architecture</div>
+              <h2>GPU 架构：为什么 AI 离不开 GPU？</h2>
+              <p class="section-desc">CPU 是几十个“博士”，擅长复杂逻辑；GPU 是上万个“小学生”，擅长同时做海量简单乘加——而神经网络恰好就是海量矩阵乘加。</p>
+            </div>
+            <div class="diagram-card">
+              <svg viewBox="0 0 840 220" width="100%" role="img" aria-label="GPU 内部层次结构">
+                <rect x="10" y="10" width="820" height="200" rx="12" fill="var(--surface)" stroke="var(--line-strong)" />
+                <text x="24" y="34" font-size="13" font-weight="700" fill="var(--ink)">GPU 芯片（以 H100 为例：132 个 SM）</text>
+                <g font-size="11.5" text-anchor="middle">
+                  <rect x="24" y="48" width="520" height="104" rx="10" fill="var(--accent-soft)" stroke="var(--accent)" />
+                  <text x="284" y="68" font-weight="700" fill="var(--accent-deep)">SM（流式多处理器）× 132</text>
+                  <rect x="40" y="80" width="110" height="58" rx="8" fill="var(--surface)" stroke="var(--line-strong)" />
+                  <text x="95" y="104" font-weight="700" fill="var(--ink)">CUDA Core</text>
+                  <text x="95" y="122" fill="var(--muted)">标量 FP32/INT</text>
+                  <rect x="160" y="80" width="120" height="58" rx="8" fill="var(--warm-soft)" stroke="var(--warm)" />
+                  <text x="220" y="104" font-weight="700" fill="var(--warm)">Tensor Core</text>
+                  <text x="220" y="122" fill="var(--ink-soft)">矩阵乘加 MMA</text>
+                  <rect x="290" y="80" width="118" height="58" rx="8" fill="var(--surface)" stroke="var(--line-strong)" />
+                  <text x="349" y="104" font-weight="700" fill="var(--ink)">寄存器文件</text>
+                  <text x="349" y="122" fill="var(--muted)">最快 · 每 SM 256KB</text>
+                  <rect x="418" y="80" width="114" height="58" rx="8" fill="var(--surface)" stroke="var(--line-strong)" />
+                  <text x="475" y="104" font-weight="700" fill="var(--ink)">Shared Mem / L1</text>
+                  <text x="475" y="122" fill="var(--muted)">每 SM 256KB</text>
+                  <rect x="560" y="48" width="256" height="46" rx="8" fill="var(--info-soft)" stroke="var(--info)" />
+                  <text x="688" y="76" font-weight="700" fill="var(--info)">L2 Cache · 50 MB（全片共享）</text>
+                  <rect x="560" y="106" width="256" height="46" rx="8" fill="var(--surface-soft)" stroke="var(--line-strong)" />
+                  <text x="688" y="134" font-weight="700" fill="var(--ink)">HBM3 显存 · 80 GB · 3.35 TB/s</text>
+                </g>
+                <text x="420" y="186" text-anchor="middle" font-size="12" fill="var(--muted)">越靠近计算核心：容量越小、速度越快。性能优化的本质 = 让数据尽量待在上层，少去 HBM 跑腿</text>
+              </svg>
+              <div class="diagram-caption">图 L1-1：GPU 存储与计算层次（数值以 H100 SXM 为例）</div>
+            </div>
+            <div class="topic-block">
+              <ul>
+                <li><strong>SM（Streaming Multiprocessor）</strong>：GPU 的基本计算单元。一个 Kernel 的所有 Thread Block 会被分发到各个 SM 上执行，SM 数量决定了并行规模。</li>
+                <li><strong>Tensor Core</strong>：专门做 <code>D = A × B + C</code> 小矩阵乘加的硬件单元，大模型 95% 以上的算力都来自它。每一代都在扩充支持的精度：Volta FP16 → Ampere BF16/TF32 → Hopper FP8 → Blackwell FP4。</li>
+                <li><strong>HBM（高带宽显存）</strong>：通过 2.5D 封装把 DRAM 堆叠在 GPU 旁边，带宽是普通 GDDR 的数倍。<strong>显存容量决定能放多大的模型和多长的 KV Cache，显存带宽决定 Decode 阶段每秒能吐多少 Token。</strong></li>
+              </ul>
+            </div>
+          </section>
+
+          <section class="chapter-section" id="accelerators">
+            <div class="section-header">
+              <div class="section-kicker">Section 1.2 · Accelerators</div>
+              <h2>主流 AI 加速卡对比</h2>
+              <p class="section-desc">以下为公开规格的近似值（稠密算力，不含稀疏加速），用于建立量级直觉，实际以厂商最新数据为准。</p>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>型号</th><th>BF16 稠密算力</th><th>显存容量</th><th>显存带宽</th><th>卡间互联</th><th>定位</th></tr></thead>
+                <tbody>
+                  <tr><td><strong>NVIDIA A100 SXM</strong></td><td>~312 TFLOPS</td><td>80 GB HBM2e</td><td>~2.0 TB/s</td><td>NVLink3 600 GB/s</td><td>上一代训练主力，存量最大</td></tr>
+                  <tr><td><strong>NVIDIA H100 SXM</strong></td><td>~989 TFLOPS</td><td>80 GB HBM3</td><td>~3.35 TB/s</td><td>NVLink4 900 GB/s</td><td>当前训练/推理标杆，支持 FP8</td></tr>
+                  <tr><td><strong>NVIDIA H200</strong></td><td>~989 TFLOPS</td><td>141 GB HBM3e</td><td>~4.8 TB/s</td><td>NVLink4 900 GB/s</td><td>同算力、更大更快显存，推理友好</td></tr>
+                  <tr><td><strong>NVIDIA B200</strong></td><td>~2.25 PFLOPS</td><td>~180-192 GB HBM3e</td><td>~8 TB/s</td><td>NVLink5 1.8 TB/s</td><td>Blackwell，支持 FP4，NVL72 超节点</td></tr>
+                  <tr><td><strong>AMD MI300X</strong></td><td>~1.3 PFLOPS</td><td>192 GB HBM3</td><td>~5.3 TB/s</td><td>Infinity Fabric</td><td>大显存，ROCm 生态</td></tr>
+                  <tr><td><strong>Google TPU v5p</strong></td><td>~459 TFLOPS</td><td>95 GB HBM</td><td>~2.8 TB/s</td><td>ICI 3D Torus</td><td>JAX/XLA 生态，超大 Pod</td></tr>
+                  <tr><td><strong>华为昇腾 910B</strong></td><td>约 300+ TFLOPS (FP16)</td><td>64 GB HBM</td><td>~1.6 TB/s</td><td>HCCS</td><td>国产主力，CANN / MindSpore 生态</td></tr>
+                </tbody>
+              </table>
+            </div>
+            <div class="callout callout-info">
+              <div class="callout-title">⚙️ 选卡不能只看 TFLOPS</div>
+              <p>训练看<strong>算力 × 互联 × 稳定性</strong>；推理（尤其 Decode）更看<strong>显存容量 × 显存带宽</strong>。这就是为什么 H200 与 H100 算力相同，但跑 70B 推理时吞吐能高出一大截——显存大能放更多 KV Cache，带宽高 Decode 更快。</p>
+            </div>
+          </section>
+
+          <section class="chapter-section" id="roofline">
+            <div class="section-header">
+              <div class="section-kicker">Section 1.3 · Roofline Model</div>
+              <h2>Roofline 模型：你的程序撞上的是算力墙还是带宽墙？</h2>
+            </div>
+            <div class="topic-block">
+              <div class="formula-box">
+                <div class="formula-main">算术强度 I = 计算量 FLOPs ÷ 访存量 Bytes &nbsp;|&nbsp; 可达性能 = min(峰值算力, I × 显存带宽)</div>
+                <div class="formula-note">拐点 I* = 峰值算力 ÷ 带宽。H100：989 TFLOPS ÷ 3.35 TB/s ≈ <strong>295 FLOPs/Byte</strong>。低于拐点 = 带宽受限（Memory-bound）；高于拐点 = 算力受限（Compute-bound）。</div>
+              </div>
+              <ul>
+                <li><strong>大矩阵乘（GEMM，如 Prefill）</strong>：算术强度可达数百至上千，属于算力受限，优化方向是吃满 Tensor Core。</li>
+                <li><strong>Decode（Batch=1 的 GEMV）</strong>：每读 1 个 BF16 权重（2 Bytes）只做 2 次运算，强度 ≈ 1，严重带宽受限——这就是“推理要攒 Batch”的物理根源。</li>
+                <li><strong>LayerNorm / Softmax / 激活函数</strong>：逐元素操作，强度极低，优化方向是<strong>算子融合</strong>减少 HBM 往返（见 L3）。</li>
+              </ul>
+              <div class="lab-card">
+                <div class="lab-head"><span class="lab-title">🧪 交互实验 1：Roofline 计算器</span><span class="lab-badge">判断瓶颈</span></div>
+                <div class="lab-controls">
+                  <div class="control-item">
+                    <label><span>硬件</span></label>
+                    <select id="rf-hw">
+                      <option value="312,2.0">A100 (312 TF / 2.0 TB/s)</option>
+                      <option value="989,3.35" selected>H100 (989 TF / 3.35 TB/s)</option>
+                      <option value="989,4.8">H200 (989 TF / 4.8 TB/s)</option>
+                      <option value="2250,8">B200 (2250 TF / 8 TB/s)</option>
+                    </select>
+                  </div>
+                  <div class="control-item">
+                    <label><span>Decode Batch Size（决定算术强度）</span><span id="rf-bs-val">1</span></label>
+                    <input type="range" id="rf-bs" min="1" max="512" step="1" value="1" />
+                  </div>
+                </div>
+                <div class="lab-metrics">
+                  <div class="metric-box"><div class="metric-label">算术强度 I</div><div class="metric-val" id="rf-i">-</div><div class="metric-sub">BF16 权重 GEMM：≈ Batch FLOPs/Byte</div></div>
+                  <div class="metric-box"><div class="metric-label">硬件拐点 I*</div><div class="metric-val" id="rf-ridge">-</div></div>
+                  <div class="metric-box"><div class="metric-label">可达算力</div><div class="metric-val" id="rf-perf">-</div><div class="metric-sub" id="rf-util">-</div></div>
+                  <div class="metric-box"><div class="metric-label">瓶颈判断</div><div class="metric-val" id="rf-bn" style="font-size:15px;">-</div></div>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <section class="chapter-section" id="node">
+            <div class="section-header">
+              <div class="section-kicker">Section 1.4 · Node: CPU, NUMA &amp; PCIe</div>
+              <h2>单机：CPU、内存、NUMA 与 PCIe</h2>
+            </div>
+            <div class="topic-block">
+              <ul>
+                <li><strong>典型 8 卡服务器（HGX）</strong>：2 颗 CPU（各几十核）+ 1~2 TB 内存 + 8 张 GPU + 8 张 400G 网卡（每卡配一张）+ 若干 NVMe。</li>
+                <li><strong>NUMA（非一致内存访问）</strong>：双路服务器中，每颗 CPU 有自己“本地”的内存和 PCIe 设备。GPU 0-3 挂在 CPU0 下、GPU 4-7 挂在 CPU1 下。<strong>进程若跑在 CPU1 上去访问 GPU0，数据要跨 CPU 互联绕路，带宽下降、延迟上升。</strong>因此数据加载进程、网卡中断要做 NUMA 亲和绑定（见 L2）。</li>
+                <li><strong>PCIe</strong>：CPU 与 GPU、网卡之间的通用总线。PCIe Gen5 x16 单向约 64 GB/s，远低于 NVLink，所以<strong>卡间大流量通信绝不能走 PCIe</strong>；GPU 与网卡最好挂在同一个 PCIe Switch 下，以便 GPUDirect RDMA 直通。</li>
+              </ul>
+              <div class="callout callout-warm">
+                <div class="callout-title">🔎 一条命令看清拓扑</div>
+                <p><code>nvidia-smi topo -m</code> 会打印 GPU、网卡之间的连接关系：<code>NV18</code>（18 条 NVLink）最好，<code>PIX/PXB</code>（同一 PCIe Switch）次之，<code>SYS</code>（跨 CPU）最差。</p>
+              </div>
+            </div>
+          </section>
+
+          <section class="chapter-section" id="interconnect">
+            <div class="section-header">
+              <div class="section-kicker">Section 1.5 · NVLink &amp; NVSwitch</div>
+              <h2>机内互联：NVLink 与 NVSwitch</h2>
+            </div>
+            <div class="topic-block">
+              <ul>
+                <li><strong>NVLink</strong>：GPU 之间的专用高速通道。H100 每卡 18 条 NVLink4，总双向带宽 900 GB/s，约为 PCIe Gen5 的 7 倍。</li>
+                <li><strong>NVSwitch</strong>：机内交换芯片，让 8 张卡两两之间都能以满带宽通信（全互联），而不是只和相邻卡连。这是<strong>张量并行（TP）被限制在单机 8 卡内</strong>的原因——出了机器，带宽骤降一个数量级。</li>
+                <li><strong>超节点（NVL72 等）</strong>：Blackwell 通过外置 NVLink Switch 把 72 张 GPU 组成一个 NVLink 域，相当于“一台巨型 GPU”，让 TP/EP 可以跨越 8 卡边界，对超大 MoE 推理意义重大。</li>
+              </ul>
+            </div>
+          </section>
+
+          <section class="chapter-section" id="network">
+            <div class="section-header">
+              <div class="section-kicker">Section 1.6 · Cluster Network</div>
+              <h2>集群网络：InfiniBand、RoCE 与拓扑</h2>
+              <p class="section-desc">千卡训练中，网络往往比 GPU 更早成为瓶颈。一台机器慢一点，所有机器一起等。</p>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>方案</th><th>原理</th><th>优势</th><th>挑战</th></tr></thead>
+                <tbody>
+                  <tr><td><strong>InfiniBand (IB)</strong></td><td>原生无损 RDMA 网络，信用制流控</td><td>延迟低、拥塞控制成熟、开箱即用</td><td>成本高、厂商相对单一</td></tr>
+                  <tr><td><strong>RoCE v2</strong></td><td>在以太网上跑 RDMA（UDP 封装）</td><td>成本低、可复用以太网运维体系</td><td>需精心配置 PFC/ECN 实现无损，调优门槛高</td></tr>
+                </tbody>
+              </table>
+            </div>
+            <div class="topic-block">
+              <ul>
+                <li><strong>RDMA</strong>：网卡直接读写远端内存，绕过双方 CPU 和内核协议栈，延迟从几十微秒降到几微秒。</li>
+                <li><strong>GPUDirect RDMA</strong>：网卡直接读写 GPU 显存，数据不再经过主机内存中转。</li>
+                <li><strong>胖树（Fat-Tree）/ Spine-Leaf 拓扑</strong>：保证任意两台机器之间都有足够的无阻塞带宽（收敛比 1:1）。</li>
+                <li><strong>多轨（Rail-Optimized）设计</strong>：8 台机器的 GPU0 都接到同一台 Leaf 交换机（“轨道 0”），GPU1 接“轨道 1”……同号 GPU 之间的通信只需过一跳交换机，大幅降低集合通信的跨交换机流量。</li>
+                <li><strong>计算网与存储网分离</strong>：训练通信走后端 RDMA 计算网，数据加载与 Checkpoint 走前端存储网，避免互相干扰。</li>
+              </ul>
+            </div>
+          </section>
+
+          <section class="chapter-section" id="storage">
+            <div class="section-header">
+              <div class="section-kicker">Section 1.7 · Storage Hierarchy</div>
+              <h2>存储层次：从显存到对象存储</h2>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>层级</th><th>典型容量</th><th>典型带宽</th><th>用途</th></tr></thead>
+                <tbody>
+                  <tr><td><strong>GPU HBM</strong></td><td>80~192 GB / 卡</td><td>3~8 TB/s</td><td>权重、激活、KV Cache</td></tr>
+                  <tr><td><strong>主机内存 DRAM</strong></td><td>1~2 TB / 机</td><td>数百 GB/s</td><td>数据预取、Offload、KV 二级缓存</td></tr>
+                  <tr><td><strong>本地 NVMe SSD</strong></td><td>数十 TB / 机</td><td>数十 GB/s</td><td>数据集缓存、Checkpoint 暂存、镜像</td></tr>
+                  <tr><td><strong>并行文件系统</strong></td><td>PB 级</td><td>聚合 TB/s 级</td><td>Lustre / GPFS / 3FS 等：共享训练数据与 Checkpoint</td></tr>
+                  <tr><td><strong>对象存储</strong></td><td>EB 级</td><td>按并发扩展</td><td>S3 / OSS：原始语料、模型归档</td></tr>
+                </tbody>
+              </table>
+            </div>
+            <div class="callout">
+              <div class="callout-title">💡 Checkpoint 写入是存储系统的“压力测试”</div>
+              <p>一个 70B 模型的完整训练 Checkpoint（含优化器状态）可达 ~1 TB。如果存储写入只有 10 GB/s，每次保存要停 100 秒；千卡集群每小时保存一次，就白白浪费了大量 GPU 时间。所以要靠<strong>异步保存 + 分片并行写 + 本地 NVMe 先落盘</strong>（见 L5）。</p>
+            </div>
+          </section>
+
+          <section class="chapter-section" id="datacenter">
+            <div class="section-header">
+              <div class="section-kicker">Section 1.8 · Power &amp; Cooling</div>
+              <h2>供电、散热与机房：被低估的基础资源</h2>
+            </div>
+            <div class="topic-block">
+              <ul>
+                <li><strong>功耗密度飙升</strong>：H100 单卡 700W，B200 约 1000W，一台 8 卡服务器 10kW 以上，一个 NVL72 机柜可达 120kW——传统机房单柜 6~10kW 的设计完全扛不住。</li>
+                <li><strong>液冷成为标配</strong>：冷板式液冷把冷却液直接贴到 GPU/CPU 上带走热量；浸没式液冷把整机泡在绝缘液里。</li>
+                <li><strong>PUE（电能使用效率）</strong>= 机房总能耗 ÷ IT 设备能耗，越接近 1.0 越好。风冷常见 1.4~1.6，液冷可做到 1.1~1.2。</li>
+                <li><strong>过热降频</strong>：GPU 温度过高会自动降低频率（Thermal Throttling），表现为“同样的任务某台机器就是慢”，需结合 DCGM 监控温度与时钟频率排查。</li>
+              </ul>
+              <div class="lab-card">
+                <div class="lab-head"><span class="lab-title">🧪 交互实验 2：GPU 集群电力与年度电费估算</span><span class="lab-badge">基础资源算账</span></div>
+                <div class="lab-controls">
+                  <div class="control-item"><label><span>GPU 数量</span><span id="pw-n-val">1,024</span></label><input type="range" id="pw-n" min="8" max="16384" step="8" value="1024" /></div>
+                  <div class="control-item"><label><span>单卡功耗 (W)</span><span id="pw-w-val">700</span></label><input type="range" id="pw-w" min="300" max="1200" step="50" value="700" /></div>
+                  <div class="control-item"><label><span>PUE</span><span id="pw-pue-val">1.3</span></label><input type="range" id="pw-pue" min="1.05" max="1.8" step="0.05" value="1.3" /></div>
+                  <div class="control-item"><label><span>电价 (元/kWh)</span><span id="pw-price-val">0.6</span></label><input type="range" id="pw-price" min="0.2" max="1.5" step="0.05" value="0.6" /></div>
+                </div>
+                <div class="lab-metrics">
+                  <div class="metric-box"><div class="metric-label">机房总功率</div><div class="metric-val" id="pw-total">-</div><div class="metric-sub">GPU × 1.5（含 CPU/网络/存储）× PUE</div></div>
+                  <div class="metric-box"><div class="metric-label">年耗电量</div><div class="metric-val" id="pw-year">-</div></div>
+                  <div class="metric-box"><div class="metric-label">年电费</div><div class="metric-val" id="pw-cost">-</div></div>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <footer class="chapter-footer">
+            <div><strong>L1 完 · 硬件与基础资源</strong><div style="font-size:13px;color:var(--muted);">下一层：让软件安全稳定地用上这些硬件</div></div>
+            <div style="display:flex;gap:10px;flex-wrap:wrap;">
+              <a class="btn-ghost" href="../index.html">← 技术栈总览</a>
+              <a class="btn-primary" href="../L2-os-driver/index.html">下一层：L2 操作系统与驱动 →</a>
+            </div>
+          </footer>
+        </article>
+      </main>
+    </div>
+
+    <script src="../../../static/handbook.js"></script>
+    <script>
+      (() => {
+        const hw = document.getElementById("rf-hw"), bs = document.getElementById("rf-bs");
+        function update() {
+          const [peak, bw] = hw.value.split(",").map(Number);
+          const b = parseInt(bs.value, 10);
+          document.getElementById("rf-bs-val").textContent = b;
+          const I = b; // 2*B FLOPs per weight / 2 bytes
+          const ridge = peak / bw;
+          const perf = Math.min(peak, I * bw);
+          document.getElementById("rf-i").textContent = I + " F/B";
+          document.getElementById("rf-ridge").textContent = ridge.toFixed(0) + " F/B";
+          document.getElementById("rf-perf").textContent = perf.toFixed(0) + " TF";
+          document.getElementById("rf-util").textContent = "峰值利用率 " + ((perf / peak) * 100).toFixed(1) + "%";
+          const bn = document.getElementById("rf-bn");
+          if (I < ridge) { bn.textContent = "带宽受限 Memory-bound"; bn.style.color = "var(--warm)"; }
+          else { bn.textContent = "算力受限 Compute-bound"; bn.style.color = "var(--accent)"; }
+        }
+        hw.addEventListener("change", update); bs.addEventListener("input", update); update();
+      })();
+      (() => {
+        const ids = ["pw-n", "pw-w", "pw-pue", "pw-price"];
+        const els = ids.map((id) => document.getElementById(id));
+        function update() {
+          const [n, w, pue, price] = els.map((e) => parseFloat(e.value));
+          document.getElementById("pw-n-val").textContent = n.toLocaleString();
+          document.getElementById("pw-w-val").textContent = w;
+          document.getElementById("pw-pue-val").textContent = pue.toFixed(2);
+          document.getElementById("pw-price-val").textContent = price.toFixed(2);
+          const kw = (n * w * 1.5 * pue) / 1000;
+          const kwhYear = kw * 24 * 365;
+          document.getElementById("pw-total").textContent = kw >= 1000 ? (kw / 1000).toFixed(2) + " MW" : kw.toFixed(0) + " kW";
+          document.getElementById("pw-year").textContent = (kwhYear / 1e4).toFixed(0) + " 万 kWh";
+          document.getElementById("pw-cost").textContent = ((kwhYear * price) / 1e4).toFixed(0) + " 万元";
+        }
+        els.forEach((e) => e.addEventListener("input", update)); update();
+      })();
+    </script>
+  </body>
+</html>

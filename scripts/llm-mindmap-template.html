@@ -1,0 +1,1066 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      name="description"
+      content="AI 大模型全生命周期交互式知识图谱，覆盖数据、预训练、微调、强化学习、评测、部署与优化。"
+    />
+    <title>AI 大模型全生命周期知识图谱</title>
+    <link rel="stylesheet" href="./static/mindmap.css" />
+  </head>
+  <body>
+    <div class="app-shell">
+      <header class="topbar">
+        <div class="brand">
+          <div class="brand-mark" aria-hidden="true">
+            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="2.6"></circle>
+              <circle cx="5" cy="5" r="2.1"></circle>
+              <circle cx="19" cy="5" r="2.1"></circle>
+              <circle cx="5" cy="19" r="2.1"></circle>
+              <circle cx="19" cy="19" r="2.1"></circle>
+              <path d="M6.6 6.6 10 10M17.4 6.6 14 10M6.6 17.4 10 14M17.4 17.4 14 14"></path>
+            </svg>
+          </div>
+          <div class="brand-copy">
+            <h1>AI 大模型全生命周期</h1>
+            <p>知识图谱 · 更新于 __UPDATED_DATE__</p>
+          </div>
+        </div>
+
+        <div class="search-wrap" id="search-wrap">
+          <div class="search-box" role="search">
+            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="11" cy="11" r="7"></circle>
+              <path d="m20 20-3.2-3.2"></path>
+            </svg>
+            <input id="search-input" type="search" autocomplete="off" spellcheck="false" placeholder="搜索架构、算法、框架、部署技术…" role="combobox" aria-expanded="false" aria-controls="search-results" />
+            <button class="search-clear" id="search-clear" type="button" aria-label="清空搜索" title="清空搜索" hidden>
+              <svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M18 6 6 18M6 6l12 12"></path>
+              </svg>
+            </button>
+          </div>
+          <div class="search-results" id="search-results" role="listbox" aria-label="搜索结果" hidden></div>
+        </div>
+
+        <div class="header-actions">
+          <div class="coverage" aria-label="知识图谱覆盖规模">
+            <strong>__BRANCH_COUNT__</strong> 分支
+            <span>·</span>
+            <strong>__GROUP_COUNT__</strong> 主题
+            <span>·</span>
+            <strong>__ITEM_COUNT__</strong> 技术点
+          </div>
+          <a class="export-button" href="./file/glossary/index.html" style="text-decoration:none;" title="打开 AI 大模型技术名词全解词典">
+            <span>名词全解</span>
+          </a>
+          <a class="export-button" href="./file/infra/index.html" style="text-decoration:none;" title="打开 AI Infra 分层技术栈（L1-L5 + 共享平台）">
+            <span>Infra 分层栈</span>
+          </a>
+          <a class="export-button" href="./file/00-transformer/index.html" style="text-decoration:none;" title="打开 Transformer 原理与矩阵全流程专题">
+            <span>Transformer 专题</span>
+          </a>
+          <a class="export-button" href="./file/index.html" style="text-decoration:none;" title="打开 12 章完整技术文档目录">
+            <svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 7v14"></path>
+              <path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"></path>
+            </svg>
+            <span>章节文档</span>
+          </a>
+          <button class="export-button" id="export-markdown" type="button" title="导出完整 Markdown" aria-label="导出完整 Markdown">
+            <svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 3v12"></path>
+              <path d="m7 10 5 5 5-5"></path>
+              <path d="M5 21h14"></path>
+            </svg>
+            <span>导出 Markdown</span>
+          </button>
+        </div>
+      </header>
+
+      <main class="app-main">
+        <section class="map-pane" aria-label="AI 大模型全生命周期思维导图">
+          <div class="map-meta" aria-hidden="true">
+            <span class="map-meta-label"><strong>__BRANCH_COUNT__</strong> DOMAINS</span>
+            <span class="map-meta-label"><strong>__ITEM_COUNT__</strong> TECHNOLOGIES</span>
+          </div>
+
+          <div class="map-viewport" id="map-viewport">
+            <div class="map-world" id="map-world">
+              <svg class="map-lines" id="map-lines" viewBox="0 0 1000 800" aria-hidden="true"></svg>
+              <button class="map-root is-selected" id="map-root" type="button" aria-label="返回全生命周期总览">
+                <span class="root-symbol" aria-hidden="true">
+                  <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M12 3v5M12 16v5M3 12h5M16 12h5"></path>
+                    <circle cx="12" cy="12" r="3.2"></circle>
+                    <circle cx="12" cy="3" r="1.4"></circle>
+                    <circle cx="12" cy="21" r="1.4"></circle>
+                    <circle cx="3" cy="12" r="1.4"></circle>
+                    <circle cx="21" cy="12" r="1.4"></circle>
+                  </svg>
+                </span>
+                <span class="root-copy">
+                  <strong>AI 大模型全生命周期</strong>
+                  <span>DATA → PRETRAIN → ALIGN → DEPLOY</span>
+                </span>
+              </button>
+              <div id="branch-layer"></div>
+            </div>
+          </div>
+
+          <div class="map-controls" aria-label="思维导图视图控制">
+            <button class="map-control-button" id="zoom-out" type="button" title="缩小" aria-label="缩小">
+              <svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M5 12h14"></path>
+              </svg>
+            </button>
+            <span class="map-zoom-value" id="zoom-value">100%</span>
+            <button class="map-control-button" id="zoom-in" type="button" title="放大" aria-label="放大">
+              <svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 5v14M5 12h14"></path>
+              </svg>
+            </button>
+            <span class="control-divider" aria-hidden="true"></span>
+            <button class="map-control-button" id="zoom-reset" type="button" title="重置视图" aria-label="重置视图">
+              <svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M8 3H5a2 2 0 0 0-2 2v3M16 3h3a2 2 0 0 1 2 2v3M8 21H5a2 2 0 0 1-2-2v-3M16 21h3a2 2 0 0 0 2-2v-3"></path>
+              </svg>
+            </button>
+          </div>
+
+          <div class="mobile-map" aria-label="移动端知识分支导航">
+            <button class="mobile-root is-selected" id="mobile-root" type="button" aria-label="返回全生命周期总览">
+              <span class="root-symbol" aria-hidden="true">
+                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                  <circle cx="12" cy="12" r="3"></circle>
+                  <circle cx="5" cy="5" r="2"></circle>
+                  <circle cx="19" cy="5" r="2"></circle>
+                  <circle cx="5" cy="19" r="2"></circle>
+                  <circle cx="19" cy="19" r="2"></circle>
+                  <path d="m6.5 6.5 3.2 3.2M17.5 6.5l-3.2 3.2M6.5 17.5l3.2-3.2M17.5 17.5l-3.2-3.2"></path>
+                </svg>
+              </span>
+              <span class="mobile-root-copy">
+                <strong>AI 大模型全生命周期</strong>
+                <span>DATA → PRETRAIN → ALIGN → DEPLOY</span>
+              </span>
+              <span class="mobile-root-count">__ITEM_COUNT__ 点</span>
+            </button>
+            <div class="mobile-branch-grid" id="mobile-branch-grid"></div>
+          </div>
+        </section>
+
+        <aside class="detail-panel" id="detail-panel" aria-label="知识分支详情">
+          <div class="detail-inner" id="detail-content"></div>
+        </aside>
+      </main>
+    </div>
+
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+    <script>
+      const DATA = __MINDMAP_DATA__;
+
+      const BRANCH_META = {
+        transformer: { color: "#d97706", icon: "boxes" },
+        foundation: { color: "#475569", icon: "book-open" },
+        data: { color: "#0f766e", icon: "database" },
+        representation: { color: "#2563eb", icon: "braces" },
+        architecture: { color: "#7c3aed", icon: "boxes" },
+        pretraining: { color: "#c2410c", icon: "cpu" },
+        sft: { color: "#be123c", icon: "sliders" },
+        alignment: { color: "#a16207", icon: "target" },
+        "inference-app": { color: "#0369a1", icon: "workflow" },
+        evaluation: { color: "#4d7c0f", icon: "shield-check" },
+        optimization: { color: "#b45309", icon: "zap" },
+        deployment: { color: "#1d4ed8", icon: "server" },
+        frontier: { color: "#0e7490", icon: "sparkles" },
+      };
+
+      const ICONS = {
+        "book-open":
+          '<path d="M12 7v14"></path><path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"></path>',
+        database:
+          '<ellipse cx="12" cy="5" rx="8" ry="3"></ellipse><path d="M4 5v7c0 1.7 3.6 3 8 3s8-1.3 8-3V5"></path><path d="M4 12v7c0 1.7 3.6 3 8 3s8-1.3 8-3v-7"></path>',
+        braces:
+          '<path d="M8 3H7a2 2 0 0 0-2 2v5a2 2 0 0 1-2 2 2 2 0 0 1 2 2v5a2 2 0 0 0 2 2h1"></path><path d="M16 3h1a2 2 0 0 1 2 2v5a2 2 0 0 0 2 2 2 2 0 0 0-2 2v5a2 2 0 0 1-2 2h-1"></path>',
+        boxes:
+          '<path d="M2.97 12.92A2 2 0 0 0 2 14.63v3.24a2 2 0 0 0 .97 1.71l3 1.8a2 2 0 0 0 2.06 0L12 19v-5.5l-5-3-4.03 2.42Z"></path><path d="m7 16.5-4.74-2.85M7 16.5l5-3M7 16.5v5.17"></path><path d="M12 13.5V19l3.97 2.38a2 2 0 0 0 2.06 0l3-1.8a2 2 0 0 0 .97-1.71v-3.24a2 2 0 0 0-.97-1.71L17 10.5l-5 3Z"></path><path d="m17 16.5-5-3M17 16.5l4.74-2.85M17 16.5v5.17"></path><path d="M7.97 4.42A2 2 0 0 0 7 6.13v4.37l5 3 5-3V6.13a2 2 0 0 0-.97-1.71l-3-1.8a2 2 0 0 0-2.06 0l-3 1.8Z"></path><path d="M12 8 7.26 5.15M12 8l4.74-2.85M12 13.5V8"></path>',
+        cpu:
+          '<rect x="5" y="5" width="14" height="14" rx="2"></rect><rect x="9" y="9" width="6" height="6" rx="1"></rect><path d="M9 2v3M15 2v3M9 19v3M15 19v3M2 9h3M2 15h3M19 9h3M19 15h3"></path>',
+        sliders:
+          '<path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3"></path><path d="M1 14h6M9 8h6M17 16h6"></path>',
+        target:
+          '<circle cx="12" cy="12" r="9"></circle><circle cx="12" cy="12" r="5"></circle><circle cx="12" cy="12" r="1"></circle>',
+        workflow:
+          '<rect x="3" y="3" width="6" height="6" rx="1"></rect><rect x="15" y="15" width="6" height="6" rx="1"></rect><path d="M9 6h4a4 4 0 0 1 4 4v5M15 18h-4a4 4 0 0 1-4-4V9"></path>',
+        "shield-check":
+          '<path d="M20 13c0 5-3.5 7.5-8 9-4.5-1.5-8-4-8-9V5l8-3 8 3v8Z"></path><path d="m9 12 2 2 4-4"></path>',
+        zap:
+          '<path d="M13 2 3 14h9l-1 8 10-12h-9l1-8Z"></path>',
+        server:
+          '<rect x="2" y="3" width="20" height="7" rx="2"></rect><rect x="2" y="14" width="20" height="7" rx="2"></rect><path d="M6 6.5h.01M6 17.5h.01M10 6.5h4M10 17.5h4"></path>',
+        sparkles:
+          '<path d="m12 3-1.4 4.1a5 5 0 0 1-3.2 3.2L3 12l4.4 1.7a5 5 0 0 1 3.2 3.2L12 21l1.4-4.1a5 5 0 0 1 3.2-3.2L21 12l-4.4-1.7a5 5 0 0 1-3.2-3.2L12 3Z"></path><path d="M5 3v4M3 5h4M19 17v4M17 19h4"></path>',
+        "chevron-down": '<path d="m6 9 6 6 6-6"></path>',
+        "arrows-expand":
+          '<path d="m15 3 6 0 0 6M9 21H3v-6M21 3l-7 7M3 21l7-7"></path>',
+        "arrows-collapse":
+          '<path d="M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7"></path>',
+        "chart-network":
+          '<path d="M4 19V9M4 19h16M7 16l4-7 4 4 5-8"></path><circle cx="7" cy="16" r="1.5"></circle><circle cx="11" cy="9" r="1.5"></circle><circle cx="15" cy="13" r="1.5"></circle><circle cx="20" cy="5" r="1.5"></circle>',
+      };
+
+      const $ = (selector, root = document) => root.querySelector(selector);
+      const $$ = (selector, root = document) => Array.from(root.querySelectorAll(selector));
+      const escapeHTML = (value) =>
+        String(value)
+          .replaceAll("&", "&amp;")
+          .replaceAll("<", "&lt;")
+          .replaceAll(">", "&gt;")
+          .replaceAll('"', "&quot;")
+          .replaceAll("'", "&#39;");
+
+      const icon = (name, className = "icon") =>
+        `<svg class="${className}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name] || ICONS.sparkles}</svg>`;
+
+      DATA.branches.forEach((branch, index) => {
+        const meta = BRANCH_META[branch.id] || {
+          color: "#475569",
+          icon: "book-open",
+        };
+        branch.color = meta.color;
+        branch.icon = meta.icon;
+        branch.index = index;
+        branch.groupCount = branch.groups.length;
+        branch.itemCount = branch.groups.reduce(
+          (count, group) => count + group.items.length,
+          0,
+        );
+      });
+
+      const branchById = new Map(DATA.branches.map((branch) => [branch.id, branch]));
+      const branchDocUrl = (branch) => `./file/${branch.code}-${branch.id}/index.html`;
+      const totals = {
+        branches: DATA.branches.length,
+        groups: DATA.branches.reduce(
+          (count, branch) => count + branch.groupCount,
+          0,
+        ),
+        items: DATA.branches.reduce(
+          (count, branch) => count + branch.itemCount,
+          0,
+        ),
+      };
+      totals.nodes = 1 + totals.branches + totals.groups + totals.items;
+
+      const state = {
+        selectedBranch: null,
+        selectedGroupKey: null,
+        openGroups: new Set(),
+        targetItemId: null,
+        targetGroupKey: null,
+        zoom: 1,
+        fitZoom: 1,
+        panX: 0,
+        panY: 0,
+        searchResults: [],
+        searchActiveIndex: -1,
+        drag: null,
+        suppressClick: false,
+      };
+
+      const searchIndex = [];
+      const pushSearchRecord = (record) => searchIndex.push(record);
+      pushSearchRecord({
+        type: "总览",
+        typeCode: "root",
+        title: DATA.title,
+        description: DATA.subtitle,
+        path: "知识图谱根节点",
+        searchable: [DATA.title, DATA.subtitle, "大模型 全生命周期"].join(" "),
+      });
+
+      DATA.branches.forEach((branch) => {
+        pushSearchRecord({
+          type: "分支",
+          typeCode: "branch",
+          title: branch.title,
+          description: branch.description,
+          path: branch.code,
+          branchId: branch.id,
+          groupIndex: -1,
+          itemIndex: -1,
+          searchable: [branch.code, branch.title, branch.description].join(" "),
+        });
+
+        branch.groups.forEach((group, groupIndex) => {
+          const groupPath = `${branch.code} / ${group.title}`;
+          pushSearchRecord({
+            type: "主题",
+            typeCode: "group",
+            title: group.title,
+            description: group.note,
+            path: `${branch.code} ${branch.title}`,
+            branchId: branch.id,
+            groupIndex,
+            itemIndex: -1,
+            searchable: [branch.title, group.title, group.note].join(" "),
+          });
+
+          group.items.forEach((item, itemIndex) => {
+            pushSearchRecord({
+              type: "技术",
+              typeCode: "item",
+              title: item,
+              description: group.note,
+              path: `${branch.code} ${branch.title} › ${group.title}`,
+              branchId: branch.id,
+              groupIndex,
+              itemIndex,
+              groupTitle: group.title,
+              searchable: [
+                item,
+                group.title,
+                group.note,
+                branch.title,
+                groupPath,
+              ].join(" "),
+            });
+          });
+        });
+      });
+
+      searchIndex.forEach((record) => {
+        record.normalized = record.searchable.toLocaleLowerCase("zh-CN");
+      });
+
+      const detailContent = $("#detail-content");
+      const detailPanel = $("#detail-panel");
+      const searchInput = $("#search-input");
+      const searchResults = $("#search-results");
+      const searchClear = $("#search-clear");
+      const searchWrap = $("#search-wrap");
+      const mapViewport = $("#map-viewport");
+      const mapWorld = $("#map-world");
+      const zoomValue = $("#zoom-value");
+      let toastTimer = 0;
+
+      function showToast(message) {
+        const toast = $("#toast");
+        toast.textContent = message;
+        toast.classList.add("is-visible");
+        window.clearTimeout(toastTimer);
+        toastTimer = window.setTimeout(() => {
+          toast.classList.remove("is-visible");
+        }, 2200);
+      }
+
+      function branchPositions() {
+        return DATA.branches.map((branch, index) => {
+          const angle = -Math.PI / 2 + (index * Math.PI * 2) / DATA.branches.length;
+          return {
+            branch,
+            x: 500 + Math.cos(angle) * 372,
+            y: 400 + Math.sin(angle) * 302,
+          };
+        });
+      }
+
+      function curvedPath(x, y) {
+        const centerX = 500;
+        const centerY = 400;
+        const midX = (centerX + x) / 2;
+        const midY = (centerY + y) / 2;
+        const bendX = midX + (y - centerY) * 0.07;
+        const bendY = midY - (x - centerX) * 0.07;
+        return `M ${centerX} ${centerY} Q ${bendX.toFixed(2)} ${bendY.toFixed(2)} ${x.toFixed(2)} ${y.toFixed(2)}`;
+      }
+
+      function renderMap() {
+        const positions = branchPositions();
+        const lineMarkup = positions
+          .map(
+            ({ branch, x, y }) => `
+              <path class="map-link" data-link-id="${escapeHTML(branch.id)}" d="${curvedPath(x, y)}" style="--color:${branch.color}"></path>
+              <circle class="map-link-dot" data-dot-id="${escapeHTML(branch.id)}" cx="${x}" cy="${y}" r="2.8" style="--color:${branch.color}"></circle>
+            `,
+          )
+          .join("");
+        $("#map-lines").innerHTML =
+          `<circle class="map-center-glow" cx="500" cy="400" r="119"></circle>${lineMarkup}`;
+
+        $("#branch-layer").innerHTML = positions
+          .map(
+            ({ branch, x, y }) => `
+              <button
+                class="branch-node"
+                type="button"
+                data-branch-id="${escapeHTML(branch.id)}"
+                style="--x:${x.toFixed(2)}px;--y:${y.toFixed(2)}px;--color:${branch.color}"
+                aria-label="${escapeHTML(branch.code)} ${escapeHTML(branch.title)}，${branch.groupCount} 个主题，${branch.itemCount} 个技术点"
+              >
+                <span class="branch-node-copy">
+                  <span class="branch-code">${escapeHTML(branch.code)}</span>
+                  <strong>${escapeHTML(branch.title)}</strong>
+                  <span class="branch-node-meta">${branch.groupCount} GROUPS · ${branch.itemCount} NODES <a class="branch-doc-link" href="${escapeHTML(branchDocUrl(branch))}" title="跳转到 ${escapeHTML(branch.title)} 文档" onclick="event.stopPropagation()">文档 ↗</a></span>
+                </span>
+                <span class="branch-node-icon">${icon(branch.icon, "icon icon-sm")}</span>
+              </button>
+            `,
+          )
+          .join("");
+
+        $$(".branch-node", $("#branch-layer")).forEach((button) => {
+          button.addEventListener("click", () => {
+            if (state.suppressClick) return;
+            selectBranch(button.dataset.branchId);
+          });
+          button.addEventListener("dblclick", () => {
+            const branch = branchById.get(button.dataset.branchId);
+            if (branch) window.location.href = branchDocUrl(branch);
+          });
+        });
+      }
+
+      function renderMobileBranches() {
+        $("#mobile-branch-grid").innerHTML = DATA.branches
+          .map(
+            (branch) => `
+              <button
+                class="mobile-branch"
+                type="button"
+                data-mobile-branch-id="${escapeHTML(branch.id)}"
+                style="--color:${branch.color}"
+                aria-label="${escapeHTML(branch.title)}，${branch.groupCount} 个主题，${branch.itemCount} 个技术点"
+              >
+                <span class="mobile-branch-icon">${icon(branch.icon, "icon icon-sm")}</span>
+                <span class="mobile-branch-copy">
+                  <span class="mobile-branch-code">${escapeHTML(branch.code)}</span>
+                  <strong>${escapeHTML(branch.title)}</strong>
+                  <span class="mobile-branch-meta">${branch.groupCount} 组 · ${branch.itemCount} 点</span>
+                </span>
+              </button>
+            `,
+          )
+          .join("");
+
+        $$("[data-mobile-branch-id]").forEach((button) => {
+          button.addEventListener("click", () => {
+            selectBranch(button.dataset.mobileBranchId);
+            if (window.matchMedia("(max-width: 980px)").matches) {
+              window.setTimeout(
+                () =>
+                  detailPanel.scrollIntoView({
+                    behavior: "smooth",
+                    block: "start",
+                  }),
+                50,
+              );
+            }
+          });
+        });
+      }
+
+      function renderOverview() {
+        state.selectedBranch = null;
+        state.selectedGroupKey = null;
+        state.targetItemId = null;
+        state.targetGroupKey = null;
+        updateSelectionStyles();
+        detailContent.innerHTML = `
+          <section class="overview-hero">
+            <div class="overview-kicker">${icon("chart-network", "icon icon-sm")} AI MODEL LIFECYCLE</div>
+            <h2>${escapeHTML(DATA.title)}</h2>
+            <p>${escapeHTML(DATA.subtitle)}</p>
+            <div class="overview-metrics">
+              <div class="overview-metric"><strong>${totals.branches}</strong><span>能力分支</span></div>
+              <div class="overview-metric"><strong>${totals.groups}</strong><span>主题组</span></div>
+              <div class="overview-metric"><strong>${totals.items}</strong><span>技术节点</span></div>
+            </div>
+          </section>
+          <div class="overview-list">
+            ${DATA.branches
+              .map(
+                (branch) => `
+                  <button class="overview-branch" type="button" data-overview-branch-id="${escapeHTML(branch.id)}" style="--color:${branch.color}">
+                    <span class="overview-branch-icon">${icon(branch.icon, "icon icon-sm")}</span>
+                    <span class="overview-branch-copy">
+                      <strong>${escapeHTML(branch.code)} · ${escapeHTML(branch.title)}</strong>
+                      <span>${escapeHTML(branch.description)}</span>
+                    </span>
+                    <span class="overview-count">${branch.itemCount} 点</span>
+                    <a class="overview-doc-link" href="${escapeHTML(branchDocUrl(branch))}" onclick="event.stopPropagation()" title="直接阅读本章文档">文档 →</a>
+                  </button>
+                `,
+              )
+              .join("")}
+          </div>
+        `;
+
+        $$("[data-overview-branch-id]", detailContent).forEach((button) => {
+          button.addEventListener("click", () =>
+            openBranchFromDetail(button.dataset.overviewBranchId),
+          );
+        });
+      }
+
+      function openBranchFromDetail(branchId) {
+        selectBranch(branchId);
+        if (window.matchMedia("(max-width: 980px)").matches) {
+          detailPanel.scrollIntoView({ behavior: "smooth", block: "start" });
+        }
+      }
+
+      function groupKey(branchId, groupIndex) {
+        return `${branchId}:${groupIndex}`;
+      }
+
+      function ensureDefaultOpenGroup(branch) {
+        const hasOpenGroup = Array.from(state.openGroups).some((key) =>
+          key.startsWith(`${branch.id}:`),
+        );
+        if (!hasOpenGroup && branch.groups.length) {
+          state.openGroups.add(groupKey(branch.id, 0));
+        }
+      }
+
+      function renderBranchDetail(branch) {
+        ensureDefaultOpenGroup(branch);
+        detailContent.style.setProperty("--color", branch.color);
+        detailContent.innerHTML = `
+          <section class="detail-hero" style="--color:${branch.color}">
+            <div class="detail-eyebrow">
+              <span class="detail-code">${icon(branch.icon, "icon icon-sm")} ${escapeHTML(branch.code)} · DOMAIN</span>
+              <span class="detail-updated">${escapeHTML(DATA.updated)}</span>
+            </div>
+            <h2>${escapeHTML(branch.title)}</h2>
+            <p class="detail-description">${escapeHTML(branch.description)}</p>
+            <div class="detail-stats">
+              <span class="stat-pill"><strong>${branch.groupCount}</strong> 主题组</span>
+              <span class="stat-pill"><strong>${branch.itemCount}</strong> 技术点</span>
+              <span class="stat-pill"><strong>${String(branch.index + 1).padStart(2, "0")}</strong> / ${totals.branches}</span>
+            </div>
+            <div class="detail-actions">
+              <a class="detail-action detail-action-primary" href="${escapeHTML(branchDocUrl(branch))}">
+                ${icon("book-open", "icon icon-sm")} 阅读本章文档 →
+              </a>
+              ${
+                branch.id === "architecture"
+                  ? `<a class="detail-action" href="./file/00-transformer/index.html" style="text-decoration:none;">Transformer 矩阵专题 ↗</a>`
+                  : ""
+              }
+              <button class="detail-action" id="expand-all-groups" type="button">
+                ${icon("arrows-expand", "icon icon-sm")} 展开全部
+              </button>
+              <button class="detail-action" id="collapse-all-groups" type="button">
+                ${icon("arrows-collapse", "icon icon-sm")} 收起全部
+              </button>
+            </div>
+          </section>
+          <div class="group-list">
+            ${branch.groups
+              .map((group, groupIndex) => {
+                const key = groupKey(branch.id, groupIndex);
+                const isOpen = state.openGroups.has(key);
+                return `
+                  <section class="group-card" data-group-key="${escapeHTML(key)}" style="--color:${branch.color}">
+                    <button class="group-toggle" type="button" data-group-toggle="${escapeHTML(key)}" aria-expanded="${isOpen}" aria-controls="group-body-${escapeHTML(key)}">
+                      <span class="group-index">${String(groupIndex + 1).padStart(2, "0")}</span>
+                      <span class="group-title">${escapeHTML(group.title)}</span>
+                      <span class="group-count">${group.items.length} 项</span>
+                      <span class="group-chevron">${icon("chevron-down", "icon icon-sm")}</span>
+                    </button>
+                    <div class="group-body" id="group-body-${escapeHTML(key)}" ${isOpen ? "" : "hidden"}>
+                      <p class="group-note">${escapeHTML(group.note)}</p>
+                      <ul class="tech-list">
+                        ${group.items
+                          .map(
+                            (item, itemIndex) => `
+                              <li class="tech-item" id="tech-${escapeHTML(branch.id)}-${groupIndex}-${itemIndex}" style="--color:${branch.color}">${escapeHTML(item)}</li>
+                            `,
+                          )
+                          .join("")}
+                      </ul>
+                    </div>
+                  </section>
+                `;
+              })
+              .join("")}
+          </div>
+        `;
+
+        $$("[data-group-toggle]", detailContent).forEach((button) => {
+          button.addEventListener("click", () => toggleGroup(button.dataset.groupToggle));
+        });
+        $("#expand-all-groups").addEventListener("click", () => {
+          branch.groups.forEach((_, index) =>
+            state.openGroups.add(groupKey(branch.id, index)),
+          );
+          syncGroupVisibility();
+        });
+        $("#collapse-all-groups").addEventListener("click", () => {
+          branch.groups.forEach((_, index) =>
+            state.openGroups.delete(groupKey(branch.id, index)),
+          );
+          syncGroupVisibility();
+        });
+      }
+
+      function toggleGroup(key) {
+        if (state.openGroups.has(key)) state.openGroups.delete(key);
+        else state.openGroups.add(key);
+        syncGroupVisibility();
+      }
+
+      function syncGroupVisibility() {
+        $$("[data-group-toggle]", detailContent).forEach((button) => {
+          const key = button.dataset.groupToggle;
+          const body = document.getElementById(button.getAttribute("aria-controls"));
+          const isOpen = state.openGroups.has(key);
+          button.setAttribute("aria-expanded", String(isOpen));
+          if (body) body.hidden = !isOpen;
+        });
+      }
+
+      function updateSelectionStyles() {
+        $("#map-root").classList.toggle("is-selected", !state.selectedBranch);
+        $("#mobile-root").classList.toggle("is-selected", !state.selectedBranch);
+        $$(".branch-node").forEach((node) =>
+          node.classList.toggle(
+            "is-selected",
+            node.dataset.branchId === state.selectedBranch,
+          ),
+        );
+        $$(".mobile-branch").forEach((node) =>
+          node.classList.toggle(
+            "is-selected",
+            node.dataset.mobileBranchId === state.selectedBranch,
+          ),
+        );
+        $$(".map-link").forEach((link) =>
+          link.classList.toggle(
+            "is-selected",
+            link.dataset.linkId === state.selectedBranch,
+          ),
+        );
+        $$(".map-link-dot").forEach((dot) =>
+          dot.classList.toggle(
+            "is-selected",
+            dot.dataset.dotId === state.selectedBranch,
+          ),
+        );
+      }
+
+      function selectBranch(
+        branchId,
+        { openGroupIndex = -1, targetItemIndex = -1, scroll = true } = {},
+      ) {
+        const branch = branchById.get(branchId);
+        if (!branch) return;
+        state.selectedBranch = branch.id;
+        state.selectedGroupKey =
+          openGroupIndex >= 0 ? groupKey(branch.id, openGroupIndex) : null;
+        state.targetItemId =
+          openGroupIndex >= 0 && targetItemIndex >= 0
+            ? `tech-${branch.id}-${openGroupIndex}-${targetItemIndex}`
+            : null;
+        state.targetGroupKey = state.selectedGroupKey;
+
+        if (openGroupIndex >= 0) {
+          state.openGroups.add(groupKey(branch.id, openGroupIndex));
+        }
+
+        updateSelectionStyles();
+        renderBranchDetail(branch);
+
+        if (scroll) {
+          detailPanel.scrollTo({ top: 0, behavior: "smooth" });
+        }
+
+        window.requestAnimationFrame(() => {
+          if (state.targetItemId) {
+            const item = document.getElementById(state.targetItemId);
+            if (item) {
+              item.classList.add("is-target");
+              item.scrollIntoView({ behavior: "smooth", block: "center" });
+              window.setTimeout(() => item.classList.remove("is-target"), 2400);
+            }
+          } else if (state.targetGroupKey) {
+            const group = detailContent.querySelector(
+              `[data-group-key="${CSS.escape(state.targetGroupKey)}"]`,
+            );
+            if (group) {
+              group.classList.add("is-highlighted");
+              group.scrollIntoView({ behavior: "smooth", block: "center" });
+              window.setTimeout(
+                () => group.classList.remove("is-highlighted"),
+                1800,
+              );
+            }
+          }
+        });
+
+        if (window.matchMedia("(max-width: 980px)").matches) {
+          detailPanel.scrollIntoView({ behavior: "smooth", block: "start" });
+        }
+      }
+
+      function computeFitZoom() {
+        if (!mapViewport) return 1;
+        const width = mapViewport.clientWidth;
+        const height = mapViewport.clientHeight;
+        if (!width || !height) return 1;
+        return Math.max(0.46, Math.min(1.06, (width - 48) / 1000, (height - 42) / 800));
+      }
+
+      function applyMapTransform() {
+        mapWorld.style.setProperty("--zoom", state.zoom.toFixed(3));
+        mapWorld.style.setProperty("--pan-x", `${state.panX.toFixed(1)}px`);
+        mapWorld.style.setProperty("--pan-y", `${state.panY.toFixed(1)}px`);
+        zoomValue.textContent = `${Math.round(state.zoom * 100)}%`;
+      }
+
+      function resetMapView() {
+        state.fitZoom = computeFitZoom();
+        state.zoom = state.fitZoom;
+        state.panX = 0;
+        state.panY = 0;
+        applyMapTransform();
+      }
+
+      function setZoom(nextZoom, anchorX = 0, anchorY = 0) {
+        const oldZoom = state.zoom;
+        const clamped = Math.max(0.45, Math.min(1.7, nextZoom));
+        if (Math.abs(clamped - oldZoom) < 0.001) return;
+        const scale = clamped / oldZoom;
+        state.panX = anchorX - (anchorX - state.panX) * scale;
+        state.panY = anchorY - (anchorY - state.panY) * scale;
+        state.zoom = clamped;
+        applyMapTransform();
+      }
+
+      function attachMapInteractions() {
+        $("#zoom-in").addEventListener("click", () => setZoom(state.zoom + 0.1));
+        $("#zoom-out").addEventListener("click", () => setZoom(state.zoom - 0.1));
+        $("#zoom-reset").addEventListener("click", resetMapView);
+
+        mapViewport.addEventListener(
+          "wheel",
+          (event) => {
+            event.preventDefault();
+            const rect = mapViewport.getBoundingClientRect();
+            const anchorX = event.clientX - rect.left - rect.width / 2;
+            const anchorY = event.clientY - rect.top - rect.height / 2;
+            const factor = event.deltaY < 0 ? 1.09 : 0.92;
+            setZoom(state.zoom * factor, anchorX, anchorY);
+          },
+          { passive: false },
+        );
+
+        mapViewport.addEventListener("pointerdown", (event) => {
+          if (event.button !== 0) return;
+          if (event.target.closest("button")) return;
+          state.drag = {
+            pointerId: event.pointerId,
+            startX: event.clientX,
+            startY: event.clientY,
+            panX: state.panX,
+            panY: state.panY,
+            moved: false,
+          };
+          mapViewport.classList.add("is-dragging");
+          mapViewport.setPointerCapture(event.pointerId);
+        });
+
+        mapViewport.addEventListener("pointermove", (event) => {
+          if (!state.drag || state.drag.pointerId !== event.pointerId) return;
+          const deltaX = event.clientX - state.drag.startX;
+          const deltaY = event.clientY - state.drag.startY;
+          if (Math.abs(deltaX) + Math.abs(deltaY) > 3) state.drag.moved = true;
+          state.panX = state.drag.panX + deltaX;
+          state.panY = state.drag.panY + deltaY;
+          applyMapTransform();
+        });
+
+        const endDrag = (event) => {
+          if (!state.drag || state.drag.pointerId !== event.pointerId) return;
+          state.suppressClick = state.drag.moved;
+          state.drag = null;
+          mapViewport.classList.remove("is-dragging");
+          if (mapViewport.hasPointerCapture(event.pointerId)) {
+            mapViewport.releasePointerCapture(event.pointerId);
+          }
+          window.setTimeout(() => {
+            state.suppressClick = false;
+          }, 0);
+        };
+        mapViewport.addEventListener("pointerup", endDrag);
+        mapViewport.addEventListener("pointercancel", endDrag);
+      }
+
+      function highlightMatch(text, query) {
+        const safe = escapeHTML(text);
+        const tokens = query
+          .trim()
+          .split(/\s+/)
+          .filter(Boolean)
+          .sort((a, b) => b.length - a.length);
+        if (!tokens.length) return safe;
+        const escapeRegex = (value) =>
+          value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+        const pattern = new RegExp(`(${tokens.map(escapeRegex).join("|")})`, "gi");
+        return safe.replace(pattern, "<mark>$1</mark>");
+      }
+
+      function searchRecords(query) {
+        const normalized = query.trim().toLocaleLowerCase("zh-CN");
+        if (!normalized) return [];
+        const tokens = normalized.split(/\s+/).filter(Boolean);
+        return searchIndex
+          .filter((record) =>
+            tokens.every((token) => record.normalized.includes(token)),
+          )
+          .map((record) => {
+            const title = record.title.toLocaleLowerCase("zh-CN");
+            let score = 0;
+            if (title === normalized) score += 120;
+            else if (title.startsWith(normalized)) score += 90;
+            else if (title.includes(normalized)) score += 65;
+            if (record.path.toLocaleLowerCase("zh-CN").includes(normalized))
+              score += 18;
+            const typeBoost = { root: 32, branch: 24, group: 12, item: 5 };
+            score += typeBoost[record.typeCode] || 0;
+            score += tokens.filter((token) => title.includes(token)).length * 8;
+            return { record, score };
+          })
+          .sort(
+            (a, b) =>
+              b.score - a.score ||
+              a.record.title.length - b.record.title.length ||
+              a.record.path.localeCompare(b.record.path, "zh-CN"),
+          )
+          .map(({ record }) => record);
+      }
+
+      function closeSearch() {
+        searchResults.hidden = true;
+        searchInput.setAttribute("aria-expanded", "false");
+        state.searchActiveIndex = -1;
+      }
+
+      function updateSearchActive(index) {
+        const resultButtons = $$(".search-result", searchResults);
+        if (!resultButtons.length) return;
+        const next = (index + resultButtons.length) % resultButtons.length;
+        state.searchActiveIndex = next;
+        resultButtons.forEach((button, buttonIndex) => {
+          const active = buttonIndex === next;
+          button.classList.toggle("is-active", active);
+          button.setAttribute("aria-selected", String(active));
+        });
+        resultButtons[next].scrollIntoView({ block: "nearest" });
+      }
+
+      function renderSearchResults(query) {
+        const records = searchRecords(query);
+        state.searchResults = records;
+        state.searchActiveIndex = -1;
+        searchClear.hidden = !query;
+        if (!query.trim()) {
+          closeSearch();
+          return;
+        }
+
+        const visibleRecords = records.slice(0, 40);
+        searchResults.innerHTML = `
+          <div class="search-summary">
+            <span>匹配 ${records.length} 个节点</span>
+            <span>${records.length > visibleRecords.length ? `显示前 ${visibleRecords.length} 个` : "完整结果"}</span>
+          </div>
+          ${
+            visibleRecords.length
+              ? visibleRecords
+                  .map(
+                    (record, index) => `
+                      <button
+                        class="search-result"
+                        type="button"
+                        role="option"
+                        aria-selected="false"
+                        data-search-index="${index}"
+                      >
+                        <span class="result-type">${escapeHTML(record.type)}</span>
+                        <span class="result-copy">
+                          <span class="result-title">${highlightMatch(record.title, query)}</span>
+                          <span class="result-path">${highlightMatch(record.path, query)}</span>
+                        </span>
+                        <span class="result-index">${String(index + 1).padStart(2, "0")}</span>
+                      </button>
+                    `,
+                  )
+                  .join("")
+              : '<div class="search-empty">没有找到匹配的技术点</div>'
+          }
+        `;
+        searchResults.hidden = false;
+        searchInput.setAttribute("aria-expanded", "true");
+        $$("[data-search-index]", searchResults).forEach((button) => {
+          button.addEventListener("click", () => {
+            const record = state.searchResults[Number(button.dataset.searchIndex)];
+            openSearchRecord(record);
+          });
+        });
+      }
+
+      function openSearchRecord(record) {
+        if (!record) return;
+        closeSearch();
+        if (record.typeCode === "root") {
+          renderOverview();
+          resetMapView();
+          detailPanel.scrollTo({ top: 0, behavior: "smooth" });
+          return;
+        }
+
+        selectBranch(record.branchId, {
+          openGroupIndex: record.groupIndex,
+          targetItemIndex: record.itemIndex,
+          scroll: record.typeCode === "branch",
+        });
+      }
+
+      function attachSearch() {
+        searchInput.addEventListener("input", () =>
+          renderSearchResults(searchInput.value),
+        );
+        searchInput.addEventListener("focus", () => {
+          if (searchInput.value.trim()) renderSearchResults(searchInput.value);
+        });
+        searchInput.addEventListener("keydown", (event) => {
+          if (event.key === "ArrowDown") {
+            event.preventDefault();
+            updateSearchActive(state.searchActiveIndex + 1);
+          } else if (event.key === "ArrowUp") {
+            event.preventDefault();
+            updateSearchActive(state.searchActiveIndex - 1);
+          } else if (event.key === "Enter") {
+            event.preventDefault();
+            const record =
+              state.searchResults[state.searchActiveIndex] ||
+              state.searchResults[0];
+            openSearchRecord(record);
+          } else if (event.key === "Escape") {
+            closeSearch();
+            searchInput.blur();
+          }
+        });
+        searchClear.addEventListener("click", () => {
+          searchInput.value = "";
+          searchClear.hidden = true;
+          renderSearchResults("");
+          searchInput.focus();
+        });
+        document.addEventListener("click", (event) => {
+          if (!searchWrap.contains(event.target)) closeSearch();
+        });
+        document.addEventListener("keydown", (event) => {
+          if (
+            event.key === "/" &&
+            document.activeElement !== searchInput &&
+            !["INPUT", "TEXTAREA"].includes(document.activeElement.tagName)
+          ) {
+            event.preventDefault();
+            searchInput.focus();
+          }
+        });
+      }
+
+      function generateMarkdown() {
+        const lines = [
+          `# ${DATA.title}`,
+          "",
+          `> ${DATA.subtitle}`,
+          "",
+          `- 知识更新：${DATA.updated}`,
+          `- 覆盖范围：${totals.branches} 个分支、${totals.groups} 个主题组、${totals.items} 个技术点`,
+          "",
+        ];
+
+        DATA.branches.forEach((branch) => {
+          lines.push(`## ${branch.code} ${branch.title}`, "");
+          lines.push(branch.description, "");
+          branch.groups.forEach((group) => {
+            lines.push(`### ${group.title}`, "");
+            lines.push(`${group.note}`, "");
+            group.items.forEach((item) => lines.push(`- ${item}`));
+            lines.push("");
+          });
+        });
+        return lines.join("\n");
+      }
+
+      function attachExport() {
+        $("#export-markdown").addEventListener("click", () => {
+          const markdown = generateMarkdown();
+          const blob = new Blob([markdown], {
+            type: "text/markdown;charset=utf-8",
+          });
+          const url = URL.createObjectURL(blob);
+          const anchor = document.createElement("a");
+          anchor.href = url;
+          anchor.download = `AI大模型全生命周期知识图谱_${DATA.updated}.md`;
+          document.body.appendChild(anchor);
+          anchor.click();
+          anchor.remove();
+          window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+          showToast(
+            `已导出 ${totals.branches} 个分支、${totals.items} 个技术点`,
+          );
+        });
+      }
+
+      function attachResponsiveHandling() {
+        let resizeFrame = 0;
+        window.addEventListener("resize", () => {
+          window.cancelAnimationFrame(resizeFrame);
+          resizeFrame = window.requestAnimationFrame(() => {
+            if (window.matchMedia("(max-width: 980px)").matches) return;
+            resetMapView();
+          });
+        });
+      }
+
+      renderMap();
+      renderMobileBranches();
+      renderOverview();
+      attachMapInteractions();
+      attachSearch();
+      attachExport();
+      attachResponsiveHandling();
+      $("#map-root").addEventListener("click", () => {
+        renderOverview();
+        resetMapView();
+        detailPanel.scrollTo({ top: 0, behavior: "smooth" });
+      });
+      $("#mobile-root").addEventListener("click", () => {
+        renderOverview();
+        detailPanel.scrollIntoView({ behavior: "smooth", block: "start" });
+      });
+      window.requestAnimationFrame(resetMapView);
+
+      window.__mindMapDebug = {
+        data: DATA,
+        totals,
+        state,
+        selectBranch,
+        renderOverview,
+        generateMarkdown,
+        resetMapView,
+      };
+    </script>
+  </body>
+</html>

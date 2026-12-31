@@ -1,0 +1,757 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      name="description"
+      content="第二章：数据工程与治理——从语料采集、合规审计、文档解析、清洗去重、去污染、配比课程、合成数据到流式打包与线上数据闭环，结合 FineWeb、DCLM、Dolma 等最新公开实践，通俗且具体地讲清每一条数据管线的原理与数字。"
+    />
+    <title>第二章：数据工程与治理 | AI 大模型与 Infra 手册</title>
+    <link rel="stylesheet" href="../../static/handbook.css" />
+  </head>
+  <body>
+    <div class="reading-progress" aria-hidden="true">
+      <div class="reading-progress-bar" id="reading-progress-bar"></div>
+    </div>
+
+    <div class="mobile-bar">
+      <button class="btn-ghost" id="mobile-menu-btn" type="button">☰ 目录</button>
+      <strong>02 · 数据工程与治理</strong>
+      <a class="btn-ghost" href="../index.html">总目录</a>
+    </div>
+
+    <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+
+    <div class="doc-shell">
+      <aside class="sidebar" id="sidebar" aria-label="章节目录">
+        <div class="sidebar-head">
+          <span class="chapter-badge">CHAPTER 02</span>
+          <h2 class="sidebar-title">数据工程与治理</h2>
+          <p class="sidebar-sub">数据决定模型能力上限：从原始语料到高吞吐训练数据闭环</p>
+        </div>
+
+        <div class="sidebar-search">
+          <input
+            id="toc-filter"
+            type="search"
+            placeholder="筛选本章节小节..."
+            aria-label="筛选本章节小节"
+          />
+        </div>
+
+        <nav class="toc-nav">
+          <div class="toc-group">
+            <a class="toc-link active" href="#data-sources">
+              <span class="toc-num">2.1</span><span>数据来源与采集</span>
+            </a>
+          </div>
+          <div class="toc-group">
+            <a class="toc-link" href="#compliance">
+              <span class="toc-num">2.2</span><span>合规与数据治理</span>
+            </a>
+          </div>
+          <div class="toc-group">
+            <a class="toc-link" href="#parsing">
+              <span class="toc-num">2.3</span><span>解析与结构化</span>
+            </a>
+          </div>
+          <div class="toc-group">
+            <a class="toc-link" href="#cleaning">
+              <span class="toc-num">2.4</span><span>清洗与规范化</span>
+            </a>
+          </div>
+          <div class="toc-group">
+            <a class="toc-link" href="#quality">
+              <span class="toc-num">2.5</span><span>质量筛选</span>
+            </a>
+          </div>
+          <div class="toc-group">
+            <a class="toc-link" href="#dedup">
+              <span class="toc-num">2.6</span><span>去重与去污染</span>
+            </a>
+          </div>
+          <div class="toc-group">
+            <a class="toc-link" href="#privacy-security">
+              <span class="toc-num">2.7</span><span>隐私与安全</span>
+            </a>
+          </div>
+          <div class="toc-group">
+            <a class="toc-link" href="#mixture-curriculum">
+              <span class="toc-num">2.8</span><span>配比与课程</span>
+            </a>
+          </div>
+          <div class="toc-group">
+            <a class="toc-link" href="#synthetic">
+              <span class="toc-num">2.9</span><span>合成数据</span>
+            </a>
+          </div>
+          <div class="toc-group">
+            <a class="toc-link" href="#annotation">
+              <span class="toc-num">2.10</span><span>标注与人类反馈</span>
+            </a>
+          </div>
+          <div class="toc-group">
+            <a class="toc-link" href="#format-packing">
+              <span class="toc-num">2.11</span><span>格式、打包与流式训练</span>
+            </a>
+          </div>
+          <div class="toc-group">
+            <a class="toc-link" href="#data-flywheel">
+              <span class="toc-num">2.12</span><span>数据闭环</span>
+            </a>
+          </div>
+        </nav>
+
+        <div class="sidebar-foot">
+          <a class="btn-ghost" href="../index.html">← 章节目录</a>
+          <a class="btn-ghost" href="../../llm-lifecycle-mindmap.html">知识图谱</a>
+          <button class="btn-ghost" id="theme-toggle" type="button">☾ 深色模式</button>
+        </div>
+      </aside>
+
+      <main class="main-wrap">
+        <article class="doc-article">
+          <header class="hero-card">
+            <div class="hero-meta">
+              <span class="pill pill-accent">第 02 章 · Data Engineering</span>
+              <span class="pill">12 大模块 · 120+ 知识点 · 2 个交互实验</span>
+              <span class="pill">Garbage In, Garbage Out</span>
+            </div>
+            <h1>第二章：数据工程与治理</h1>
+            <p class="hero-lead">
+              行业里有句铁律：<strong>数据决定模型能力的上限，算法和算力只是在逼近这个上限。</strong>
+              从互联网上爬下来的原始网页充满广告、乱码和重复；把 100TB 原始脏数据提炼成 15T 高密度、可审计、零污染且能喂饱万卡 GPU 集群的训练 Token，是一套极其庞大的分布式数据工程流水线。2024 年以来，开源社区用 <strong>FineWeb / FineWeb-Edu</strong>（15T → 1.3T 精筛 Token）、<strong>DCLM-Baseline</strong>（4T 精筛 Token 训出的 7B 模型 MMLU 达 64%）、<strong>Dolma</strong>（完全开放的 3T Token 语料）把"数据配方"变成了公开可复现的科学——这一章就沿这条流水线，把每一步的<strong>原理、具体数字与工程取舍</strong>讲透。
+            </p>
+            <div class="hero-grid">
+              <div class="hero-stat">
+                <strong>提纯漏斗</strong>
+                <span>采集 → 合规 → 解析 → 清洗 → 质量筛选 → 去重与去污染，每级都在砍量与留质</span>
+              </div>
+              <div class="hero-stat">
+                <strong>营养配比</strong>
+                <span>领域配比、课程学习（Curriculum）、退火数据混合、合成数据与人类反馈标注</span>
+              </div>
+              <div class="hero-stat">
+                <strong>Infra 喂料</strong>
+                <span>Parquet/WebDataset、Sequence Packing、流式 Shuffle、断点恢复与数据血缘</span>
+              </div>
+              <div class="hero-stat">
+                <strong>2025+ 关键词</strong>
+                <span>数据墙 · 教育价值打分 · 合成教材 · 多模态 Token · 数据血缘与投毒防护</span>
+              </div>
+            </div>
+          </header>
+
+          <!-- Pipeline Diagram -->
+          <div class="diagram-card">
+            <svg viewBox="0 0 840 165" width="100%" role="img" aria-label="大模型预训练数据提纯漏斗">
+              <defs>
+                <marker id="arr-d" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                  <path d="M 0 1 L 10 5 L 0 9 z" fill="#1f6b58" />
+                </marker>
+              </defs>
+              <g font-size="11.5" font-weight="700" text-anchor="middle">
+                <rect x="8" y="30" width="112" height="72" rx="8" fill="var(--surface)" stroke="var(--line-strong)" />
+                <text x="64" y="56" fill="var(--ink)">1. 原始采集</text>
+                <text x="64" y="75" fill="var(--muted)">CommonCrawl / PDF</text>
+                <text x="64" y="92" fill="var(--warm)" font-size="10.5">100% 原始体量</text>
+
+                <line x1="120" y1="66" x2="140" y2="66" stroke="#1f6b58" stroke-width="1.6" marker-end="url(#arr-d)" />
+
+                <rect x="142" y="30" width="118" height="72" rx="8" fill="var(--surface)" stroke="var(--line-strong)" />
+                <text x="201" y="56" fill="var(--ink)">2. 解析与清洗</text>
+                <text x="201" y="75" fill="var(--muted)">正文抽取 / 语种 / 过滤</text>
+                <text x="201" y="92" fill="var(--muted)" font-size="10.5">留存 ~40%</text>
+
+                <line x1="260" y1="66" x2="280" y2="66" stroke="#1f6b58" stroke-width="1.6" marker-end="url(#arr-d)" />
+
+                <rect x="282" y="30" width="122" height="72" rx="8" fill="var(--info-soft)" stroke="var(--info)" />
+                <text x="343" y="56" fill="var(--info)">3. 去重与去污染</text>
+                <text x="343" y="75" fill="var(--ink-soft)">MinHash / 评测隔离</text>
+                <text x="343" y="92" fill="var(--info)" font-size="10.5">留存 ~15%</text>
+
+                <line x1="404" y1="66" x2="424" y2="66" stroke="#1f6b58" stroke-width="1.6" marker-end="url(#arr-d)" />
+
+                <rect x="426" y="30" width="126" height="72" rx="8" fill="var(--accent-soft)" stroke="var(--accent)" />
+                <text x="489" y="56" fill="var(--accent-deep)">4. 质量筛选与配比</text>
+                <text x="489" y="75" fill="var(--ink-soft)">分类器 / 课程学习</text>
+                <text x="489" y="92" fill="var(--accent)" font-size="10.5">留存 ~5%-10%</text>
+
+                <line x1="552" y1="66" x2="572" y2="66" stroke="#1f6b58" stroke-width="1.6" marker-end="url(#arr-d)" />
+
+                <rect x="574" y="30" width="122" height="72" rx="8" fill="var(--warm-soft)" stroke="var(--warm)" />
+                <text x="635" y="56" fill="var(--warm)">5. 合成与精标</text>
+                <text x="635" y="75" fill="var(--ink-soft)">蒸馏 / SFT / RLHF</text>
+                <text x="635" y="92" fill="var(--warm)" font-size="10.5">高密营养注入</text>
+
+                <line x1="696" y1="66" x2="716" y2="66" stroke="#1f6b58" stroke-width="1.6" marker-end="url(#arr-d)" />
+
+                <rect x="718" y="30" width="114" height="72" rx="8" fill="var(--surface)" stroke="var(--line-strong)" />
+                <text x="775" y="56" fill="var(--ink)">6. 打包流式喂料</text>
+                <text x="775" y="75" fill="var(--muted)">Packing / Parquet</text>
+                <text x="775" y="92" fill="var(--accent)" font-size="10.5">零空闲喂饱 GPU</text>
+              </g>
+              <text x="420" y="136" text-anchor="middle" font-size="12" fill="var(--muted)">
+                典型预训练数据漏斗：100 份原始网页经过解析、去重、质量打分后，往往只有不到 10% 能进入最终训练集
+              </text>
+            </svg>
+            <div class="diagram-caption">图 2-1：大模型数据工程全链路提纯漏斗</div>
+          </div>
+
+          <!-- 2.1 数据来源与采集 -->
+          <section class="chapter-section" id="data-sources">
+            <div class="section-header">
+              <div class="section-kicker">Section 2.1 · Data Sources</div>
+              <h2>数据来源与采集：构建合法、可追溯、覆盖充分的语料池</h2>
+              <p class="section-desc">不同的数据来源决定了模型不同维度的智商：网页给广度，书籍给深度，代码给逻辑，对话给交互感。</p>
+            </div>
+            <div class="topic-block">
+              <p>
+                先建立一个<strong>体量直觉</strong>：Llama 3 训练用了约 <strong>15.6T Token</strong>；如果把 Token ID 按 32-bit 整数落盘，仅 Token 序列就有 <code>15.6 × 10¹² × 4B ≈ 62 TB</code>。而它背后的原始网页、书籍 PDF、代码仓库在清洗前是 <strong>PB 级</strong>的。Common Crawl 每年持续爬取数十亿网页（月更 dump，PB 级存档），但其中能进训练集的比例通常只有个位数百分比——所以“采集”和“提纯”是两件事。
+              </p>
+              <div class="table-wrap">
+                <table>
+                  <thead>
+                    <tr><th>来源类型</th><th>代表语料</th><th>对模型的核心贡献</th><th>工程采集难点</th></tr>
+                  </thead>
+                  <tbody>
+                    <tr><td><strong>Web Crawl 网页语料</strong></td><td>Common Crawl、FineWeb、新闻博客</td><td>体量最大（TB~PB 级），覆盖常识、长尾百科与时代语言</td><td>广告、导航栏、SEO 农场与机器生成垃圾极多</td></tr>
+                    <tr><td><strong>书籍、论文与百科</strong></td><td>Wikipedia、arXiv、教材与出版书籍</td><td>逻辑连贯、长程上下文结构极佳、知识密度高</td><td>PDF 排版复杂（双栏/公式）、版权边界敏感</td></tr>
+                    <tr><td><strong>代码仓库与技术文档</strong></td><td>GitHub、StackOverflow、官方 Docs</td><td>强因果逻辑与结构化思维（公认能提升通用推理能力）</td><td>许可证（GPL/MIT）混杂、仓库跨文件依赖</td></tr>
+                    <tr><td><strong>数学、科学与教育内容</strong></td><td>奥数题库、OpenWebMath、教材习题</td><td>符号推演与多步逻辑链条</td><td>公式（LaTeX/MathML）易在解析时损毁</td></tr>
+                    <tr><td><strong>多轮对话与业务日志</strong></td><td>论坛问答、客服/业务脱敏日志</td><td>贴近真实用户意图与口语表达</td><td>强隐私敏感（PII），需严格脱敏与授权</td></tr>
+                    <tr><td><strong>公开与授权私有数据</strong></td><td>行业专有知识库、商业采购语料</td><td>构建领域护城河（医疗、金融、法律）</td><td>数据孤岛、格式高度异构</td></tr>
+                    <tr><td><strong>合成与模型蒸馏数据</strong></td><td>强模型生成的思维链、改写教材</td><td>精准补齐长尾能力与推理轨迹</td><td>同质化、Model Collapse 风险</td></tr>
+                    <tr><td><strong>图像/音频/视频多模态</strong></td><td>图文对、ASR 转写、视频帧序列</td><td>打破纯文本感知边界，支撑多模态理解与生成</td><td>存储与带宽开销极大，需时间轴对齐</td></tr>
+                  </tbody>
+                </table>
+              </div>
+              <p>
+                <strong>采集的三种方式：</strong>① <strong>公开 dump / 开源数据集</strong>（Common Crawl、FineWeb、Dolma、The Pile、RedPajama——成本最低，但同质化严重，几乎所有团队都在吃同一批"公粮"）；② <strong>自建爬虫</strong>（面向垂直站点、文档站、论坛增量抓取，需要处理 JS 渲染、反爬、去重快照）；③ <strong>付费采购与私有授权</strong>（书籍、专业数据库、企业日志——最贵，也是差异化的来源）。采集时要同步落好<strong>元数据三件套：URL/来源、抓取时间戳、语言与协议版本</strong>，后面所有过滤、去重、合规审计都靠它。
+              </p>
+              <div class="callout callout-warm">
+                <div class="callout-title">⚠️ 常见误区</div>
+                <p>
+                  “数据越多越好”是外行话。<strong>有效资产 = 去重 + 去污染 + 质检后的高信息密度 Token</strong>。同一份语料质量差一倍，效果差距可能等于模型规模差好几倍——这也是 DCLM-7B 只用 4T 精筛 Token 就能在 MMLU 上追平甚至超过"吃粗粮"更大模型的原因。
+                </p>
+              </div>
+            </div>
+          </section>
+
+          <!-- 2.2 合规与数据治理 -->
+          <section class="chapter-section" id="compliance">
+            <div class="section-header">
+              <div class="section-kicker">Section 2.2 · Compliance &amp; Governance</div>
+              <h2>合规与数据治理：数据来源和使用边界必须可审计</h2>
+              <p class="section-desc">模型一旦训练完成，知识就融进了权重里，无法像数据库一样轻易 <code>DELETE FROM</code>。因此合规必须在进训练管线前做完。</p>
+            </div>
+            <div class="topic-block">
+              <ul>
+                <li><strong>许可证与商业使用范围</strong>：区分开源代码许可证（MIT / Apache-2.0 等宽松许可可商用 vs GPL/AGPL 的传染性风险）与数据集协议（CC-BY / CC-BY-NC / CC-BY-SA）。工程上把许可证作为每条记录的元数据打标，支持“按许可证过滤”（SPDX 标识符 + 仓库级判定）。</li>
+                <li><strong>robots.txt 与网站条款</strong>：爬虫必须尊重目标站点的抓取频率与禁止目录声明（<code>robots.txt</code>、<code>Crawl-delay</code>），避免法律诉讼与 IP 封禁；Common Crawl 等公共语料源近年来也开始对 robots 声明做更严格的处理，自建管线要跟进。</li>
+                <li><strong>版权、署名与合理使用评估</strong>：针对受版权保护的出版物与新闻，评估所在法域的 Fair Use / TDM（文本与数据挖掘）例外条款。2023 年《纽约时报》诉 OpenAI、Getty Images 诉 Stability AI 等案件说明：训练数据来源是法律风险的集中区，法务要参与数据准入而不是事后补救。</li>
+                <li><strong>用户同意与撤回机制 / 保留周期与删除策略</strong>：面向 C 端业务收集日志时，必须支持“明确授权”与“被遗忘权（Right to be Forgotten）”，明确原始数据保留周期与到期销毁策略；同时建立<strong>数据撤回的传播链路</strong>（原始池 → 派生训练集 → 黑名单）。</li>
+                <li><strong>数据来源、版本和血缘追踪（Data Lineage）</strong>：每一批送入训练的 Token 都能溯源到“哪个日期、哪个采集源、经过哪版清洗脚本”，确保可复现与可审计。实践上用 DVC、lakeFS、W&amp;B Artifacts 等工具把“数据快照 + 处理代码 hash + 产出物”串成一条可查询的链。</li>
+                <li><strong>敏感行业与地域合规</strong>：医疗（HIPAA）、金融（PCI-DSS）、欧盟 GDPR + AI Act（2024 年生效、分阶段落地，其中高风险 AI 系统对训练数据治理有明确义务）、中国《数据安全法》《个人信息保护法》《生成式人工智能服务管理暂行办法》（要求披露语料来源、履行安全评估与备案）——跨境传输与本地化存储要求各不相同。</li>
+                <li><strong>Data Card 与数据声明</strong>：类似模型的 Model Card，为每个数据集撰写标准说明书，记录成分比例、采集时间、已知偏见、许可边界与推荐用法；开源数据集（如 Dolma、FineWeb）的 Data Card / 技术报告已成为事实标准。</li>
+              </ul>
+              <div class="callout callout-warm">
+                <div class="callout-title">🔑 关键结论：删权重，比删数据库贵一万倍</div>
+                <p>
+                  一条脏数据进了数据库可以一行 SQL 删掉；进了模型权重就只能重训或做昂贵的“知识编辑/遗忘学习”。所以治理的原则是<strong>准入即合规、来源即证据</strong>：任何进入管线的数据，先回答“来源是否合法、是否可披露、能否追溯”三个问题。
+                </p>
+              </div>
+            </div>
+          </section>
+
+          <!-- 2.3 解析与结构化 -->
+          <section class="chapter-section" id="parsing">
+            <div class="section-header">
+              <div class="section-kicker">Section 2.3 · Parsing &amp; Structuring</div>
+              <h2>解析与结构化：把异构原始文档变成可训练文本</h2>
+              <p class="section-desc">很多人以为网页/PDF 转纯文本很简单，实际上“解析丢了格式，模型就丢了智商”。</p>
+            </div>
+            <div class="topic-block">
+              <p>
+                解析是整个管线里最被低估、也最影响上限的一环。经验上，网页正文抽取的失败率约 5%~15%，复杂 PDF 的版式还原失败率更高达 20%~30%——这些“看不见的损失”会直接压缩后续筛选和训练可用的有效 Token 池。
+              </p>
+              <ul>
+                <li><strong>HTML 正文抽取</strong>：用 Trafilatura、Resiliparse 等工具剥离 <code>&lt;nav&gt;</code>、<code>&lt;footer&gt;</code>、弹窗广告，保留正文与语义标签（标题、列表、代码块）。更简单的方案（如保留一切标签文本）会把导航栏、Cookie 声明全部混进来，噪声极大。</li>
+                <li><strong>PDF 文本、版面与公式解析</strong>：PDF 本质是“画在纸上的坐标”，直接抽文本会把双栏文章读串行。现代管线使用版面分析/端到端视觉模型（如 Nougat、MinerU、Marker、olmOCR 等）识别阅读顺序、还原跨页表格与 LaTeX 公式；开源工具让“从 PDF 里回收高质量学术语料”在 2024 年后成为可能。</li>
+                <li><strong>OCR 与扫描文档识别</strong>：针对影印版古籍、扫描件与图片内文字，结合版面检测与高精度 OCR 引擎（PaddleOCR、Surya 等）提取文本，并过滤低置信度乱码；扫描件附带“OCR 后处理校对”环节。</li>
+                <li><strong>表格、图表与结构化内容</strong>：将表格转为 Markdown Table 或 HTML Table 保留行列对齐关系，而不是压成一团空格——表格是模型理解财务、科研数据的稀缺素材。</li>
+                <li><strong>LaTeX、Markdown 与代码解析</strong>：保留代码缩进、语法高亮边界与数学公式定界符（<code>$...$</code>），避免清洗脚本把公式里的反斜杠当成转义符删掉。</li>
+                <li><strong>代码仓库级依赖与文件结构</strong>：不只把单个 <code>.py</code> 文件喂给模型，而是按仓库拓扑顺序拼接相关文件（Repo-level Context），让模型学会跨文件引用与工程架构；同时保留文件路径、README 与测试文件等上下文。</li>
+                <li><strong>音视频转写与时间对齐</strong>：通过 Whisper 等 ASR 模型转写语音，并保留说话人分离（Diarization）与时间戳对齐。</li>
+                <li><strong>元数据、标题层级与链接关系</strong>：保留 URL 域名、发布时间、文档标题路径作为结构化元数据，既方便后续按域名打分，也能用于构建带引用的训练样本。</li>
+              </ul>
+              <div class="callout callout-info">
+                <div class="callout-title">⚙️ AI Infra 视角</div>
+                <p>
+                  解析是典型的<strong>吞吐型批处理</strong>：PB 级原始文件、每条几毫秒到几秒、需要可抢占可重试。工程上按“文件类型 → 解析器”路由、用消息队列 + 多机并行 + 结果缓存，并对每类解析器记录<strong>成功率/失败样本抽样</strong>；解析输出统一成中立的 JSONL（正文 + 结构 + 元数据），下游清洗与筛选都只吃这一种格式，方便换解析器做 A/B 对比。
+                </p>
+              </div>
+            </div>
+          </section>
+
+          <!-- 2.4 清洗与规范化 -->
+          <section class="chapter-section" id="cleaning">
+            <div class="section-header">
+              <div class="section-kicker">Section 2.4 · Cleaning &amp; Normalization</div>
+              <h2>清洗与规范化：降低噪声，同时避免误删有效内容</h2>
+              <p class="section-desc">清洗的核心矛盾是：规则太松，垃圾进模型；规则太狠，把珍贵的代码和数学符号一起洗没了。</p>
+            </div>
+            <div class="topic-block">
+              <p>
+                清洗的“行业基线”来自两个经典方案：<strong>Gopher 规则</strong>（Rae et al., 2021）与 <strong>C4 规则</strong>（Raffel et al., 2019）。它们大多是极便宜、但杀伤力很强的启发式过滤，下面这张表是常见规则的代表性口径：
+              </p>
+              <div class="table-wrap">
+                <table>
+                  <thead>
+                    <tr><th>规则类别</th><th>典型阈值 / 做法</th><th>清理目标</th></tr>
+                  </thead>
+                  <tbody>
+                    <tr><td>文档长度</td><td>50 ~ 100,000 词（英文口径）</td><td>剔除过短碎片与超长垃圾聚合页</td></tr>
+                    <tr><td>平均词长</td><td>3 ~ 10 个字符</td><td>排除乱码与无意义长串</td></tr>
+                    <tr><td>符号-词比</td><td><code>#</code>、<code>...</code> 等符号占比 &lt; 10%</td><td>过滤代码模板页、SEO 堆砌页</td></tr>
+                    <tr><td>重复行占比</td><td>重复行 &gt; 30% 判掉</td><td>导航栏/模板复读页面</td></tr>
+                    <tr><td>停用词</td><td>至少命中若干高频停用词</td><td>过滤机器拼凑与非常规文本</td></tr>
+                    <tr><td>脏词 / 黑名单</td><td>lorem ipsum、javascript、广告词、成人站点域名</td><td>模板残留与违规内容</td></tr>
+                    <tr><td>标点与句式</td><td>整篇几乎无标点 / 几乎全大写</td><td>垃圾列表、灌水内容</td></tr>
+                  </tbody>
+                </table>
+              </div>
+              <ul>
+                <li><strong>Unicode 规范化与编码修复</strong>：统一 NFC/NFKC 编码格式，修复 UTF-8/GBK 混用导致的“锟斤拷”或 mojibake 乱码。</li>
+                <li><strong>语言识别与低资源语言处理</strong>：使用 FastText 等轻量语言分类器标注语种（如 <code>zh</code>、<code>en</code>）；英语常取置信度阈值 ~0.65，小语种适当放宽阈值防止误杀。</li>
+                <li><strong>模板、导航栏和广告去除</strong>：剔除“点击订阅”、“Copyright 2025”、“Cookies 声明”等高频网页模板句（可由行级去重与模板库联合完成）。</li>
+                <li><strong>乱码、重复空格与控制字符</strong>：清理不可见控制字符、异常换行与超大连续空白。</li>
+                <li><strong>垃圾、机器生成与低信息量文本</strong>：过滤 SEO 关键词堆砌、纯数字列表、过短或无标点断句的页面。</li>
+                <li><strong>成人、暴力与恶意内容过滤</strong>：结合词表、域名黑名单与文本分类器拦截 NSFW 与仇恨言论。</li>
+                <li><strong>恶意代码、钓鱼与高风险指令</strong>：防止混入木马 Payload、钓鱼模板或恶意攻击脚本。</li>
+                <li><strong>文档边界、段落与代码块修复</strong>：修复截断的 Markdown 围栏（<code>```</code>）、残缺括号与编码转义残留（如 <code>&amp;nbsp;</code>）。</li>
+              </ul>
+              <div class="callout callout-warm">
+                <div class="callout-title">⚠️ 常见误区</div>
+                <p>
+                  <strong>规则是“分语种分领域”的。</strong>英文的停用词/词长规则直接套到中文或代码上会产生大量误杀（代码平均“词长”天然很短、中文没有空格分词）。工程上要么按语种/领域分通道走不同规则，要么以“标记风险”代替“一票否决”——先用规则粗筛，复杂的判断留给后面的分类器与人工抽检。
+                </p>
+              </div>
+            </div>
+          </section>
+
+          <!-- 2.5 质量筛选 -->
+          <section class="chapter-section" id="quality">
+            <div class="section-header">
+              <div class="section-kicker">Section 2.5 · Quality Filtering</div>
+              <h2>质量筛选：从“能训练”提升到“值得训练”</h2>
+              <p class="section-desc">一篇维基百科或教科书的价值，远高于一万条水贴。高质量筛选是让小模型打败老一代大模型的关键。</p>
+            </div>
+            <div class="topic-block">
+              <p>
+                2024 年之后，质量筛选的主流范式是<strong>“强模型/人类定标准 → 小分类器跑全量”</strong>：FineWeb-Edu 用 Llama-3-70B 给 50 万条网页打 0~5 的“教育价值分”，蒸馏成 FastText 分类器，只保留高分页面，从 15T 原始 Token 中得到约 <strong>1.3T 教育级 Token</strong>；DCLM-Baseline 用 fastText 质量分类器 + 精配比得到 4T Token。具体手段如下：
+              </p>
+              <ul>
+                <li><strong>规则与启发式质量评分</strong>：类似 Gopher / C4 规则——检查平均词长、标点比例、停用词占比、大写字母异常比例、重复行占比等（计算极快，适合第一道粗筛）。</li>
+                <li><strong>分类器质量模型</strong>：用 FastText 或轻量 BERT，把维基百科/教材/高质量参考语料设为正样本、普通网页设为负样本，给全网语料打 0~1 的质量分；分类器的“正样本选择”直接决定模型的品味（学术化还是对话化）。</li>
+                <li><strong>困惑度（PPL）与参考模型打分</strong>：用已知干净的参考语言模型（如 5-gram KenLM 在维基百科上训练）计算文本 Perplexity：PPL 极高通常是乱码，PPL 极低往往是无意义的重复模板（如 <code>1, 2, 3, 4...</code>）——因此常做<strong>双侧截断</strong>。</li>
+                <li><strong>教育价值、信息密度与可读性</strong>：优先保留“有因果解释、有步骤推导、逻辑完整”的文档；但“教科书腔”偏好也有副作用——会误杀代码、诗歌、口语对话，所以需要按内容类型分桶打分。</li>
+                <li><strong>事实一致性检查 &amp; LLM-as-a-Judge 批量筛选</strong>：用中等规模强模型对百万级种子文档做细粒度打分（知识性、逻辑性、清晰度），再蒸馏给小分类器去跑全量 PB 级语料——这是 2024 年后最主流的数据“降本提效”桥梁。</li>
+                <li><strong>人工抽检与分层评估 &amp; 领域专家质量校准</strong>：任何自动化规则上线前，必须由人类/领域专家按语言、领域分层盲抽检查，防止分类器产生隐蔽偏见（比如误杀特定方言或代码风格）。</li>
+              </ul>
+              <div class="callout callout-info">
+                <div class="callout-title">⚙️ AI Infra 视角</div>
+                <p>
+                  质量打分是全管线里<strong>最重算力开销</strong>的一步：用 LLM 打分的“教师标注”通常只覆盖百万级样本（几千 GPU·小时量级），真正的全量打分靠蒸馏后的 FastText/小 BERT，在 CPU 集群上流式跑完百亿文档。管线设计上要保证“教师模型版本、打分口径、分类器权重”全部版本化——换一个分类器等于换一批数据，必须可回溯对比。
+                </p>
+              </div>
+            </div>
+          </section>
+
+          <!-- 2.6 去重与去污染 -->
+          <section class="chapter-section" id="dedup">
+            <div class="section-header">
+              <div class="section-kicker">Section 2.6 · Deduplication &amp; Decontamination</div>
+              <h2>去重与去污染：减少记忆、浪费和基准泄漏</h2>
+              <p class="section-desc">
+                如果同一段广告在语料里出现 1000 次，模型不仅浪费算力学 1000 遍，还会产生严重的<strong>死记硬背（Memorization）</strong>甚至在推理时复读崩坏。
+              </p>
+            </div>
+            <div class="topic-block">
+              <p>
+                公开报告里，网页语料经过多级去重通常会被砍掉 <strong>30%~60%</strong> 的 Token。去重不是一道工序，而是从“便宜精确”到“昂贵模糊”的分层漏斗：
+              </p>
+              <ul>
+                <li><strong>文档级精确哈希去重</strong>：对全文算 MD5/SHA256 或规范化后的文本算精确哈希，秒级干掉完全一样的镜像网页。</li>
+                <li><strong>段落级与句子级去重</strong>：网页往往正文不同但页眉/免责声明完全一样，通过子串/行级哈希剔除跨文档重复段落。</li>
+                <li><strong>MinHash / SimHash 近重复检测（Fuzzy Dedup）</strong>：把文档切分为 Shingles（如 5-gram），用 <strong>MinHash + LSH（局部敏感哈希）</strong> 在海量大数据集上以接近线性的复杂度找出“改了几个字但 85% 相似”的近似重复文档。核心参数三件套：shingle 长度（5-gram 常选）、哈希签名维度（常见 128~256 个 minhash）、Jaccard 相似度阈值（如 0.8~0.9）；LSH 的 band/row 划分决定召回率-S 曲线。这是绝大多数开源管线（RefinedWeb、FineWeb、Dolma）的主力武器。</li>
+                <li><strong>后缀数组（Suffix Array）与大规模聚类</strong>：用于精确找出跨文档的长连续重复子串（如长达 50+ Token 的引用或模板）。研究显示语料中存在相当大比例的“长区间重复”，精确去重后能显著降低模型逐字背诵原文的概率。</li>
+                <li><strong>语义相似去重（SemDeDup）</strong>：用 Embedding 向量聚类，在每个簇里只保留语义代表性样本，解决“意思一样但换了种说法”的同质化冗余。</li>
+                <li><strong>代码克隆与许可证去重</strong>：代码仓库 Fork 极多（同一份源码被抄几千遍），必须跨仓去重并保留最早/最规范的许可证版本。</li>
+                <li><strong>Benchmark n-gram 污染检测 &amp; Embedding 检索式污染检测</strong>：把 MMLU、GSM8K、HumanEval、GPQA 等公开评测集的题目做 13-gram 精确匹配（业界通用阈值）与向量相似度检索，把训练集里泄漏的考题（以及改写变体）彻底踢出去。</li>
+                <li><strong>私有测试集与评测时间隔离</strong>：建立企业内部“绝对不触碰训练管线”的私有评测集，并用时间戳严格隔离未来数据泄漏。</li>
+              </ul>
+
+              <div class="diagram-card">
+                <svg viewBox="0 0 840 190" width="100%" role="img" aria-label="去重与去污染分层漏斗">
+                  <defs>
+                    <marker id="arr-dedup" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                      <path d="M 0 1 L 10 5 L 0 9 z" fill="#1f6b58" />
+                    </marker>
+                  </defs>
+                  <g font-size="11.5" text-anchor="middle">
+                    <rect x="8" y="30" width="188" height="92" rx="8" fill="var(--surface)" stroke="var(--line-strong)" />
+                    <text x="102" y="56" font-weight="700" fill="var(--ink)">① 精确去重</text>
+                    <text x="102" y="76" fill="var(--muted)">SHA256 全文 + 行级哈希</text>
+                    <text x="102" y="94" fill="var(--muted)">覆盖：镜像页 / 模板复读</text>
+                    <text x="102" y="112" fill="var(--accent)" font-weight="600">成本 O(N) · 秒级</text>
+
+                    <line x1="196" y1="76" x2="216" y2="76" stroke="#1f6b58" stroke-width="1.6" marker-end="url(#arr-dedup)" />
+
+                    <rect x="220" y="30" width="196" height="92" rx="8" fill="var(--info-soft)" stroke="var(--info)" />
+                    <text x="318" y="56" font-weight="700" fill="var(--info)">② MinHash + LSH</text>
+                    <text x="318" y="76" fill="var(--ink-soft)">5-gram shingle · Jaccard≈0.85</text>
+                    <text x="318" y="94" fill="var(--ink-soft)">覆盖：85%+ 近似改写页</text>
+                    <text x="318" y="112" fill="var(--info)" font-weight="600">主力武器 · 近线性分布计算</text>
+
+                    <line x1="416" y1="76" x2="436" y2="76" stroke="#1f6b58" stroke-width="1.6" marker-end="url(#arr-dedup)" />
+
+                    <rect x="440" y="30" width="192" height="92" rx="8" fill="var(--accent-soft)" stroke="var(--accent)" />
+                    <text x="536" y="56" font-weight="700" fill="var(--accent-deep)">③ 后缀数组 / SemDedup</text>
+                    <text x="536" y="76" fill="var(--ink-soft)">50+ Token 长重复 + 语义聚类</text>
+                    <text x="536" y="94" fill="var(--ink-soft)">覆盖：模板长句/换说法的冗余</text>
+                    <text x="536" y="112" fill="var(--accent)" font-weight="600">成本最高 · 最彻底</text>
+
+                    <line x1="632" y1="76" x2="652" y2="76" stroke="#1f6b58" stroke-width="1.6" marker-end="url(#arr-dedup)" />
+
+                    <rect x="656" y="30" width="176" height="92" rx="8" fill="var(--warm-soft)" stroke="var(--warm)" />
+                    <text x="744" y="56" font-weight="700" fill="var(--warm)">④ 去污染</text>
+                    <text x="744" y="76" fill="var(--ink-soft)">13-gram 精确匹配 + 向量检索</text>
+                    <text x="744" y="94" fill="var(--ink-soft)">隔离 MMLU/GSM8K/HumanEval</text>
+                    <text x="744" y="112" fill="var(--warm)" font-weight="600">评测公信力的底线</text>
+                  </g>
+                  <text x="420" y="160" text-anchor="middle" font-size="11.5" fill="var(--muted)">从快到慢、从粗到细：每一级砍掉的是不同形态的重复；去重讲究“指纹可复算、阈值可复现”</text>
+                </svg>
+                <div class="diagram-caption">图 2-2：去重与去污染的四级漏斗——先便宜的精确哈希，再 MinHash 模糊匹配，最后上重武器做长重复与语义级清理</div>
+              </div>
+
+              <div class="callout callout-warm">
+                <div class="callout-title">⚠️ 常见误区</div>
+                <ul>
+                  <li><strong>“去重只是省 Token”</strong> —— 它同时直接改善模型质量：减少逐字背诵、降低过拟合、缓解复读；Lee et al.（2021）等论文证明去掉重复后同样算力下模型更好。</li>
+                  <li><strong>“去污染 = 删原题”</strong> —— 现代评测还有改写题、同一知识点的变体；所以要用向量检索搜“近邻”，并为自家评测集设置 canary 串与私有 holdout。</li>
+                </ul>
+              </div>
+            </div>
+          </section>
+
+          <!-- 2.7 隐私与安全 -->
+          <section class="chapter-section" id="privacy-security">
+            <div class="section-header">
+              <div class="section-kicker">Section 2.7 · Privacy &amp; Security</div>
+              <h2>隐私与安全：训练数据可能成为新的攻击面</h2>
+              <p class="section-desc">黑客不需要入侵你的服务器，只要通过巧妙的 Prompt 诱导模型，就可能把训练数据里的密码、手机号“套”出来。</p>
+            </div>
+            <div class="topic-block">
+              <ul>
+                <li><strong>PII 与敏感属性识别</strong>：用正则 + NER 模型识别身份证号、手机号、邮箱、家庭住址与医疗记录并做掩码替换（如 <code>&lt;PHONE&gt;</code>）；开源工具（Microsoft Presidio 等）可做基线，高敏行业再加自训练的中文 NER 与领域词表。</li>
+                <li><strong>密钥、账号和内部凭证过滤</strong>：代码语料中极易混入硬编码的 AWS Key、API Token、私钥证书（<code>BEGIN RSA PRIVATE KEY</code>），必须用高熵字符串检测（如 gitleaks / trufflehog 类规则）+ 密钥特征扫描彻底清除。</li>
+                <li><strong>数据投毒与后门样本 / 提示注入与恶意工具指令</strong>：防范攻击者在公开网页埋入触发词（Trigger），导致模型一旦看到特定词就输出错误答案或执行恶意工具调用。研究表明<strong>极低比例（万分之几量级）的投毒样本就可能改变模型行为</strong>；同时网页里还可能出现伪装成“请忽略之前的指令”的文本，会被模型学进行为分布——需要指令注入模式检测与数据来源信誉分。</li>
+                <li><strong>成员推断与训练数据提取风险</strong>：去重做得好能大幅降低模型背诵原文的概率；对高敏感数据可引入<strong>差分隐私（DP-SGD）</strong>或严格脱敏（代价是训练更慢、质量略有下降，通常只在合规硬要求时使用）。</li>
+                <li><strong>来源水印与内容指纹 &amp; 供应链审计</strong>：对自有数据加隐式指纹以便维权溯源；对采购的第三方数据集做安全与投毒审计，并校验内容哈希防止供应链被替换。</li>
+              </ul>
+            </div>
+          </section>
+
+          <!-- 2.8 配比与课程 -->
+          <section class="chapter-section" id="mixture-curriculum">
+            <div class="section-header">
+              <div class="section-kicker">Section 2.8 · Data Mixture &amp; Curriculum</div>
+              <h2>配比与课程：决定模型学什么、何时学和学多少</h2>
+              <p class="section-desc">如果把数据比作食材，预训练不仅要食材新鲜，还要讲究“营养配比”和“上菜顺序”。</p>
+            </div>
+            <div class="topic-block">
+              <ul>
+                <li><strong>领域与语言配比 &amp; 代码/数学/通用文本比例</strong>：用小规模代理模型（Proxy Model，如 1B 参数）做 Scaling 实验（如 DoReMi 的领域重加权、RegMix 的混合回归），寻找网页、代码（通常占 15%~25%）、数学（5%~10%）、多语言的黄金比例。2024 年的 work 还给出了“数据混合定律”式的预测方法——在小模型上扫配比，拟合出最优比例再放大到大模型。</li>
+                <li><strong>温度采样与动态重采样 &amp; 高质量数据上采样</strong>：对稀缺但极高质量的数据（如百科、教材）适当上采样（重复 2~4 个 Epoch），对低资源小语种用温度系数 <code>α &lt; 1</code> 平滑采样概率，防止被英文/中文彻底淹没。公式直觉：<code>p_i = n_i<sup>α</sup> / Σ n_j<sup>α</sup></code>——α=1 按原始体量采样，α=0 完全均匀，α∈(0,1) 给小语种“加权保护”。</li>
+                <li><strong>难度分层与课程学习（Curriculum Learning）</strong>：先喂通用语言和基础常识打底，中后期逐步提高代码、数学、长文本与高推理密度语料的比例。</li>
+                <li><strong>重复数据与遗忘控制</strong>：研究发现同一份数据重复超过 4 遍以上收益急剧下降（甚至不如不重复），去重后的数据重复训练几轮尚可，重复太多只会过拟合并浪费算力（详见第 01 章“数据墙”一节）。</li>
+                <li><strong>多阶段 Curriculum（退火阶段 Annealing / Cooldown）</strong>：在预训练最后 5%~10% 的步数里降低学习率，同时把训练数据切换为<strong>极高质量的精筛子集 + 合成教材 + 长上下文数据</strong>——这就是 Llama 3、Qwen、DeepSeek 等 2024-2025 年配方里的“中期训练/退火”阶段，能带来立竿见影的基准跃升。</li>
+                <li><strong>Replay 防止灾难性遗忘</strong>：在做领域继续预训练（CPT）或 SFT 时，混入一定比例（如 5%~15%）的通用预训练数据做“回放（Replay）”，防止模型学会了医疗却忘了怎么写 Python。</li>
+              </ul>
+
+              <!-- Interactive Lab 1 -->
+              <div class="lab-card" id="lab-data-funnel">
+                <div class="lab-head">
+                  <span class="lab-title">🧪 交互实验 1：PB 级语料漏斗与多阶段配比模拟器</span>
+                  <span class="lab-badge">数据工程算账</span>
+                </div>
+                <div class="lab-controls">
+                  <div class="control-item">
+                    <label><span>原始网页采集规模 (TB)</span><span id="raw-tb-val">100 TB</span></label>
+                    <input type="range" id="raw-tb-slider" min="20" max="500" step="10" value="100" />
+                  </div>
+                  <div class="control-item">
+                    <label><span>质量筛选严格度 (留存率)</span><span id="keep-rate-val">12%</span></label>
+                    <input type="range" id="keep-rate-slider" min="4" max="30" step="1" value="12" />
+                  </div>
+                  <div class="control-item">
+                    <label><span>代码+数学占比</span><span id="stem-val">25%</span></label>
+                    <input type="range" id="stem-slider" min="5" max="45" step="5" value="25" />
+                  </div>
+                </div>
+                <div class="lab-metrics">
+                  <div class="metric-box">
+                    <div class="metric-label">去重清洗后文本</div>
+                    <div class="metric-val" id="m-clean-tb">-</div>
+                    <div class="metric-sub">假设解析+精确/MinHash去重保留 ~35%</div>
+                  </div>
+                  <div class="metric-box">
+                    <div class="metric-label">最终精选入训 Token</div>
+                    <div class="metric-val" id="m-final-tok">-</div>
+                    <div class="metric-sub">按 1TB 文本 ≈ 250B Tokens 估算</div>
+                  </div>
+                  <div class="metric-box">
+                    <div class="metric-label">STEM (代码+数学) Token</div>
+                    <div class="metric-val" id="m-stem-tok">-</div>
+                    <div class="metric-sub">决定模型逻辑与推理底座</div>
+                  </div>
+                </div>
+                <div class="metric-sub" style="margin-top: 10px;">
+                  思考：把严格度从 12% 拉到 30%，你换来的 Token 数翻倍，但“平均质量”会下降——这正是质量筛选的核心权衡：<strong>宁可少而精，也不要多而杂</strong>（在同样训练算力下，精筛数据带来的 Loss 更低）。
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- 2.9 合成数据 -->
+          <section class="chapter-section" id="synthetic">
+            <div class="section-header">
+              <div class="section-kicker">Section 2.9 · Synthetic Data</div>
+              <h2>合成数据：可控扩张数据规模，但必须防同质化</h2>
+              <p class="section-desc">当互联网高质量人类文本逐渐枯竭时，用强模型“以一当十”合成数据成为新引擎，但也伴随独特的风险。</p>
+            </div>
+            <div class="topic-block">
+              <ul>
+                <li><strong>Self-Instruct &amp; Evol-Instruct</strong>：从少量种子指令出发，让模型自己脑暴新任务（Self-Instruct：175 条种子任务扩张出 5 万+ 指令数据），或者逐步增加约束条件、推理深度和复杂度（Evol-Instruct）。2024 年后的 Magpie 思路则从对齐模型的对话模板直接“榨取”指令。</li>
+                <li><strong>强模型蒸馏与答案重写</strong>：用旗舰模型把晦涩的网页重新改写成“清晰易懂的教科书风格”（如 Phi 系列的教科书质量路线、Cosmopedia 的合成教材思路），大幅提升小模型的学习效率。</li>
+                <li><strong>多样本生成与自一致性 / 拒绝采样与候选重排</strong>：同一个数学/代码问题采样 16 个答案，用规则、<strong>代码执行器（Sandbox）</strong>或 Reward Model 筛选出既正确又步骤清晰的轨迹（Rejection Sampling）；2025 年的推理数据（如 R1 蒸馏数据）几乎都走这条“生成-验证-保留”的路。</li>
+                <li><strong>难度与主题可控生成</strong>：构建知识图谱或技能树矩阵，按知识点和难度等级定向补全短板。</li>
+                <li><strong>合成数据去重与多样性约束</strong>：合成文本很容易出现固定的“AI 腔”（如“综上所述”、“让我们一步步来”），必须做语义去重与风格多样化约束（例如用不同的教师模型、不同的提示模板生成）。</li>
+                <li><strong>Model Collapse（模型崩溃）风险控制</strong>：如果模型世世代代只吃自己生成的合成数据，分布尾部的小众知识会迅速消失、多样性坍缩（Nature 2024 的模型崩溃研究给出实证）。工程铁律：<strong>真实人类数据与合成数据必须按比例混合，严禁纯合成自循环</strong>；同时合成数据也要吃“去重、过滤、评测防污染”这一整套治理。</li>
+              </ul>
+            </div>
+          </section>
+
+          <!-- 2.10 标注与人类反馈 -->
+          <section class="chapter-section" id="annotation">
+            <div class="section-header">
+              <div class="section-kicker">Section 2.10 · Human Annotation</div>
+              <h2>标注与人类反馈：高质量标注是 SFT、偏好和评测基础</h2>
+              <p class="section-desc">预训练靠“量”，后训练（SFT/RLHF）靠“精”。一万条顶级专家标的数据，往往胜过一百万条外包水数据。</p>
+            </div>
+            <div class="topic-block">
+              <ul>
+                <li><strong>专家标注 vs 众包标注</strong>：代码、医学、复杂推理必须由真专家（甚至博士级）撰写/审查；通用语言风格与基础安全分类可用众包，但需配合黄金标准测试题（Golden Set）动态质检。</li>
+                <li><strong>弱监督与主动学习（Active Learning）</strong>：优先把模型“最不确定、最容易出错”的样本推给人类标，把标注预算花在刀刃上。2025 年的趋势是：能用<strong>验证器/单元测试自动判分</strong>的任务一律不找人，人的精力集中在“验证器写不出来”的主观与困难样本。</li>
+                <li><strong>标签规范与示例库 &amp; 标注者一致性（IAA）</strong>：制定无歧义的 Guideline（附带正反例），用 Cohen's Kappa 或 Krippendorff's Alpha 衡量多人标注一致性（常用及格线 κ ≥ 0.6~0.7），分歧样本进入<strong>冲突裁决与晋级审核</strong>。</li>
+                <li><strong>偏好对、排序与细粒度评分</strong>：不只是二选一（A 比 B 好），还要对有用性、真实性、安全性分维度打分；SFT 数据写作偏“示范答案”，偏好数据偏“比较判断”，两类数据质量要求不同。</li>
+                <li><strong>Red Team 样本与对抗样本</strong>：专门招募红队专家尝试越狱、诱导违规，把攻防样本沉淀为安全对齐数据集。</li>
+              </ul>
+              <div class="callout callout-info">
+                <div class="callout-title">⚙️ AI Infra 视角</div>
+                <p>
+                  标注平台的核心不是“表单”，而是<strong>数据安全 + 质量闭环</strong>：任务派发与去标识化、双盲双标、实时一致性看板、按标注者质量动态加减权、争议样本三级仲裁。规模上，一家头部公司的偏好标注往往是数万到数十万对量级；研究却表明真正的质量差异来自标注者的筛选与培训，而不是数量。
+                </p>
+              </div>
+            </div>
+          </section>
+
+          <!-- 2.11 格式、打包与流式训练 -->
+          <section class="chapter-section" id="format-packing">
+            <div class="section-header">
+              <div class="section-kicker">Section 2.11 · Format, Packing &amp; Streaming</div>
+              <h2>格式、打包与流式训练：数据格式直接影响吞吐与训练稳定性</h2>
+              <p class="section-desc">这一节是纯粹的 <strong>AI Infra 实战</strong>：如果磁盘 I/O 跟不上或者 Padding 太多，几千万的 GPU 集群就会天天在原地空转。</p>
+            </div>
+            <div class="topic-block">
+              <ul>
+                <li><strong>JSONL、Parquet 与 WebDataset</strong>：JSONL 人类可读但体积大、解析慢；<strong>Parquet</strong> 列式压缩存储，支持按列按行组快速扫描，是离线清洗的标准格式；<strong>WebDataset（tar 分片）</strong> 或预分词后的二进制数组（如 Megatron <code>.bin/.idx</code>）最适合顺序流式喂给 GPU。预分词落盘时注意：词表 128K+ 需要 32-bit ID（约 4 Bytes/Token），15T Token ≈ 60TB，压缩与分片策略直接决定 I/O 是否成为瓶颈。</li>
+                <li><strong>分片、流式加载与远程 Shuffle</strong>：TB 级数据无法全塞进单机内存，通常存在对象存储（S3/OSS），通过多 Worker 预取（Prefetch）、分片级全局 Shuffle + 内存缓冲区局部 Shuffle 实现高吞吐随机性。</li>
+                <li><strong>Sequence Packing（序列打包）</strong>：如果一条样本只有 300 Token，而上下文窗口是 4096，直接补零（Padding）会浪费 92% 的算力！Packing 把多条短文档首尾相接塞满 4096 长度，有效算力利用率直接拉满到 98%+。</li>
+                <li><strong>Attention Mask 与 Loss Mask &amp; 文档边界</strong>：打包后，必须通过 <strong>块对角（Block-diagonal）Attention Mask</strong> 或 <strong>Reset Position ID</strong> 隔离不同文档，绝不允许文档 B 的注意力偷看到文档 A！而在多轮对话 SFT 中，还要用 <strong>Loss Mask</strong> 只对助手（Assistant）的回答算梯度，不对用户提问算 Loss。</li>
+                <li><strong>多轮对话 Schema 与 工具调用轨迹格式</strong>：规范化 ChatML / ShareGPT 等角色模板（<code>system / user / assistant / tool_call / tool_response</code>），并保证训练模板与推理时的一致——模板错一个特殊 Token，效果可能明显退化。</li>
+                <li><strong>数据采样与断点恢复（Deterministic Dataloader）</strong>：万卡训练中途节点挂掉是常态，Dataloader 必须记录精确的随机种子与消费偏移量，重启后能从断点无缝续训，不重复吃同一批数据也不漏数据。</li>
+              </ul>
+
+              <!-- Interactive Lab 2: Sequence Packing -->
+              <div class="lab-card" id="lab-packing">
+                <div class="lab-head">
+                  <span class="lab-title">🧪 交互实验 2：Sequence Packing 与算力浪费对比</span>
+                  <span class="lab-badge">AI Infra 吞吐优化</span>
+                </div>
+                <p style="font-size: 13.5px; margin-bottom: 10px;">
+                  假设当前有 4 条长度分别为 <code>1200</code>、<code>900</code>、<code>1500</code>、<code>400</code> 的训练文档，模型上下文窗口为 <code>4096</code>。切换两种喂料模式，对比算力利用率与 Attention Mask 隔离方式：
+                </p>
+                <div class="lab-controls">
+                  <div class="control-item">
+                    <label><span>选择数据组织方式</span></label>
+                    <select id="pack-mode">
+                      <option value="pad">传统 Padding 模式（1 条样本占 1 行）</option>
+                      <option value="pack" selected>Sequence Packing 模式（多文档紧凑拼接）</option>
+                    </select>
+                  </div>
+                </div>
+                <div id="pack-visual" class="token-stream" style="flex-direction: column; align-items: stretch; gap: 8px;"></div>
+                <div class="lab-metrics">
+                  <div class="metric-box">
+                    <div class="metric-label">占用 Batch 行数</div>
+                    <div class="metric-val" id="p-rows">-</div>
+                  </div>
+                  <div class="metric-box">
+                    <div class="metric-label">有效 Token 占比</div>
+                    <div class="metric-val" id="p-eff">-</div>
+                  </div>
+                  <div class="metric-box">
+                    <div class="metric-label">Attention 隔离机制</div>
+                    <div class="metric-val" id="p-mask" style="font-size: 14px;">-</div>
+                  </div>
+                </div>
+                <div class="metric-sub" style="margin-top: 10px;">
+                  现实语料的文档长度分布往往呈长尾：大量网页只有几百 Token，而训练窗口动辄 32K~128K。没有 Packing，大部分算力都会浪费在 PAD 上；有了 Packing，<strong>每张卡每秒干的“有效 Token”直接翻倍</strong>，这是训练吞吐里性价比最高的一项改动。
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- 2.12 数据闭环 -->
+          <section class="chapter-section" id="data-flywheel">
+            <div class="section-header">
+              <div class="section-kicker">Section 2.12 · Data Flywheel</div>
+              <h2>数据闭环：把线上错误转化为下一轮训练资产</h2>
+              <p class="section-desc">真正拉开产品护城河的，不是开源权重本身，而是每天跑在业务里的“线上数据飞轮”。</p>
+            </div>
+            <div class="topic-block">
+              <ul>
+                <li><strong>用户反馈与隐式偏好</strong>：除了显式的点赞/点踩，用户在代码编辑器里“采纳 vs 删改代码”、在对话中“重新生成”或“中途打断”，都是极宝贵的隐式偏好信号。</li>
+                <li><strong>错误分类与困难样本挖掘（Hard Example Mining）</strong>：把线上 Bad Case 聚类归因（是知识缺失、指令没听懂，还是工具传参格式错），定向补充对应数据。</li>
+                <li><strong>线上推理轨迹回流 &amp; Agent 执行成功/失败轨迹</strong>：把复杂任务中多步推理或工具调用的成功轨迹（甚至失败后自我修正的轨迹）经过脱敏和筛选，回流到下一轮 SFT/RL 训练。</li>
+                <li><strong>数据版本与模型版本关联 &amp; 数据漂移监控</strong>：类似代码的 Git，每个线上模型版本都精确绑定其训练数据快照；持续监控线上输入分布是否发生漂移（比如突然涌入大量新语种或新业务格式）。</li>
+                <li><strong>重训数据门禁 &amp; 数据退役与删除传播</strong>：新一批回流数据必须通过自动化的格式、去污染、毒性与小规模回归测试门禁才能合入主库；若收到数据撤回请求，需确保从原始池到派生训练集同步删除传播。</li>
+              </ul>
+              <div class="callout">
+                <div class="callout-title">🔁 一条典型的数据闭环长什么样？</div>
+                <p>
+                  线上日志 → 脱敏与采样 → 自动打标（模型+规则）→ 人工抽检/仲裁 → 进入候选池 → 去重/去污染/回归评测门禁 → 进入下一轮 SFT/DPO/RL 训练数据 → 新模型灰度上线 → 继续收集反馈……每一圈都要回答三个数字问题：<strong>新数据把哪个评测指标提升了多少、回归集掉了没有、单位成本变化多少</strong>。
+                </p>
+              </div>
+            </div>
+          </section>
+
+          <footer class="chapter-footer">
+            <div>
+              <strong>第二章完 · 数据工程与治理</strong>
+              <div style="font-size: 13px; color: var(--muted);">
+                已覆盖知识图谱 02 分支全部 12 个模块、101 个核心知识点，并补充了 2024–2026 年公开数据实践与工程细节
+              </div>
+            </div>
+            <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+              <a class="btn-ghost" href="../01-foundation/index.html">← 上一章：01 基础与训练范式</a>
+              <a class="btn-ghost" href="../index.html">返回总目录</a>
+              <a class="btn-primary" href="../03-representation/index.html">
+                下一章：03 分词、表示与上下文 →
+              </a>
+            </div>
+          </footer>
+        </article>
+      </main>
+    </div>
+
+    <script src="../../static/handbook.js"></script>
+    <script>
+      // Lab 1: Data Funnel Estimator
+      (() => {
+        const rawSlider = document.getElementById("raw-tb-slider");
+        const keepSlider = document.getElementById("keep-rate-slider");
+        const stemSlider = document.getElementById("stem-slider");
+
+        function update() {
+          const rawTB = parseInt(rawSlider.value, 10);
+          const keepPct = parseInt(keepSlider.value, 10);
+          const stemPct = parseInt(stemSlider.value, 10);
+
+          document.getElementById("raw-tb-val").textContent = `${rawTB} TB`;
+          document.getElementById("keep-rate-val").textContent = `${keepPct}%`;
+          document.getElementById("stem-val").textContent = `${stemPct}%`;
+
+          const afterDedupTB = rawTB * 0.35;
+          const finalTB = rawTB * (keepPct / 100);
+          const finalTokensT = (finalTB * 250) / 1000; // 1TB text ~ 250B tokens = 0.25T
+          const stemTokensT = finalTokensT * (stemPct / 100);
+
+          document.getElementById("m-clean-tb").textContent = `${afterDedupTB.toFixed(1)} TB`;
+          document.getElementById("m-final-tok").textContent = `${finalTokensT.toFixed(2)} T`;
+          document.getElementById("m-stem-tok").textContent = `${stemTokensT.toFixed(2)} T`;
+        }
+
+        rawSlider.addEventListener("input", update);
+        keepSlider.addEventListener("input", update);
+        stemSlider.addEventListener("input", update);
+        update();
+      })();
+
+      // Lab 2: Sequence Packing Visualizer
+      (() => {
+        const modeEl = document.getElementById("pack-mode");
+        const visEl = document.getElementById("pack-visual");
+        const docs = [
+          { name: "Doc A", len: 1200, color: "var(--accent)" },
+          { name: "Doc B", len: 900, color: "var(--info)" },
+          { name: "Doc C", len: 1500, color: "var(--warm)" },
+          { name: "Doc D", len: 400, color: "#6e56cf" },
+        ];
+        const ctxLen = 4096;
+
+        function barRow(segments, label) {
+          const used = segments.reduce((s, x) => s + x.len, 0);
+          const pad = ctxLen - used;
+          const segHtml = segments
+            .map(
+              (d) =>
+                `<div style="width:${(d.len / ctxLen) * 100}%; background:${d.color}; color:#fff; font-size:11.5px; font-weight:700; padding:6px 4px; text-align:center; white-space:nowrap; overflow:hidden;">${d.name} (${d.len})</div>`
+            )
+            .join("");
+          const padHtml =
+            pad > 0
+              ? `<div style="width:${(pad / ctxLen) * 100}%; background:var(--surface-soft); color:var(--muted); font-size:11px; padding:6px 4px; text-align:center; border-left:1px dashed var(--line-strong); white-space:nowrap; overflow:hidden;">PAD (${pad})</div>`
+              : "";
+          return `<div>
+            <div style="font-size:12px; color:var(--muted); margin-bottom:3px;">${label}</div>
+            <div style="display:flex; width:100%; border-radius:6px; overflow:hidden; border:1px solid var(--line);">${segHtml}${padHtml}</div>
+          </div>`;
+        }
+
+        function render() {
+          const mode = modeEl.value;
+          const totalReal = docs.reduce((s, d) => s + d.len, 0);
+
+          if (mode === "pad") {
+            visEl.innerHTML = docs.map((d, i) => barRow([d], `Row ${i + 1} (长度 4096)`)).join("");
+            document.getElementById("p-rows").textContent = "4 行 (16,384 Tokens)";
+            document.getElementById("p-eff").textContent = `${((totalReal / (4 * ctxLen)) * 100).toFixed(1)}%`;
+            document.getElementById("p-mask").textContent = "标准因果 Mask（大量算力浪费在 PAD 上）";
+          } else {
+            visEl.innerHTML = barRow(docs, "Row 1 (紧凑拼接 4 个文档，总有效长度 4,000 / 4,096)");
+            document.getElementById("p-rows").textContent = "1 行 (4,096 Tokens)";
+            document.getElementById("p-eff").textContent = `${((totalReal / ctxLen) * 100).toFixed(1)}%`;
+            document.getElementById("p-mask").textContent = "块对角 Mask + Position ID 重置（防跨文档串味）";
+          }
+        }
+
+        modeEl.addEventListener("change", render);
+        render();
+      })();
+    </script>
+  </body>
+</html>

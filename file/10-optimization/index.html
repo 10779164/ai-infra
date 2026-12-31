@@ -1,0 +1,291 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      name="description"
+      content="第十章：压缩、加速与推理优化——深度拆解量化(FP8/AWQ/GPTQ/FP4/KV量化)、PagedAttention、RadixAttention 前缀缓存、Continuous Batching、Chunked Prefill、投机解码、PD 分离、算子编译与 TTFT/TPOT/Goodput/Token 经济性，附量化显存交互实验。"
+    />
+    <title>第十章：压缩、加速与推理优化 | AI 大模型与 Infra 手册</title>
+    <link rel="stylesheet" href="../../static/handbook.css" />
+  </head>
+  <body>
+    <div class="reading-progress" aria-hidden="true">
+      <div class="reading-progress-bar" id="reading-progress-bar"></div>
+    </div>
+
+    <div class="mobile-bar">
+      <button class="btn-ghost" id="mobile-menu-btn" type="button">☰ 目录</button>
+      <strong>10 · 压缩、加速与推理优化</strong>
+      <a class="btn-ghost" href="../index.html">总目录</a>
+    </div>
+
+    <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+
+    <div class="doc-shell">
+      <aside class="sidebar" id="sidebar" aria-label="章节目录">
+        <div class="sidebar-head">
+          <span class="chapter-badge">CHAPTER 10</span>
+          <h2 class="sidebar-title">压缩、加速与推理优化</h2>
+          <p class="sidebar-sub">核心篇章：把单位 Token 成本与延迟打到物理极限</p>
+        </div>
+        <div class="sidebar-search">
+          <input id="toc-filter" type="search" placeholder="筛选本章节小节..." aria-label="筛选本章节小节" />
+        </div>
+        <nav class="toc-nav">
+          <div class="toc-group"><a class="toc-link active" href="#quant"><span class="toc-num">10.1</span><span>量化、剪枝与蒸馏</span></a></div>
+          <div class="toc-group"><a class="toc-link" href="#kv-paged"><span class="toc-num">10.2</span><span>PagedAttention 与前缀缓存</span></a></div>
+          <div class="toc-group"><a class="toc-link" href="#spec-batch"><span class="toc-num">10.3</span><span>投机解码与连续批处理</span></a></div>
+          <div class="toc-group"><a class="toc-link" href="#pd-parallel"><span class="toc-num">10.4</span><span>服务并行与 PD 分离</span></a></div>
+          <div class="toc-group"><a class="toc-link" href="#compile-kernel"><span class="toc-num">10.5</span><span>编译与算子优化</span></a></div>
+          <div class="toc-group"><a class="toc-link" href="#perf-metrics"><span class="toc-num">10.6</span><span>性能指标与 Token 经济性</span></a></div>
+        </nav>
+        <div class="sidebar-foot">
+          <a class="btn-ghost" href="../index.html">← 章节目录</a>
+          <a class="btn-ghost" href="../../llm-lifecycle-mindmap.html">知识图谱</a>
+          <button class="btn-ghost" id="theme-toggle" type="button">☾ 深色模式</button>
+        </div>
+      </aside>
+
+      <main class="main-wrap">
+        <article class="doc-article">
+          <header class="hero-card">
+            <div class="hero-meta">
+              <span class="pill pill-accent">第 10 章 · Inference Optimization</span>
+              <span class="pill">6 大模块 · 110+ 知识点 · 1 个交互实验</span>
+              <span class="pill">单机与引擎优化的核心</span>
+            </div>
+            <h1>第十章：压缩、加速与推理优化</h1>
+            <p class="hero-lead">
+              在推理优化的主线里，一切技术都围绕同一个物理矛盾展开：<strong>Prefill 吃算力（Compute-bound），Decode 吃显存带宽（Memory-bound）</strong>——第 01 章的 Roofline 图讲清了“屋顶”，这一章讲怎么把工作点推上去：量化把“搬的字节”减半再减半；PagedAttention 把 KV Cache 从碎片堆变成分页内存；连续批处理让 GPU 一分钟也不闲；投机解码用“猜 + 验证”突破串行限制；PD 分离把两种性格的负载拆开各自扩缩容；最后用 TTFT/TPOT/Goodput/$ per 1M Tokens 四把尺子量出每一毫秒的价钱。
+            </p>
+            <div class="hero-grid">
+              <div class="hero-stat">
+                <strong>核心公式</strong>
+                <span>Decode 时间 ∝ 权重字节 ÷ HBM 带宽；$ / 1M Tokens = GPU 时价 ÷ (3600 × 吞吐)</span>
+              </div>
+              <div class="hero-stat">
+                <strong>优化主线</strong>
+                <span>少搬数据（量化/压缩 KV）→ 多摊成本（批处理）→ 并行验证（投机解码）→ 拆负载（PD 分离）</span>
+              </div>
+              <div class="hero-stat">
+                <strong>四把尺子</strong>
+                <span>TTFT 首字 · TPOT 字间 · Goodput 达标吞吐 · $/1M Tokens 单位成本</span>
+              </div>
+              <div class="hero-stat">
+                <strong>2025+ 关键词</strong>
+                <span>FP8/FP4 推理 · KV 量化 · EAGLE-3/MTP 投机 · Chunked Prefill · Mooncake PD 分离</span>
+              </div>
+            </div>
+          </header>
+
+          <!-- 10.1 量化、剪枝与小型化 -->
+          <section class="chapter-section" id="quant">
+            <div class="section-header">
+              <div class="section-kicker">Section 10.1 · Quantization, Pruning &amp; Distillation</div>
+              <h2>量化、剪枝与小型化：先让每一步少搬一半数据</h2>
+              <p class="section-desc">Decode 阶段每生成一个词都要把权重从 HBM 读一遍，<strong>权重比特数减半，理论访存时间直接减半</strong>——这是推理优化里 ROI 最高的杠杆。</p>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>量化方案</th><th>核心原理</th><th>适用场景与代价</th></tr></thead>
+                <tbody>
+                  <tr><td><strong>FP8 (W8A8)</strong></td><td>权重和激活同为 8-bit 浮点（E4M3），直接调用 H100/B200 FP8 Tensor Core；按张量/按块动态计算缩放因子</td><td><strong>吞吐与精度几乎无损</strong>，高并发线上首选；需要 Hopper 及以上硬件</td></tr>
+                  <tr><td><strong>GPTQ / AWQ (W4A16)</strong></td><td>权重压到 4-bit，激活保持 FP16。GPTQ 用二阶（Hessian）信息逐层补偿量化误差；AWQ 发现 ~1% 显著权重通道最关键，先做缩放保护再量化</td><td><strong>小 Batch 低延迟/显存受限场景</strong>（权重读取减到 1/4）；精度损失通常在可接受范围，但数学/长上下文等敏感任务要实测</td></tr>
+                  <tr><td><strong>SmoothQuant (W8A8 INT8)</strong></td><td>把激活值里的异常尖峰（Outliers）数学等价地“平滑转移”到权重上，实现 INT8 矩阵乘</td><td>A100/L40S 等无 FP8 硬件的加速利器</td></tr>
+                  <tr><td><strong>FP4 / NVFP4</strong></td><td>Blackwell 世代原生 4-bit 浮点（带块级缩放），2025 年起旗舰开源权重（如 gpt-oss 类）直接以 FP4 发布</td><td>显存再砍半；精度评估尚在早期，长链推理最敏感</td></tr>
+                  <tr><td><strong>KV Cache 量化 (FP8/INT4)</strong></td><td>把缓存的 Key/Value 也量化压缩（按头/按块缩放）</td><td>超长上下文并发翻倍的关键；FP8 KV 基本无损，INT4 需评估注意力精度</td></tr>
+                  <tr><td><strong>剪枝与蒸馏小型化</strong></td><td>结构化剪枝（删头/删层）、2:4 半结构化稀疏（Ampere 硬件支持）、QAT 量化感知训练与小模型蒸馏</td><td>端侧部署与极低成本 API；剪枝生产收益通常不如量化直接</td></tr>
+                </tbody>
+              </table>
+            </div>
+            <div class="topic-block">
+              <p>
+                <strong>怎么选？</strong>一张决策速查表：显存卡脖子且小批量 → W4A16（AWQ/GPTQ）；高并发在线服务且有 H100+ → FP8 W8A8（引擎默认就开）；消费级显卡 → 4-bit 权重量化；长上下文 → 再加 KV FP8；A100 老卡 → SmoothQuant INT8。<strong>量化的验收标准不是“能跑”，而是“评测掉点 ≤ 可接受阈值”</strong>——用第 09 章的私有黄金集做量化前后对比，尤其盯数学、长文与结构化输出。
+              </p>
+              <div class="callout callout-info">
+                <div class="callout-title">⚙️ AI Infra 视角</div>
+                <p>
+                  “量化的收益”要分阶段看：<strong>Decode（Memory-bound）几乎线性受益于字节减半；Prefill（Compute-bound）则要靠硬件是否支持低精度 Tensor Core</strong>——FP8 下 H100 的矩阵乘吞吐是 BF16 的 2 倍，4-bit 权重量化则只在“权重读取”上省钱（激活仍按 FP16 算）。这就是为什么 4-bit 方案主打小 batch 低延迟、而 FP8 主打高并发吞吐。
+                </p>
+              </div>
+            </div>
+
+            <!-- Interactive Lab: Quantization & Memory -->
+            <div class="lab-card" id="lab-quant">
+              <div class="lab-head">
+                <span class="lab-title">🧪 交互实验：权重量化对显存门槛与单步带宽读取的加速</span>
+                <span class="lab-badge">AI Infra 核心算账</span>
+              </div>
+              <div class="lab-controls">
+                <div class="control-item">
+                  <label><span>模型参数量</span><span id="q-p-val">70 B</span></label>
+                  <input type="range" id="q-p-slider" min="7" max="405" step="1" value="70" />
+                </div>
+                <div class="control-item">
+                  <label><span>量化精度</span></label>
+                  <select id="q-bits">
+                    <option value="16">FP16 / BF16 (16-bit)</option>
+                    <option value="8" selected>FP8 / INT8 (8-bit)</option>
+                    <option value="4">AWQ / GPTQ (4-bit)</option>
+                  </select>
+                </div>
+              </div>
+              <div class="lab-metrics">
+                <div class="metric-box">
+                  <div class="metric-label">模型权重显存</div>
+                  <div class="metric-val" id="q-mem">-</div>
+                </div>
+                <div class="metric-box">
+                  <div class="metric-label">最少需 80GB GPU 卡数</div>
+                  <div class="metric-val" id="q-gpus">-</div>
+                </div>
+                <div class="metric-box">
+                  <div class="metric-label">单步 Decode 理论带宽加速</div>
+                  <div class="metric-val" id="q-speed">-</div>
+                </div>
+              </div>
+              <div class="metric-sub" style="margin-top: 10px;">
+                读法：单卡 80GB 实际可用约 70GB（留 10GB 给 KV Cache、激活与碎片），所以“卡数 = ⌈权重 ÷ 70⌉”。把 70B 从 BF16 压到 FP8，权重从 140GB → 70GB，从 2 张卡变 1 张卡；Decode 单步需要搬的权重字节减半——这就是“量化即加速”的全部物理基础。
+              </div>
+            </div>
+          </section>
+
+          <!-- 10.2 PagedAttention 与前缀缓存 -->
+          <section class="chapter-section" id="kv-paged">
+            <div class="section-header">
+              <div class="section-kicker">Section 10.2 · PagedAttention &amp; Prefix Caching</div>
+              <h2>注意力与 KV Cache 优化：把显存从“碎片堆”变成“分页内存”</h2>
+            </div>
+            <div class="topic-block">
+              <ul>
+                <li><strong>PagedAttention（vLLM 核心）</strong>：传统推理引擎为每个请求按<em>最大可能长度</em>预分配连续显存，导致 60%~80% 的显存浪费在预留、内部碎片和外部碎片上。PagedAttention 借鉴操作系统<strong>虚拟内存分页</strong>思想：把 KV Cache 切成固定大小的物理块（如每块 16 个 Token），逻辑连续、物理分散，用块表（Block Table）做映射——显存利用率逼近 <strong>96%+</strong>，等于同样的卡多装 3~5 倍的并发请求；还顺带解锁了 Copy-on-Write（并行采样/Beam Search 共享前缀）和跨请求块共享。vLLM 论文报告相对当时 SOTA 引擎吞吐 2~4 倍。</li>
+                <li><strong>Prefix Caching / RadixAttention（SGLang 核心）</strong>：多轮对话历史、超长 System Prompt、RAG 共享文档在多请求间高度重复。通过基数树（Radix Tree）自动识别并跨请求复用相同前缀的 KV Block（按 LRU 淘汰），<strong>命中缓存时这段前缀的 Prefill 直接跳过，TTFT 骤降</strong>；SGLang 更进一步做缓存感知的调度（把命中相同前缀的请求排在同一批）。工程配合：把稳定内容（系统提示、工具定义）放最前，变化内容放最后。</li>
+                <li><strong>KV Cache 的三级纵深优化</strong>：① 架构层——GQA/MLA 把 KV 压到 1/4~1/10（第 04 章）；② 存储层——KV 量化（FP8/INT4）再半；③ 调度层——PagedAttention 消除碎片 + 前缀共享；④（2025 年新星）<strong>层级缓存池</strong>：把冷 KV 换出到 CPU 内存甚至 NVMe（LMCache、Mooncake 的 KVCache Pool 思路），GPU 显存当 L1 缓存用。另有“KV 压缩/驱逐”研究线（H2O、SnapKV 按注意力重要性丢 Token），生产采用需谨慎评估长文召回。</li>
+                <li><strong>FlashAttention / FlashDecoding</strong>：通过 Tiling 分块在高速 SRAM 内完成 Softmax 规约，避免把 <code>N×N</code> 注意力矩阵写回 HBM；FlashDecoding 进一步在 Decode 阶段沿 KV 序列长度切分并行，吃满 GPU 流式多处理器；vLLM/SGLang 的 paged attention kernel 把分页 + 量化 KV 读进同一融合算子。</li>
+              </ul>
+            </div>
+          </section>
+
+          <!-- 10.3 投机解码与连续批处理 -->
+          <section class="chapter-section" id="spec-batch">
+            <div class="section-header">
+              <div class="section-kicker">Section 10.3 · Continuous Batching &amp; Speculative Decoding</div>
+              <h2>连续批处理与投机解码：一个让 GPU 不闲着，一个让串行变并行</h2>
+            </div>
+            <div class="topic-block">
+              <ul>
+                <li><strong>Continuous Batching（连续批处理 / Iteration-level Scheduling）</strong>：传统静态 Batch 必须等组里最长那条请求生成完才能接新请求——短请求提前结束的空槽位全在浪费。连续批处理以<strong>单步 Iteration</strong> 为粒度调度：只要某个请求输出了 <code>&lt;EOS&gt;</code>，立刻踢出槽位并塞入新请求，配合 PagedAttention 的内存管理，吞吐量相对静态批处理提升 <strong>3~10 倍</strong>——这是 vLLM/TRT-LLM/SGLang 这批现代引擎的共同起点。</li>
+                <li><strong>Chunked Prefill（分块预填充）</strong>：防止一个超长 32K Prompt 的 Prefill 阻塞正在 Decode 的所有用户（产生秒级卡顿尖峰），把长 Prefill 切分成 512~2048 Token 的小块，与 Decode 步骤混批执行（Sarathi-Serve 思路，已被各大引擎默认启用）；它的另一面是“Prefill 优先还是 Decode 优先”的调度策略，直接决定 TTFT 与 TPOT 的此消彼长（SLO 调度）。</li>
+                <li><strong>投机解码（Speculative Decoding / EAGLE / Medusa / MTP）</strong>：既然 Decode 算 1 个词和并行验证 5 个词耗时几乎一样，那就让一个极快的小草稿模型（Draft Model）或内置 MTP/EAGLE 头一口气猜 5 个词，再让大模型一次前向并行验证：<strong>被接受的猜测直接保留，第一个被拒的 Token 处截断重新采——用拒绝采样（rejection sampling）保证输出分布与大模型逐一采样<em>数学上完全一致</em></strong>。单人生成速度通常提升 2~3 倍（接受率 α 越高越快，理论加速约 1/(1−α)），且不改变模型质量。变体：EAGLE-2/3（特征级草稿 + 树形候选，2025 年最主流）、Medusa（多头并行）、DeepSeek-V3 的 MTP 头、以及零成本的 n-gram/前缀查表式草稿。注意：高并发大 Batch 下 Decode 变 Compute-bound，投机会反而变慢——所以它是<strong>低延迟场景的武器</strong>。</li>
+                <li><strong>并行采样共享前缀</strong>：Best-of-N、并行思考（parallel thinking）等“同前缀多分支”场景，PagedAttention 的 Copy-on-Write 让 N 个分支共享同一份前缀 KV，只对分叉后的部分各存各的——这让“多路思考”的显存成本大幅下降。</li>
+              </ul>
+            </div>
+          </section>
+
+          <!-- 10.4 服务并行与 PD 分离 -->
+          <section class="chapter-section" id="pd-parallel">
+            <div class="section-header">
+              <div class="section-kicker">Section 10.4 · Disaggregated Serving &amp; Parallelism</div>
+              <h2>服务并行与 Prefill-Decode（PD）分离：让两种性格的负载各过各的</h2>
+            </div>
+            <div class="topic-block">
+              <ul>
+                <li><strong>推理并行（TP / PP / EP / DP）</strong>：单卡装不下或要压低单人延迟用 <strong>TP（Tensor Parallel，限机内 NVLink）</strong>；超大 MoE 模型（如 DeepSeek 671B）常用 <strong>Attention DP + MoE EP（专家并行）</strong>：注意力和 KV 按 DP 复制、专家按 EP 分散，配合 All-to-All 完成路由——DeepSeek 公开分享的部署方案里，Prefill 与 Decode 阶段使用不同规模的 EP 组，以匹配“算力型”与“带宽型”负载的不同甜点。</li>
+                <li><strong>PD 分离（Prefill-Decode Disaggregation）</strong>：因为 Prefill 是算力密集型、Decode 是带宽密集型，把它们混在同一张卡上会互相抢占资源造成延迟抖动（长 Prefill 还会打断 Decode 的节奏）。PD 分离架构让专门的 Prefill 节点算完首字后，通过高速 RDMA 把 KV Cache 传输给专门的 Decode 节点，两边<strong>独立扩缩容、独立选并行策略、独立做 SLO</strong>。代表系统：DistServe（学术）、<strong>Mooncake</strong>（Kimi/Moonshot 2025 开源，以 KVCache 为中心的分离架构，带跨节点 KV 传输与缓存池）、vLLM/SGLang 的 disagg prefill 模式。</li>
+                <li><strong>KV 传输的账要会算</strong>：一个 8B 模型（GQA，128KB/Token）的 4K 上下文请求，Prefill 完要传 0.5GB 的 KV；100Gbps=12.5GB/s 链路单次约 40ms——必须和 TTFT 预算对齐，并和计算重叠。所以 PD 分离不是银弹：<strong>小规模部署用 Chunked Prefill 就够了，超大规模、强 SLA、异构扩容需求出现时 PD 分离才配得上它的复杂度</strong>。</li>
+                <li><strong>调度与容量规划要一起做</strong>：2025 年头部系统（如 Mooncake、SGLang 的 cache-aware scheduler）把“前缀缓存命中、KV 池水位、PD 两侧队列长度、超时重试”统一在一个调度器里看——推理引擎正在从“一个 batching 循环”进化为“分布式 KV 缓存 + 流式调度”的数据系统。</li>
+              </ul>
+            </div>
+          </section>
+
+          <!-- 10.5 编译与算子优化 -->
+          <section class="chapter-section" id="compile-kernel">
+            <div class="section-header">
+              <div class="section-kicker">Section 10.5 · Kernels &amp; Compilers</div>
+              <h2>编译与算子优化：把最后一个毫秒的 Python 税也拿掉</h2>
+            </div>
+            <div class="topic-block">
+              <ul>
+                <li><strong>手写 CUDA / Triton Kernel</strong>：FlashAttention 家族（FA2 → Hopper 上异步流水线 warp-specialized 的 FA3）、<strong>FlashInfer</strong>（专攻分页注意力和采样算子）、量化 GEMM（Marlin 系列的 INT4/FP8 权重量化矩阵乘、DeepSeek 开源的 DeepGEMM）——这些 kernel 的工作等价于“把 HBM ↔ SRAM 的数据搬运算到物理极限”。</li>
+                <li><strong>算子融合（Fusion）</strong>：GEMM + Activation + Norm 融合成一个 kernel，减少 HBM 往返；RMSNorm+Residual、SwiGLU、量化+采样都可以融；融合的收益在小 Batch 时最显著（否则瓶颈在权重读取）。</li>
+                <li><strong>图上优化与 CPU Launch 税</strong>：<code>torch.compile</code>（TorchInductor）自动融合与生成 Triton kernel；<strong>CUDA Graph</strong> 把整个 Decode Step 录制成静态计算图一次回放，彻底消除 Python 逐算子 Launch 的微秒级延迟（小 batch 下这能占 10%~20% 步时）；避免动态 shape 导致的图重编译（按 shape 分桶或 pad 到固定档）。</li>
+                <li><strong>Profiling 闭环</strong>：nsys / PyTorch Profiler 看 kernel 时间线、找出“HBM 带宽没吃满”或“CPU 等待”的断点；对照 Roofline（第 01 章）判断该优化算力还是带宽——<strong>先测量再动手，是所有优化的第一原则</strong>。</li>
+              </ul>
+            </div>
+          </section>
+
+          <!-- 10.6 性能指标与 Token 经济性 -->
+          <section class="chapter-section" id="perf-metrics">
+            <div class="section-header">
+              <div class="section-kicker">Section 10.6 · Metrics &amp; Token Economics</div>
+              <h2>性能指标与 Token 经济性：最后都得换算成钱</h2>
+            </div>
+            <div class="topic-block">
+              <ul>
+                <li><strong>四大核心 SLA 指标</strong>：① <strong>TTFT</strong>（Time To First Token，首字延迟，由 Prefill + 排队决定，对话体感通常要求 &lt; 1s）；② <strong>TPOT / ITL</strong>（Time Per Output Token，字间延迟，Decode 决定，人类阅读约 5~10 字/秒，一般要求 ≤ 50~100ms）；③ <strong>E2E Latency</strong>（端到端总耗时 = 排队 + TTFT + TPOT × 输出长度）；④ <strong>Goodput</strong>（满足 TTFT 与 TPOT 双重 SLA 约束下的有效吞吐量）——只报峰值吞吐而不报延迟分布的“性能”没有意义。另外一定看 <strong>P50/P95/P99</strong> 分位数，而不只看均值。</li>
+                <li><strong>Token 成本公式</strong>：
+                  <div class="formula-box">
+                    <div class="formula-main">$ / 1M Tokens = (GPU 每小时成本) ÷ (3600 × 有效吞吐 tokens/s) × 10⁶</div>
+                    <div class="formula-note">
+                      示例：8×H100 服务器按 $16/小时计，整机吞吐 5,000 tok/s → 每小时产出 1,800 万 Token → <strong>约 $0.89 / 1M Tokens</strong>；吞吐或量化优化把它拉到 10,000 tok/s，成本直接对折到 $0.44。API 厂商的报价最终都是这道算术 + 毛利。
+                    </div>
+                  </div>
+                </li>
+                <li><strong>能效与 2025 年的现实</strong>：Tokens/Watt（单卡 H100 SXM 满载约 700W，8 卡节点含网络散热约 10kW）成为与吞吐并列的指标；推理模型（长思考）让“每次请求的 Token 数”上升一个数量级，因此行业开始用 <strong>“解决每个任务的成本”（cost per solved task）</strong> 而不是每 Token 价格来评估经济性——便宜但要多调用三次更贵。</li>
+                <li><strong>基准测试方法论</strong>：固定输入/输出长度分布（如 1K in / 200 out）、扫描并发（1→256）、报告 goodput 曲线、区分 online（真实到达）与 offline（饱和吞吐）两种模式；用同样的数据集与 SLA 定义对比引擎版本——否则“我们快了 3 倍”很可能只是换了个测法。</li>
+              </ul>
+              <div class="callout callout-warm">
+                <div class="callout-title">⚠️ 常见误区</div>
+                <ul>
+                  <li><strong>“吞吐越高越好”</strong>——高吞吐常以单用户 TPOT 恶化为代价，上线看的是“达标吞吐（goodput）”。</li>
+                  <li><strong>“量化/投机一上就快”</strong>——投机只在低并发省钱，FP8 只在支持的低精度硬件生效，KV 量化在长文+高并发才显性。</li>
+                  <li><strong>“单机 benchmark 满分 = 集群服务满分”</strong>——排队、路由、缓存、过载保护（第 11 章）才是生产性能的主战场。</li>
+                </ul>
+              </div>
+            </div>
+          </section>
+
+          <footer class="chapter-footer">
+            <div>
+              <strong>第十章完 · 压缩、加速与推理优化</strong>
+              <div style="font-size: 13px; color: var(--muted);">已覆盖知识图谱 10 分支全部 11 个模块、96 个核心知识点，并补充了 FP4、EAGLE-3、PD 分离与 goodput 计价等 2025 年工程实践</div>
+            </div>
+            <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+              <a class="btn-ghost" href="../09-evaluation/index.html">← 上一章：09 评测、安全与治理</a>
+              <a class="btn-ghost" href="../index.html">总目录</a>
+              <a class="btn-primary" href="../11-deployment/index.html">下一章：11 部署、服务与 LLMOps →</a>
+            </div>
+          </footer>
+        </article>
+      </main>
+    </div>
+
+    <script src="../../static/handbook.js"></script>
+    <script>
+      (() => {
+        const pSlider = document.getElementById("q-p-slider");
+        const bSel = document.getElementById("q-bits");
+
+        function update() {
+          const P = parseInt(pSlider.value, 10);
+          const bits = parseInt(bSel.value, 10);
+          document.getElementById("q-p-val").textContent = `${P} B`;
+
+          const memGB = (P * bits) / 8;
+          const gpus = Math.max(1, Math.ceil(memGB / 70)); // 留 ~10GB 给 KV Cache/激活
+          const speed = 16 / bits;
+
+          document.getElementById("q-mem").textContent = `${memGB.toFixed(1)} GB`;
+          document.getElementById("q-gpus").textContent = `${gpus} 张`;
+          document.getElementById("q-speed").textContent = `${speed.toFixed(1)}×`;
+        }
+
+        pSlider.addEventListener("input", update);
+        bSel.addEventListener("change", update);
+        update();
+      })();
+    </script>
+  </body>
+</html>

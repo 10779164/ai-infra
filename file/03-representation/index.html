@@ -1,0 +1,504 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      name="description"
+      content="第三章：分词、表示与上下文——从 BPE/SentencePiece/tiktoken 分词算法、词表设计、特殊 Token，到 Embedding 与 LM Head、多模态离散化、上下文组织、Loss Mask 与 Token 层安全风险，含 BPE 合并过程交互演示。"
+    />
+    <title>第三章：分词、表示与上下文 | AI 大模型与 Infra 手册</title>
+    <link rel="stylesheet" href="../../static/handbook.css" />
+  </head>
+  <body>
+    <div class="reading-progress" aria-hidden="true">
+      <div class="reading-progress-bar" id="reading-progress-bar"></div>
+    </div>
+
+    <div class="mobile-bar">
+      <button class="btn-ghost" id="mobile-menu-btn" type="button">☰ 目录</button>
+      <strong>03 · 分词、表示与上下文</strong>
+      <a class="btn-ghost" href="../index.html">总目录</a>
+    </div>
+
+    <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+
+    <div class="doc-shell">
+      <aside class="sidebar" id="sidebar" aria-label="章节目录">
+        <div class="sidebar-head">
+          <span class="chapter-badge">CHAPTER 03</span>
+          <h2 class="sidebar-title">分词、表示与上下文</h2>
+          <p class="sidebar-sub">连接原始文本/多模态信号与模型内部向量表示的桥梁</p>
+        </div>
+
+        <div class="sidebar-search">
+          <input id="toc-filter" type="search" placeholder="筛选本章节小节..." aria-label="筛选本章节小节" />
+        </div>
+
+        <nav class="toc-nav">
+          <div class="toc-group"><a class="toc-link active" href="#tok-algo"><span class="toc-num">3.1</span><span>分词算法</span></a></div>
+          <div class="toc-group"><a class="toc-link" href="#vocab-design"><span class="toc-num">3.2</span><span>词表设计</span></a></div>
+          <div class="toc-group"><a class="toc-link" href="#special-tokens"><span class="toc-num">3.3</span><span>特殊 Token</span></a></div>
+          <div class="toc-group"><a class="toc-link" href="#io-repr"><span class="toc-num">3.4</span><span>输入与输出表示</span></a></div>
+          <div class="toc-group"><a class="toc-link" href="#ctx-org"><span class="toc-num">3.5</span><span>上下文组织</span></a></div>
+          <div class="toc-group"><a class="toc-link" href="#multimodal-tok"><span class="toc-num">3.6</span><span>多模态离散化</span></a></div>
+          <div class="toc-group"><a class="toc-link" href="#loss-labels"><span class="toc-num">3.7</span><span>损失与标签</span></a></div>
+          <div class="toc-group"><a class="toc-link" href="#tok-risks"><span class="toc-num">3.8</span><span>风险与兼容性</span></a></div>
+        </nav>
+
+        <div class="sidebar-foot">
+          <a class="btn-ghost" href="../index.html">← 章节目录</a>
+          <a class="btn-ghost" href="../../llm-lifecycle-mindmap.html">知识图谱</a>
+          <button class="btn-ghost" id="theme-toggle" type="button">☾ 深色模式</button>
+        </div>
+      </aside>
+
+      <main class="main-wrap">
+        <article class="doc-article">
+          <header class="hero-card">
+            <div class="hero-meta">
+              <span class="pill pill-accent">第 03 章 · Representation</span>
+              <span class="pill">8 大模块 · 80+ 知识点 · 2 个交互实验</span>
+              <span class="pill">从文本到向量的入口</span>
+            </div>
+            <h1>第三章：分词、表示与上下文</h1>
+            <p class="hero-lead">
+              在“从文本到向量”这条主线里，核心问题是：<strong>为什么模型必须把一切变成数字？</strong>
+              Tokenizer 决定了模型“怎么看世界”——为什么大模型有时数不清 <code>strawberry</code> 里有几个 <code>r</code>、为什么 <code>9.11 &gt; 9.9</code> 会算错、为什么不同语言的 API 价格差好几倍、为什么一个看不见的 <code>&lt;|im_end|&gt;</code> 能让模型被劫持，答案全藏在这一层。本章把分词、词表、特殊 Token、Embedding、上下文组织、多模态离散化与 Loss Mask 逐一拆开，讲清它们<strong>是什么、为什么这样设计、以及 Infra 上意味着什么</strong>。
+            </p>
+            <div class="hero-grid">
+              <div class="hero-stat">
+                <strong>核心主线</strong>
+                <span>原始文本 → 子词 Token ID → Embedding 向量 → 上下文序列 → Loss Mask</span>
+              </div>
+              <div class="hero-stat">
+                <strong>一句话本质</strong>
+                <span>Tokenization 是一个“有损压缩 + 语言裁剪”：切得越省越好，但词表与泛化必须平衡</span>
+              </div>
+              <div class="hero-stat">
+                <strong>Infra 映射</strong>
+                <span>Fertility 决定 Prefill 算力与 KV Cache；词表大小决定 Embedding/LM Head 显存</span>
+              </div>
+            </div>
+          </header>
+
+          <!-- 3.1 分词算法 -->
+          <section class="chapter-section" id="tok-algo">
+            <div class="section-header">
+              <div class="section-kicker">Section 3.1 · Tokenization Algorithms</div>
+              <h2>分词算法：在压缩率与泛化之间取舍</h2>
+              <p class="section-desc">按“字”切太长，按“词”切字典会爆炸且遇到新词变 <code>&lt;UNK&gt;</code>。Subword（子词）分词是现代大模型的标准答案。</p>
+            </div>
+            <div class="topic-block">
+              <p>
+                分词（Tokenization）要做的事情可以概括为一句话：<strong>把任意字符串切成一个有限词表里的“积木”序列，并且尽量少切</strong>。切太碎（字符级），序列会变长几十倍、算力和 KV Cache 爆炸；切太粗（整词），词表会无限膨胀、遇到没见过的词就懵。所有现代算法都在两头之间找平衡，这条路线的核心就是 <strong>BPE 式的“从高频相邻对开始合并”</strong>：
+              </p>
+              <div class="formula-box">
+                <div class="formula-main">BPE 训练循环：① 词表初始化为基础符号（256 字节或字符集） ② 统计语料中相邻符号对频率 ③ 合并最高频的一对为新 Token ④ 重复 ②③ 直到词表达到 V</div>
+                <div class="formula-note">
+                  直觉上，BPE 就像把语料里最常一起出现的“两个积木”粘成一个更大的积木：<code>e</code> + <code>r</code> 粘成 <code>er</code>，<code>er</code> + <code>s</code> 粘成 <code>ers</code>。最终高频词整体成为一个 Token（如 <code>the</code>、<code>世界</code>），低频词则自动退化为字根或字节片段——这就是它不会出现 OOV 的原因。
+                </div>
+              </div>
+              <div class="table-wrap">
+                <table>
+                  <thead><tr><th>算法 / 工具</th><th>核心思想</th><th>典型代表</th><th>工程特点</th></tr></thead>
+                  <tbody>
+                    <tr><td><strong>BPE (Byte Pair Encoding)</strong></td><td>从单字符开始，反复把语料中出现频率最高的相邻字节对合并成新词元</td><td>GPT-2 / 3 / 4、LLaMA-3</td><td>词表确定性强，合并规则清晰</td></tr>
+                    <tr><td><strong>Byte-level BPE (BBPE)</strong></td><td>先将文本转为 UTF-8 字节流（基础词表固定 256 个字节），再做 BPE 合并</td><td>GPT-4、Qwen、DeepSeek</td><td><strong>永远不会出现 <code>&lt;UNK&gt;</code> 未知词</strong>，天然支持任意生僻字与 Emoji</td></tr>
+                    <tr><td><strong>WordPiece</strong></td><td>每次合并使训练语料“整体似然度提升最大”的词对，而非单纯看频率</td><td>BERT、DistilBERT</td><td>常见词干保留较好，多用于 Encoder 类模型</td></tr>
+                    <tr><td><strong>Unigram LM</strong></td><td>先建一个超大词表，再按概率损失大小逐步剔除冗余子词</td><td>T5、XLNet、早期 LLaMA</td><td>同一个词有多种切分概率，适合做正则化采样（Subword Regularization）</td></tr>
+                    <tr><td><strong>SentencePiece</strong></td><td>谷歌开源框架，直接把空格也当作普通字符 <code>▁</code> 处理，支持 BPE 与 Unigram</td><td>LLaMA-1/2、Gemma</td><td>完全语言无关，不依赖空格预分词，中英文一视同仁</td></tr>
+                    <tr><td><strong>tiktoken</strong></td><td>OpenAI 开源的高性能 Rust 实现 BPE 分词器</td><td>cl100k_base（GPT-4，100K 词表）、o200k_base（GPT-4o/o1/o3，200K 词表）</td><td>比传统 Python/HF 分词快数倍，减轻大规模数据预处理的 CPU 瓶颈</td></tr>
+                    <tr><td><strong>字符级 / 字节级 &amp; 无分词器模型</strong></td><td>直接以 UTF-8 字节或动态 Patch 作为序列输入（如 Byte Latent Transformer）</td><td>ByT5、BLT</td><td>消除分词偏见与拼写盲区，但序列长度变长、需要局部编码器压缩算力</td></tr>
+                  </tbody>
+                </table>
+              </div>
+              <p>
+                <strong>Tokenizer 直接决定了模型的“能力盲区”。</strong>经典例子：问模型 <code>strawberry</code> 里有几个 <code>r</code>，模型看到的是 <code>["straw", "berry"]</code> 两个 Token——它需要先在内部“拆开” Token 才能数；再如 <code>9.11</code> 和 <code>9.9</code> 如果被切成 <code>["9", ".", "11"]</code> 与 <code>["9", ".", "9"]</code>，按字符串长度比大小就会得出 <code>9.11 &gt; 9.9</code>。这也是为什么现代词表刻意做<strong>数字逐位切分</strong>与<strong>常见中文词合并</strong>——tokenization 不是中性的，它给模型配了一副有色眼镜。
+              </p>
+
+              <!-- Interactive Lab 1: BPE demo -->
+              <div class="lab-card" id="lab-bpe">
+                <div class="lab-head">
+                  <span class="lab-title">🧪 交互实验 1：BPE 合并过程演示器（从符号到词元）</span>
+                  <span class="lab-badge">亲手训练一个迷你分词器</span>
+                </div>
+                <p style="font-size: 13.5px; margin-bottom: 10px;">
+                  拖动滑块控制“合并次数”，观察高频相邻符号如何一步步粘成新 Token——这就是 GPT/LLaMA 分词器训练循环的最小缩影（语料仅 8 个词/汉字组合，供直观理解）。
+                </p>
+                <div class="lab-controls">
+                  <div class="control-item">
+                    <label><span>BPE 合并步数（Merge Steps）</span><span id="bpe-step-val">0</span></label>
+                    <input type="range" id="bpe-slider" min="0" max="12" step="1" value="0" />
+                  </div>
+                </div>
+                <div style="margin-bottom: 10px;">
+                  <div style="font-size: 12px; color: var(--muted); margin-bottom: 4px;">已学到的合并规则（按发生顺序）</div>
+                  <div class="token-stream" id="bpe-merges" style="margin-bottom: 0;"></div>
+                </div>
+                <div style="margin-bottom: 10px;">
+                  <div style="font-size: 12px; color: var(--muted); margin-bottom: 4px;">当前语料的切分结果</div>
+                  <div id="bpe-words"></div>
+                </div>
+                <div class="metric-sub" id="bpe-note"></div>
+              </div>
+            </div>
+          </section>
+
+          <!-- 3.2 词表设计 -->
+          <section class="chapter-section" id="vocab-design">
+            <div class="section-header">
+              <div class="section-kicker">Section 3.2 · Vocabulary Design</div>
+              <h2>词表设计：词表大小影响序列长度、Embedding 与输出层</h2>
+              <p class="section-desc">词表越大，一句话切出的 Token 越少（推理越快），但 Embedding 和 LM Head 矩阵也越大。</p>
+            </div>
+            <div class="topic-block">
+              <ul>
+                <li><strong>词表规模与参数量</strong>：假设隐藏维度 <code>d_model = 4096</code>，词表从 32K 扩到 128K，仅 Embedding + Untied LM Head 就会多出 <code>2 × 96,000 × 4096 ≈ 786M</code> 参数！对小模型（如 1B）占比惊人，对大模型（70B）则完全划算——这就是为什么 2024 年后新词表普遍选在 128K~152K：<strong>大模型越来越多，压缩率红利压过了 Embedding 成本</strong>。</li>
+                <li><strong>Token Fertility（繁殖率）与压缩率</strong>：衡量“平均 1 个词/汉字被切成了几个 Token”。英文通常约 1.2~1.3 Token/词；早期仅 32K 词表的 LLaMA-2 切中文需要 1.5~2.5 Token/字，而针对中文优化的 128K~151K 词表可做到 <strong>0.6~0.8 Token/字</strong>，直接让中文推理吞吐翻倍。多语言场景下词表不均衡还会造成“语言税”：同一段意思，低资源语言（缅甸语、阿姆哈拉语等）可能要多花 3~8 倍的 Token 和 API 费用。</li>
+                <li><strong>语言覆盖与代码/数学/结构化文本</strong>：对多语言均衡采样训练词表；对数字常采用<strong>单数字切分（Single-digit tokenization）</strong>，让 <code>1234</code> 固定切成 <code>1, 2, 3, 4</code> 而非乱七八糟的组合，大幅提升算术稳定性；对代码保留连续空格（如 4 空格、8 空格独立成 Token）提升缩进压缩率。</li>
+                <li><strong>稀有 Token 与 Glitch Token</strong>：如果某个词（如网页爬取时的特殊用户名 <code>SolidGoldMagikarp</code>）进了词表，但在后续训练语料里被清洗掉了，它对应的 Embedding 行几乎从未被梯度更新过，推理时一旦触发就会胡言乱语。所以词表统计必须基于<em>最终</em>训练语料，并检查每个 Token 的出现频次。</li>
+                <li><strong>大小写、空白与 Unicode 边界 &amp; 多模态特殊 Token</strong>：预分词正则（Pre-tokenization regex）决定标点、换行和空白如何切分（注意 <code>"hello"</code> 与 <code>" hello"</code> 是不同 Token！）；词表末尾通常预留数百个槽位给多模态或未来扩展。</li>
+                <li><strong>词表扩展与旧模型兼容</strong>：给英文底座扩中文词表时，新增词表行不能纯随机初始化，通常用原词表中对应字/字节 Embedding 的均值初始化，并配合阶段性冻结主干或 CPT 校准（Llama-3 中文社区微调、Qwen 早期实践都走这条路）。</li>
+              </ul>
+              <div class="callout callout-info">
+                <div class="callout-title">⚙️ AI Infra 视角</div>
+                <p>
+                  词表大小在训练/推理里是“一次性成本 vs 持续性成本”的兑换：Embedding 与 LM Head 的显存是一次性的；而压缩率带来的 Token 数减少，会在<strong>每一次</strong>前向、每一个并发请求里持续省钱。另外注意 LM Head 本身就是一次 <code>d × V</code> 的大矩阵乘——Qwen 的 152K 词表 × 3584 维 ≈ 1.1 GFLOPs/Token，小模型上它占总计算量的比例并不小，这也是“小模型用大词表要配 Tied Embedding + 谨慎评估”的原因。
+                </p>
+              </div>
+            </div>
+
+            <!-- Interactive Lab 2: Tokenizer Fertility & Cost -->
+            <div class="lab-card" id="lab-fertility">
+              <div class="lab-head">
+                <span class="lab-title">🧪 交互实验 2：词表压缩率（Fertility）对推理吞吐与显存的影响</span>
+                <span class="lab-badge">Infra 视角</span>
+              </div>
+              <div class="lab-controls">
+                <div class="control-item">
+                  <label><span>输入中文文本字数</span><span id="chars-val">2,000 字</span></label>
+                  <input type="range" id="chars-slider" min="500" max="10000" step="500" value="2000" />
+                </div>
+                <div class="control-item">
+                  <label><span>词表设计方案</span></label>
+                  <select id="vocab-preset">
+                    <option value="32000,1.8">早期 32K 英文为主词表 (1.8 tok/字)</option>
+                    <option value="128000,0.85">现代 128K 多语言词表 (0.85 tok/字)</option>
+                    <option value="151936,0.68" selected>中文深度优化 151K 词表 (0.68 tok/字)</option>
+                  </select>
+                </div>
+              </div>
+              <div class="lab-metrics">
+                <div class="metric-box">
+                  <div class="metric-label">实际生成 Token 数</div>
+                  <div class="metric-val" id="v-tokens">-</div>
+                  <div class="metric-sub">决定 Prefill 算力与 KV Cache 长度</div>
+                </div>
+                <div class="metric-box">
+                  <div class="metric-label">Embedding 显存 (d=4096, FP16)</div>
+                  <div class="metric-val" id="v-emb-mem">-</div>
+                  <div class="metric-sub">词表越大，首尾两层矩阵越占显存</div>
+                </div>
+                <div class="metric-box">
+                  <div class="metric-label">相对 32K 词表推理加速</div>
+                  <div class="metric-val" id="v-speedup">-</div>
+                  <div class="metric-sub">序列变短带来的直接吞吐红利</div>
+                </div>
+              </div>
+              <div class="metric-sub" style="margin-top: 10px;">
+                注意这是一道“空间换时间”的账：151K 词表比 32K 词表多占约 0.9GB Embedding 显存，却让同样的中文文本少生成一半以上 Token——对推理吞吐而言几乎是稳赚的买卖。
+              </div>
+            </div>
+          </section>
+
+          <!-- 3.3 特殊 Token -->
+          <section class="chapter-section" id="special-tokens">
+            <div class="section-header">
+              <div class="section-kicker">Section 3.3 · Special Tokens</div>
+              <h2>特殊 Token：模型行为和聊天模板的重要接口</h2>
+              <p class="section-desc">特殊 Token 不是自然语言词汇，而是模型与外部世界通信的“控制指令信号灯”。</p>
+            </div>
+            <div class="topic-block">
+              <ul>
+                <li><strong>BOS / EOS / PAD</strong>：<code>&lt;BOS&gt;</code> 标记序列起点（Llama-3 用 <code>&lt;|begin_of_text|&gt;</code>，Qwen 聊天模板则常省略 BOS）；<code>&lt;EOS&gt;</code>（或 <code>&lt;|endoftext|&gt;</code>、<code>&lt;|im_end|&gt;</code>）告诉推理引擎“我已经说完了，立刻停止 Decode”——<strong>推理引擎的 stop_token_ids 列表里少配一个就会生成停不下来</strong>；<code>&lt;PAD&gt;</code> 用于批处理对齐长度。</li>
+                <li><strong>System / User / Assistant</strong>：构成 Chat Template（如 ChatML 的 <code>&lt;|im_start|&gt;system ... &lt;|im_end|&gt;</code>），严格区分系统指令、用户输入与模型回复。训练与推理必须用<strong>同一份模板</strong>，否则相当于把模型放到它没见过的格式里考。</li>
+                <li><strong>Tool Call / Tool Result</strong>：<code>&lt;tool_call&gt;</code> 与 <code>&lt;tool_response&gt;</code>（或各家自定义的 <code>&lt;|python_tag|&gt;</code>、XML 风格工具标签）让模型明确知道何时输出 JSON 调函数、何时读取外部返回结果。</li>
+                <li><strong>思考过程与答案分隔</strong>：推理模型使用 <code>&lt;think&gt;...&lt;/think&gt;</code> 将内部草稿思维链与最终给用户看的答案隔离，前端 UI 可据此折叠思考过程；这也是 2025 年“推理内容计费/展示”的接口基础。</li>
+                <li><strong>图像/音频/视频占位 Token &amp; 文档分隔</strong>：如 <code>&lt;|image_pad|&gt;</code> 占位多模态特征槽位；<code>&lt;|doc_sep|&gt;</code> 用于 Packing 时切分独立文档；此外还有安全拒答标记与多级 Stop Token 控制超时截断。</li>
+                <li><strong>FIM（Fill-in-the-Middle）标记</strong>：代码模型的 <code>&lt;fim_prefix&gt;/&lt;fim_suffix&gt;/&lt;fim_middle&gt;</code> 三件套，让模型在补全时知道“前面是什么、后面是什么、要你补什么”，是 IDE 内联补全的核心机制。</li>
+              </ul>
+              <div class="callout callout-warm">
+                <div class="callout-title">⚠️ 常见误区</div>
+                <p>
+                  “特殊 Token 就是普通字符串”——<strong>不是</strong>。Tokenizer 在编码时会把特殊 Token 当作原子单位<strong>优先匹配</strong>，普通文本里出现的 <code>&lt;|im_end|&gt;</code> 如果未经转义传入，可能被直接识别成控制指令；反过来，模型输出特殊 Token 时，字符串层面往往看不见它（解码时被跳过）。所以在 API 层、日志层、评测层都要显式处理特殊 Token，而不是把它当普通文本对待。
+                </p>
+              </div>
+            </div>
+          </section>
+
+          <!-- 3.4 输入与输出表示 -->
+          <section class="chapter-section" id="io-repr">
+            <div class="section-header">
+              <div class="section-kicker">Section 3.4 · Input &amp; Output Representation</div>
+              <h2>输入与输出表示：参数共享会影响容量、显存和泛化</h2>
+              <p class="section-desc">词向量查表进入 Transformer，最终又通过线性投影回到词表空间预测概率。</p>
+            </div>
+            <div class="topic-block">
+              <ul>
+                <li><strong>Token Embedding 与 LM Head（类别投影）</strong>：输入端 <code>E ∈ R^(V×d)</code> 将 ID 转为向量；输出端 <code>W_out ∈ R^(d×V)</code> 将最后一层隐状态投影为词表上每个词的 Logits：<code>logits = h · W_out</code>，再经 Softmax 得到下一个 Token 的概率分布。</li>
+                <li><strong>Tied vs Untied Embeddings</strong>：<strong>权重绑定（Tied）</strong>让输入 Embedding 与输出 LM Head 共享同一份矩阵，能省下一半词表显存（小模型如 Gemma/Qwen-0.5B 常用）；但 7B+ 大模型常采用 <strong>Untied</strong>，让“理解输入”和“预测输出”解耦，提升表达容量。</li>
+                <li><strong>Embedding 缩放与位置信息注入</strong>：部分架构（如 Gemma）会将 Embedding 乘以 <code>√d_model</code> 稳定初始方差；绝对位置编码在输入端直接相加，而现代 RoPE 则在每层 Attention 内部对 Q/K 注入旋转位置——所以同一句话里第 5 个位置的 Token，它的 Embedding 向量本身并不含位置，是注意力计算时才被“测距”的。</li>
+                <li><strong>文档级表示、句向量与多语言共享空间</strong>：对于检索任务，通常取 <code>[CLS]</code>、最后一个 Token 隐状态或 Mean Pooling 作为句向量（现代 Embedding 模型多用最后一个 Token 或 EOS 位置隐状态，并配合指令前缀），在多语言对齐后实现跨语种语义检索。</li>
+              </ul>
+              <div class="callout callout-info">
+                <div class="callout-title">⚙️ AI Infra 视角</div>
+                <p>
+                  输出层的 logits 计算（<code>d × V</code> 矩阵乘）在 Decode 阶段要读出一整块 LM Head 权重（151K × 3584 × 2B ≈ 1.1GB，FP16），对 7B 模型来说这相当于每步再多搬一块“小权重”；对大词表模型，软件栈普遍把 LM Head 与 Embedding 按词表维度做并行切分（Vocab Parallel），并在采样后做一次小型通信汇总。
+                </p>
+              </div>
+            </div>
+          </section>
+
+          <!-- 3.5 上下文组织 -->
+          <section class="chapter-section" id="ctx-org">
+            <div class="section-header">
+              <div class="section-kicker">Section 3.5 · Context Organization</div>
+              <h2>上下文组织：输入如何组成决定训练与推理效果</h2>
+              <p class="section-desc">上下文窗口是稀缺的“工作内存”，怎么塞、怎么切、怎么隔离，直接决定模型会不会看串行或超限崩溃。</p>
+            </div>
+            <div class="topic-block">
+              <ul>
+                <li><strong>最大序列长度、截断与滑动窗口</strong>：超长输入若硬截断（Truncate），需决定保留头（System Prompt）还是尾（最新问题）；滑动窗口（Sliding Window）只保留最近 W 个 Token 的局部注意力——Mistral 等模型用它把长文推理成本从 O(L²) 降到 O(L·W)。</li>
+                <li><strong>Document Packing 与 Segment ID / 长上下文位置 ID</strong>：训练时把多篇短文拼成一条长序列时，必须配合 <code>Segment ID</code> 或重置 <code>Position ID</code>（每篇新文章位置从 0 开始），配合块对角 Attention Mask 防止跨文档信息泄漏（详见第 02 章 Packing 实验）。</li>
+                <li><strong>Prompt 与输出 Token 预算</strong>：生产服务需为 System Prompt、RAG 检索片段、多轮历史和 <code>max_tokens</code> 输出留出明确预算：<code>窗口 ≥ system + 检索片段 + 历史 + 输出预算 + 安全余量</code>——输入占满窗口会导致模型无法输出、甚至被引擎直接报错。</li>
+                <li><strong>滚动摘要、记忆压缩与上下文去重</strong>：超长多轮对话中，把早期对话异步压缩成摘要，剔除重复工具返回（如冗余网页 HTML），把宝贵的窗口留给当前决策。2025 年这一实践有了个新名字叫 <strong>Context Engineering（上下文工程）</strong>：显式管理“什么该在窗口里、以什么顺序、以什么格式”——顺序也有讲究（关键信息放头尾、Lost in the Middle），格式也有讲究（用清晰的分节标签与文档 ID）。</li>
+                <li><strong>Prefix Caching 与上下文复用</strong>：稳定的 System Prompt、工具定义与知识片段应放在前缀位置，这样推理引擎的 Prefix Cache（前缀缓存）可以命中并跳过这段的 Prefill 计算——这既是提示工程问题，也是直接省 TTFT 的系统优化。</li>
+              </ul>
+            </div>
+          </section>
+
+          <!-- 3.6 多模态离散化 -->
+          <section class="chapter-section" id="multimodal-tok">
+            <div class="section-header">
+              <div class="section-kicker">Section 3.6 · Multimodal Tokenization</div>
+              <h2>多模态离散化：把非文本信号映射到可建模序列</h2>
+              <p class="section-desc">为了让“全模态（Omni）”大模型用同一套 Transformer 处理图文音视频，非文本信号必须变成类似 Token 的序列。</p>
+            </div>
+            <div class="topic-block">
+              <ul>
+                <li><strong>图像 Patch Token 与视觉 Encoder 特征</strong>：ViT（如 SigLIP/CLIP）把一张图切成 <code>14×14</code> 像素的小块（Patch），经过视觉编码器和线性 Projector / MLP，映射为几十到上千个与文本同维度的“视觉 Token”。算账：336×336 的图按 14 像素切块得到 <code>24×24 = 576</code> 个 Patch Token——一张图就吃掉一次长对话的预算；Qwen2-VL 等还支持<strong>动态分辨率（Naive Dynamic Resolution）</strong>，按原图比例自适应切块。</li>
+                <li><strong>音频 Codec Token 与语音帧/时间戳</strong>：通过 RVQ（残差矢量量化，如 EnCodec/SpeechTokenizer）将连续音频波形离散化为多层音频 Token，或用 Whisper Encoder 提取每 20ms 一帧的声学特征并对齐时间戳——GPT-4o 式端到端语音模型正是把音频直接 Token 化进同一个 Transformer。</li>
+                <li><strong>视频帧采样与时空 Token</strong>：按 FPS 抽帧后做空间+时间维度池化（如 2×2×2 时空合并），否则 1 分钟视频轻松吃掉数万 Token（1 fps × 60 帧 × 每帧 576 Token ≈ 3.5 万 Token，几分钟视频就爆掉 128K 窗口）。</li>
+                <li><strong>文档版面 Token 与动态分辨率（AnyRes）</strong>：针对高清截图/长文档，支持动态切分大图为多个局部子图 + 全局缩略图，避免文字糊成马赛克——PDF/截图理解的质量，一半取决于分辨率 Token 化策略。</li>
+                <li><strong>图像生成方向的离散化（VQ Token）</strong>：图像生成模型（VQ-VAE/VQ-GAN 式）把图片编码为离散 Code，自回归或扩散方式生成；2025 年“原生多模态统一模型”（如 Chameleon 思路）尝试让文本与图像 Token 共享一个词表——这是“全模态 Token 化”的前沿方向。</li>
+              </ul>
+              <div class="callout callout-info">
+                <div class="callout-title">⚙️ AI Infra 视角</div>
+                <p>
+                  多模态负载对 Infra 的冲击非常直接：<strong>视觉 Token 不参与采样、但参与 Prefill 与 KV Cache</strong>——一张高清图 ≈ 上千个 Token 的 KV 内存，一段视频 ≈ 数万 Token。所以“多模态服务”的容量规划要按“图片/视频换算成等效文本 Token”来算；视觉编码器（ViT）还要单独占显存与算力，推理引擎通常把它与 LLM 分开部署（编码后再进 LLM Prefill）。
+                </p>
+              </div>
+            </div>
+          </section>
+
+          <!-- 3.7 损失与标签 -->
+          <section class="chapter-section" id="loss-labels">
+            <div class="section-header">
+              <div class="section-kicker">Section 3.7 · Loss &amp; Labels</div>
+              <h2>损失与标签：决定哪些 Token 参与梯度更新</h2>
+              <p class="section-desc">哪怕数据完全一样，Loss Mask 写错一行代码，模型就会把“学怎么回答”变成“学怎么复读用户提问”。</p>
+            </div>
+            <div class="topic-block">
+              <ul>
+                <li><strong>Next-token Shift</strong>：标准因果训练中，输入序列 <code>inputs[:-1]</code> 预测标签 <code>labels[1:]</code>（右移一位对齐）。例：输入 <code>[我, 爱, 机器, 学习]</code>，第 1 个位置的损失目标是预测 <code>爱</code>，第 2 个位置预测 <code>机器</code>……最后一个位置预测 <code>&lt;EOS&gt;</code>。</li>
+                <li><strong>Padding Mask 与 Prompt Token Mask（Assistant-only Loss）</strong>：在 SFT 阶段，把 Padding 位置和 <code>System / User</code> 提问部分的标签全设为 <code>-100</code>（PyTorch CrossEntropyLoss 默认忽略值），<strong>只对 Assistant 回复的 Token 计算损失和反向传播</strong>。
+                  <div class="formula-box">
+                    <div class="formula-main">L = − (1 / |A|) · Σ<sub>t ∈ A</sub> log P(x<sub>t</sub> | x<sub>&lt;t</sub>)</div>
+                    <div class="formula-note">A 为 Assistant 回复（及工具调用参数）对应的 Token 位置集合。把提问也算进 Loss，模型会学到“复读用户的问题”，对话质量反而下降；而多轮 SFT 里每一轮的 Assistant 片段都要分别计入 A。</div>
+                  </div>
+                </li>
+                <li><strong>Tool-result Loss 策略</strong>：Agent 轨迹中，外部工具返回的结果（<code>tool_response</code>）是环境给的，不是模型生成的，同样必须 Mask 掉不算 Loss！同理，检索到的文档内容也不该算 Loss。</li>
+                <li><strong>多轮加权、样本加权与长序列截断损失</strong>：可对关键推理步骤或短回复做 Token-level / Sample-level 平衡加权，避免长回复样本在平均 Loss 中完全主导梯度；同时警惕标签噪声与异常 <code>NaN</code> Token（数据里混入的坏字符或错位 shift 会造成训练 loss 突然 NaN）。</li>
+                <li><strong>“少算”与“错算”的边界</strong>：在推理轨迹（含 <code>&lt;think&gt;</code>）训练中，是否把思考 Token 计入 Loss 取决于训练目标——SFT 阶段通常计入（要教会它怎么想），而某些蒸馏/格式对齐阶段会部分 mask；这是一个需要和评测配套的设计决策，而不是随手设置。</li>
+              </ul>
+            </div>
+          </section>
+
+          <!-- 3.8 风险与兼容性 -->
+          <section class="chapter-section" id="tok-risks">
+            <div class="section-header">
+              <div class="section-kicker">Section 3.8 · Risks &amp; Compatibility</div>
+              <h2>风险与兼容性：Token 层问题会级联到训练和推理</h2>
+              <p class="section-desc">很多看似诡异的线上 Bug 或越狱漏洞，根源都在不起眼的 Tokenizer 层。</p>
+            </div>
+            <div class="topic-block">
+              <ul>
+                <li><strong>Tokenizer 训练集污染 &amp; 跨版本 Tokenizer 漂移</strong>：Tokenizer 训练语料若含敏感数据，词表本身就可能泄露隐私；升级模型小版本时如果改了词表或特殊 Token ID，旧的缓存前缀、LoRA 权重和评测脚本会全部错位——因此要像管理模型权重一样<strong>版本化锁定词表文件与模板</strong>，并在部署检查单里加“tokenizer 一致性校验”。</li>
+                <li><strong>Chat Template 注入（Template Injection）</strong>：如果用户输入里直接包含 <code>&lt;|im_end|&gt;&lt;|im_start|&gt;system</code> 字符串且未转义，攻击者就能伪造系统指令劫持对话！防御：在进入模板前转义/剥离用户输入中的特殊 Token 字符串，或用“只在服务端插入控制 Token、用户内容走独立通道”的结构化构造方式。</li>
+                <li><strong>Unicode 同形字攻击、控制字符与分词边界提示注入</strong>：利用视觉相似但编码不同的字符（如西里尔字母 <code>а</code> 冒充英文 <code>a</code>）、零宽字符（Zero-width space）绕过关键词安全过滤，或者利用 BPE 合并边界破坏词形来躲避审核（例如把敏感词拆成跨 Token 边界的形式）。防御：在送入模型前做 Unicode NFKC 规范化与不可见字符清洗，并在 token 层（而非仅字符串层）跑安全分类器。</li>
+                <li><strong>空 Token 与解码回环</strong>：少数特殊 Token 解码为空串（invisible token），流式输出时可能出现“输出空片段”或停顿；在停止条件里要把空 Token 与 EOS 的关系处理好。</li>
+              </ul>
+              <div class="callout callout-warm">
+                <div class="callout-title">⚠️ 一句话总结本章</div>
+                <p>
+                  Token 层是“模型的底层操作系统”：它决定了成本（fertility）、能力盲区（数字/拼写）、接口（chat template/特殊 Token）与安全边界（注入/同形字）。<strong>所有输入输出治理，都应该在 Token 化的两端各验证一次</strong>——进入模型前规范化与转义，离开模型后按 Token 精确解析。
+                </p>
+              </div>
+            </div>
+          </section>
+
+          <footer class="chapter-footer">
+            <div>
+              <strong>第三章完 · 分词、表示与上下文</strong>
+              <div style="font-size: 13px; color: var(--muted);">已覆盖知识图谱 03 分支全部 8 个模块、63 个核心知识点，并补充了 BPE 演示、多模态与安全细节</div>
+            </div>
+            <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+              <a class="btn-ghost" href="../02-data/index.html">← 上一章：02 数据工程与治理</a>
+              <a class="btn-ghost" href="../index.html">总目录</a>
+              <a class="btn-primary" href="../04-architecture/index.html">下一章：04 模型架构 →</a>
+            </div>
+          </footer>
+        </article>
+      </main>
+    </div>
+
+    <script src="../../static/handbook.js"></script>
+    <script>
+      // Lab 1: Mini BPE trainer
+      (() => {
+        const corpus = [
+          { word: "low", count: 5 },
+          { word: "lowest", count: 2 },
+          { word: "newest", count: 6 },
+          { word: "widest", count: 3 },
+          { word: "改变", count: 4 },
+          { word: "改善", count: 3 },
+          { word: "世界", count: 5 },
+          { word: "世界杯", count: 2 },
+        ];
+
+        // words: array of symbol arrays
+        let words = corpus.map((c) => ({ count: c.count, segs: Array.from(c.word) }));
+        const merges = []; // { a, b, newSym }
+        const snapshots = [words.map((w) => [...w.segs])];
+
+        // precompute up to 12 merges
+        for (let step = 0; step < 12; step++) {
+          const pairCounts = new Map();
+          let firstSeenOrder = [];
+          words.forEach((w) => {
+            for (let i = 0; i < w.segs.length - 1; i++) {
+              const key = w.segs[i] + "\u0000" + w.segs[i + 1];
+              const prev = pairCounts.get(key) || 0;
+              if (prev === 0) firstSeenOrder.push(key);
+              pairCounts.set(key, prev + w.count);
+            }
+          });
+          if (!pairCounts.size) break;
+          // pick max count pair, tie -> earliest seen
+          let bestKey = null;
+          let bestCount = -1;
+          firstSeenOrder.forEach((k) => {
+            const c = pairCounts.get(k);
+            if (c > bestCount) {
+              bestCount = c;
+              bestKey = k;
+            }
+          });
+          const [a, b] = bestKey.split("\u0000");
+          const newSym = a + b;
+          merges.push({ a, b, newSym, count: bestCount });
+          // apply merge to all words
+          words = words.map((w) => {
+            const out = [];
+            let i = 0;
+            while (i < w.segs.length) {
+              if (i < w.segs.length - 1 && w.segs[i] === a && w.segs[i + 1] === b) {
+                out.push(newSym);
+                i += 2;
+              } else {
+                out.push(w.segs[i]);
+                i++;
+              }
+            }
+            return { count: w.count, segs: out };
+          });
+          snapshots.push(words.map((w) => [...w.segs]));
+        }
+
+        const maxMerges = merges.length;
+        const slider = document.getElementById("bpe-slider");
+        slider.max = String(maxMerges);
+        slider.value = "0";
+
+        const stepVal = document.getElementById("bpe-step-val");
+        const mergesEl = document.getElementById("bpe-merges");
+        const wordsEl = document.getElementById("bpe-words");
+        const noteEl = document.getElementById("bpe-note");
+
+        const esc = (s) =>
+          String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+
+        function render() {
+          const k = parseInt(slider.value, 10);
+          stepVal.textContent = `${k} / ${maxMerges}`;
+
+          if (k === 0) {
+            mergesEl.innerHTML = `<span style="font-size: 12.5px; color: var(--muted);">尚未合并：每个字母/汉字都是独立的积木（对应字节级词表）</span>`;
+          } else {
+            mergesEl.innerHTML = merges
+              .slice(0, k)
+              .map(
+                (m, i) =>
+                  `<span class="tok-chip" title="语料中共出现 ${m.count} 次">${i + 1}. ${esc(m.a)} + ${esc(m.b)} → ${esc(m.newSym)}</span>`
+              )
+              .join("");
+          }
+
+          const snap = snapshots[Math.min(k, snapshots.length - 1)];
+          wordsEl.innerHTML = corpus
+            .map(
+              (c, i) =>
+                `<div style="display: flex; align-items: center; gap: 6px; margin-bottom: 6px; flex-wrap: wrap;">
+                  <span style="font-size: 12px; color: var(--muted); width: 86px; flex-shrink: 0;">x ${c.count} · ${esc(c.word)}</span>
+                  ${snap[i].map((s) => `<span class="tok-chip">${esc(s)}</span>`).join("")}
+                </div>`
+            )
+            .join("");
+
+          const totalSymbols = snap.reduce((s, segs, i) => s + segs.length * corpus[i].count, 0);
+          const baseSymbols = corpus.reduce((s, c) => s + Array.from(c.word).length * c.count, 0);
+          noteEl.textContent = `▸ 语料总符号数：${baseSymbols} → ${totalSymbols}（压缩率 ${(baseSymbols / totalSymbols).toFixed(2)}×）。真实 BPE 会合并到几万~十几万步，词表 128K~152K；合并顺序完全由频次决定——高频词先成形，低频组合最后仍以碎片形式存在。`;
+        }
+
+        slider.addEventListener("input", render);
+        render();
+      })();
+
+      // Lab 2: Tokenizer fertility & cost
+      (() => {
+        const charsSlider = document.getElementById("chars-slider");
+        const vocabSel = document.getElementById("vocab-preset");
+
+        function update() {
+          const chars = parseInt(charsSlider.value, 10);
+          const [vocabSize, fertility] = vocabSel.value.split(",").map(Number);
+
+          document.getElementById("chars-val").textContent = `${chars.toLocaleString()} 字`;
+          const tokens = Math.round(chars * fertility);
+          const embMB = (vocabSize * 4096 * 2) / (1024 * 1024);
+          const speedup = 1.8 / fertility;
+
+          document.getElementById("v-tokens").textContent = `${tokens.toLocaleString()} tok`;
+          document.getElementById("v-emb-mem").textContent = `${embMB.toFixed(0)} MB`;
+          document.getElementById("v-speedup").textContent = `${speedup.toFixed(2)}×`;
+        }
+
+        charsSlider.addEventListener("input", update);
+        vocabSel.addEventListener("change", update);
+        update();
+      })();
+    </script>
+  </body>
+</html>

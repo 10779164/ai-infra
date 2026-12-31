@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      name="description"
+      content="第十一章：部署、服务与 LLMOps——从云端与私有化部署形态、vLLM/SGLang/TensorRT-LLM/llama.cpp 引擎选型、API 网关与 KV-aware 路由、K8s GPU 编排与冷启动，到可靠性降级、多级缓存、可观测性、安全隔离与 FinOps 成本治理。"
+    />
+    <title>第十一章：部署、服务与 LLMOps | AI 大模型与 Infra 手册</title>
+    <link rel="stylesheet" href="../../static/handbook.css" />
+  </head>
+  <body>
+    <div class="reading-progress" aria-hidden="true">
+      <div class="reading-progress-bar" id="reading-progress-bar"></div>
+    </div>
+
+    <div class="mobile-bar">
+      <button class="btn-ghost" id="mobile-menu-btn" type="button">☰ 目录</button>
+      <strong>11 · 部署、服务与 LLMOps</strong>
+      <a class="btn-ghost" href="../index.html">总目录</a>
+    </div>
+
+    <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+
+    <div class="doc-shell">
+      <aside class="sidebar" id="sidebar" aria-label="章节目录">
+        <div class="sidebar-head">
+          <span class="chapter-badge">CHAPTER 11</span>
+          <h2 class="sidebar-title">部署、服务与 LLMOps</h2>
+          <p class="sidebar-sub">把推理引擎变成高可用、可观测、可计费的企业级生产平台</p>
+        </div>
+        <div class="sidebar-search">
+          <input id="toc-filter" type="search" placeholder="筛选本章节小节..." aria-label="筛选本章节小节" />
+        </div>
+        <nav class="toc-nav">
+          <div class="toc-group"><a class="toc-link active" href="#deploy-engines"><span class="toc-num">11.1</span><span>部署形态与推理引擎</span></a></div>
+          <div class="toc-group"><a class="toc-link" href="#gateway-k8s"><span class="toc-num">11.2</span><span>API 网关与 K8s 编排</span></a></div>
+          <div class="toc-group"><a class="toc-link" href="#reliability-cache"><span class="toc-num">11.3</span><span>可靠性与存储缓存</span></a></div>
+          <div class="toc-group"><a class="toc-link" href="#obs-sec"><span class="toc-num">11.4</span><span>可观测性与安全隔离</span></a></div>
+          <div class="toc-group"><a class="toc-link" href="#llmops-finops"><span class="toc-num">11.5</span><span>LLMOps、质量闭环与 FinOps</span></a></div>
+        </nav>
+        <div class="sidebar-foot">
+          <a class="btn-ghost" href="../index.html">← 章节目录</a>
+          <a class="btn-ghost" href="../../llm-lifecycle-mindmap.html">知识图谱</a>
+          <button class="btn-ghost" id="theme-toggle" type="button">☾ 深色模式</button>
+        </div>
+      </aside>
+
+      <main class="main-wrap">
+        <article class="doc-article">
+          <header class="hero-card">
+            <div class="hero-meta">
+              <span class="pill pill-accent">第 11 章 · Serving &amp; LLMOps</span>
+              <span class="pill">5 大模块 · 100+ 知识点</span>
+              <span class="pill">生产级 AI 服务平台工程</span>
+            </div>
+            <h1>第十一章：部署、服务与 LLMOps</h1>
+            <p class="hero-lead">
+              跑通单机推理只是 Demo，生产环境要面对 <strong>突发流量洪峰、长尾慢请求阻塞、权重冷启动慢、多租户安全隔离和昂贵的 GPU 账单</strong>。这一层的工程目标可以浓缩成一句话：<strong>在 SLA 约束下，用尽量少的 GPU，稳定、安全、可审计地把 Token 交付出去</strong>。本章串起推理引擎选型、智能网关、Kubernetes GPU 编排、多级缓存、可观测性与 LLMOps 运维闭环。
+            </p>
+            <div class="hero-grid">
+              <div class="hero-stat">
+                <strong>核心公式</strong>
+                <span>并发会话数 ≈ QPS × 单请求时长（Little's Law）；GPU 数 = ⌈权重 + KV 需求 ÷ 单卡容量⌉</span>
+              </div>
+              <div class="hero-stat">
+                <strong>生产三本账</strong>
+                <span>SLO 账（TTFT/TPOT/P99）· 安全账（租户隔离/护栏）· 成本账（$/1M Tokens、每租户账单）</span>
+              </div>
+              <div class="hero-stat">
+                <strong>扩容主线</strong>
+                <span>按“排队长度 + KV 使用率”扩缩容，而不是按 CPU；冷启动用本地 NVMe 预热 + 分片并行加载</span>
+              </div>
+              <div class="hero-stat">
+                <strong>2025+ 关键词</strong>
+                <span>KV-aware 路由 · 多级 KV 缓存（GPU→CPU→NVMe）· 语义缓存 · 金丝雀/影子流量 · FinOps 按 Token 计费</span>
+              </div>
+            </div>
+          </header>
+
+          <!-- 11.1 部署形态与推理引擎 -->
+          <section class="chapter-section" id="deploy-engines">
+            <div class="section-header">
+              <div class="section-kicker">Section 11.1 · Deployment &amp; Engines</div>
+              <h2>部署形态与主流推理引擎选型：先把“买”和“建”的账算清</h2>
+              <p class="section-desc">部署形态决定成本结构，引擎选型决定性能上限——两者都选错，后面所有优化都是白做工。</p>
+            </div>
+            <div class="topic-block">
+              <ul>
+                <li><strong>四条部署路线</strong>：① <strong>公有 API（SaaS）</strong>——零运维、按 Token 付费、模型最强但数据出域且难以定制；② <strong>云上托管（MaaS：Bedrock / Vertex / Azure AI）</strong>——合规与生态折中，能选区域、接 VPC；③ <strong>云上自建</strong>——按需/预留/Spot 实例自己跑 vLLM/SGLang，规模化后单位成本最低，但你要处理 GPU 供给、K8s 与一切运维；④ <strong>私有化/混合部署</strong>——数据不出机房或合规硬要求（金融、政务、医疗）。判断“自建是否划算”的分水岭通常是：<strong>稳定吞吐足够高（让单卡利用率长期 > 40%~50%）且模型可开源</strong>——一个小集群（如 8×H100）按 $2/GPU·小时折算约 $16/小时 ≈ $11,500/月，把这份钱与 API 账单和“运维人力成本”摆在一张表上算。另注意“<strong>Batch 离线 API（错峰半价）</strong>”这条线：不要求实时性的任务用它能把成本砍半。</li>
+                <li><strong>容量规划公式</strong>：单卡能装下（权重 + KV）吗？KV 需求 <code>= 并发会话数 × 平均上下文长度 × 每 Token KV 字节</code>，其中并发会话数 ≈ <code>QPS × (TTFT + TPOT × 输出长度)</code>（Little's Law，第 10 章公式）。把“权重/卡容量”与“KV 需求/卡容量”都算出来，才知道要几张卡、要不要 TP/PD 分离——这是生产容量评审的必答三问。</li>
+              </ul>
+              <div class="table-wrap">
+                <table>
+                  <thead><tr><th>推理引擎</th><th>核心优势</th><th>短板</th><th>典型适用场景</th></tr></thead>
+                  <tbody>
+                    <tr><td><strong>vLLM</strong></td><td>PagedAttention + 连续批处理生态最完善；前缀缓存、多 LoRA、Chunked Prefill、PD 分离、新架构支持极快</td><td>极致单卡延迟需调优，高级特性组合多需经验</td><td>通用生产级高吞吐 API 部署首选</td></tr>
+                    <tr><td><strong>SGLang</strong></td><td>RadixAttention 自动前缀缓存极强；结构化输出（XGrammar）与 Agent 复杂控制流性能优异；EAGLE 投机支持成熟</td><td>生态与新模型覆盖略慢于 vLLM</td><td>多轮对话、RAG、Agent 高并发工作流</td></tr>
+                    <tr><td><strong>TensorRT-LLM</strong></td><td>NVIDIA 深度编译优化（C++/TRT），单机极致延迟与 FP8/FP4 压榨最强；配合 Triton Inference Server</td><td>模型适配与重编译成本高；绑定 NVIDIA</td><td>对极端低延迟与单卡性能苛刻的定型模型</td></tr>
+                    <tr><td><strong>llama.cpp / Ollama / MLX</strong></td><td>无重度依赖、GGUF 量化、CPU/Apple Silicon 端侧友好</td><td>并发与吞吐不是强项</td><td>本地开发、私有 PC 与边缘端侧部署</td></tr>
+                  </tbody>
+                </table>
+              </div>
+              <div class="callout callout-info">
+                <div class="callout-title">⚙️ AI Infra 视角：LLM 的“冷启动”是真贵</div>
+                <p>
+                  一个 70B FP8 模型权重约 70GB：从对象存储（10Gbps ≈ 1.25GB/s）拉一遍就要 ~1 分钟，再算上加载到多卡分片、CUDA 上下文与图捕获。<strong>所以 LLM 服务默认保持热副本（warm pool），不轻易 scale-to-zero</strong>；冷启动的解法是本地 NVMe 镜像预热 + safetensors mmap 零拷贝 + 多进程并行加载（Run:ai Model Streamer / GDS 类方案），把加载压到秒级；扩缩容决策要提前于流量（基于趋势预测的预扩）。
+                </p>
+              </div>
+            </div>
+          </section>
+
+          <!-- 11.2 API 网关与 K8s 编排 -->
+          <section class="chapter-section" id="gateway-k8s">
+            <div class="section-header">
+              <div class="section-kicker">Section 11.2 · Gateway &amp; Orchestration</div>
+              <h2>API 网关与 K8s 编排：把每一个请求送到离它最近的那张卡</h2>
+            </div>
+            <div class="topic-block">
+              <ul>
+                <li><strong>智能 AI 网关（AI Gateway）</strong>：兼容 OpenAI SSE 流式协议（这是事实标准，客户端生态全挂在这上面），在此基础上提供：鉴权与配额、按 <strong>Token 速率限流（TPM/RPM）</strong>、多模型 Fallback（主模型超时/过载时切备用）、Semantic Cache、结构化输入/输出护栏钩子、逐请求审计与 Token 计费；以及最关键的 <strong>KV-Cache Aware Routing（前缀感知路由）</strong>——把带有相同历史前缀（同一会话、同一系统提示）的请求路由到<strong>已经缓存了该前缀 KV 的推理实例</strong>上，命中率每提高一档，TTFT 与 GPU 算力一起省。路由算法通常是“前缀命中优先 + 最少排队/负载均衡兜底”，并要有缓存失效的租户隔离。</li>
+                <li><strong>Kubernetes 编排与 GPU 调度</strong>：基础是 NVIDIA GPU Operator + Device Plugin + DCGM；给团队/租户用 namespace + ResourceQuota 隔离；MIG（硬件切分）或 MPS（软件共享）做小模型共享；调度与队列用 Volcano / Kueue 管批量任务，用 <strong>自定义指标扩缩容（HPA/KEDA：排队请求数、KV Cache 使用率、GPU 利用率）</strong>——CPU 利用率在 LLM 服务里基本没有指示意义。多卡 TP/EP 实例是“一个整体”，扩缩容要按整实例（Pod 组）做；流量低时缩容、峰值前预热。</li>
+                <li><strong>Pod 生命周期细节</strong>：就绪探针要真正探测“模型加载完 + 能出一条 token”；滚动升级用 preStop + 优雅摘除（等正在生成的请求发完再下线）；节点排水（drain）先摘流量再迁移 KV 缓存；监控 GPU 的 Xid/ECC 并与 Pod 事件关联。</li>
+              </ul>
+            </div>
+          </section>
+
+          <!-- 11.3 可靠性与存储缓存 -->
+          <section class="chapter-section" id="reliability-cache">
+            <div class="section-header">
+              <div class="section-kicker">Section 11.3 · Reliability &amp; Caching</div>
+              <h2>可靠性、降级与多级缓存：过载时体面地活下来</h2>
+            </div>
+            <div class="topic-block">
+              <ul>
+                <li><strong>高可用与降级</strong>：多副本跨可用区；超时/重试/熔断（流式连接的超时语义与普通 HTTP 不同——首字超时与流内超时要分别设）；排队队列过长时自动触发<strong>小模型降级</strong>或非核心业务限流；<strong>过载保护（Admission Control）</strong>：队列上限 + 快速 429 拒绝比“全部变慢然后雪崩”好得多；健康检查与 Pod 优雅摘除（等当前生成请求发完再下线）；关键路径做故障演练（杀节点、打满带宽、注入慢实例）。</li>
+                <li><strong>多级缓存体系</strong>：L1 显存 KV Cache（前缀缓存，第 10 章）→ L2 主机内存 / 本地 NVMe 卸载的二级 KV Cache（LMCache、Mooncake KVCache Pool 思路：把“冷但可能复用”的前缀 KV 换出而不是丢掉）→ L3 <strong>语义缓存（Semantic Cache）</strong>：高频相似问答用向量相似度直出缓存答案，零 GPU 开销——但要设高相似阈值（如 ≥0.95）与租户/权限隔离，并明确“缓存的是答案，可能过时”的失效策略（TTL + 版本号）。缓存命中率是网关与引擎共同的第一指标。</li>
+                <li><strong>模型存储与加载</strong>：模型仓库用对象存储（S3/OSS）+ 内部 Registry（带 digest 校验），线上节点用本地 NVMe 缓存热权重；safetensors 分片配合多进程并行加载；升级模型时新旧权重并存、按版本号路由（灰度）。权重、Tokenizer、Chat Template 作为“同一个不可变工件”一起版本化发布（第 06 章）。</li>
+              </ul>
+            </div>
+          </section>
+
+          <!-- 11.4 可观测性与安全隔离 -->
+          <section class="chapter-section" id="obs-sec">
+            <div class="section-header">
+              <div class="section-kicker">Section 11.4 · Observability &amp; Security</div>
+              <h2>可观测性与安全隔离：看得见每一毫秒，守得住每一条边界</h2>
+            </div>
+            <div class="topic-block">
+              <ul>
+                <li><strong>全链路可观测性</strong>：Prometheus/Grafana + DCGM 监控：<code>TTFT</code>、<code>TPOT</code>、<code>goodput</code>、<code>KV Cache 使用率</code>、<code>排队请求数与等待时间</code>、每实例吞吐、GPU 显存/功耗/Xid 错误、错误率（4xx/5xx/timeout）与 429 计数；OpenTelemetry 追踪 Agent 多跳调用 Trace（每跳模型调用、工具调用、重试的 span）；日志与审计记录自动脱敏敏感内容（按租户保留期）；告警示例：KV 使用率 > 90%、P99 TPOT 超 SLO、排队深度持续上升、单实例流量偏离基线（可能是路由问题或故障）。</li>
+                <li><strong>安全隔离（纵深防御）</strong>：多租户网络与凭证隔离（NetworkPolicy、mTLS、独立 Secret/SA）；输入输出安全护栏（Guardrails：PII 脱敏、有害内容过滤、提示注入检测）；代码执行微虚拟机沙盒（第 08 章）；防资源耗尽攻击——恶意超长上下文 DoS（限制 max input tokens、单用户并发配额、Token 速率限制）、贵模型滥用（模型白名单与分级配额）；模型资产保护（权重加密/水印、访问审计、防模型窃取）；供应链安全（镜像扫描、模型来源与签名校验）。把第 01 章 1.5 的 OWASP LLM Top 10 直接当上线检查表。</li>
+              </ul>
+            </div>
+          </section>
+
+          <!-- 11.5 LLMOps、质量闭环与 FinOps -->
+          <section class="chapter-section" id="llmops-finops">
+            <div class="section-header">
+              <div class="section-kicker">Section 11.5 · LLMOps, Quality &amp; FinOps</div>
+              <h2>LLMOps、质量闭环与成本治理（FinOps）：让每一次发布和每一分钱都可控</h2>
+            </div>
+            <div class="topic-block">
+              <ul>
+                <li><strong>LLMOps 发布流水线</strong>：模型权重、Tokenizer、Chat Template、System Prompt、路由配置、评测集<strong>统一纳入版本控制与制品库</strong>（GitOps / Argo CD 思路）；发布走流水线：离线评测门禁（第 09 章）→ 金丝雀发布（Canary，1%~5% 流量观察指标）→ A/B 实验（业务指标）→ Shadow 流量镜像（新模型在旁路跑真实请求，比对输出而不影响用户）→ 全量；任何一步异常一键回滚到上一版本。Prompt 也要有 Registry 与变更记录——改一个词也是发布。</li>
+                <li><strong>质量闭环</strong>：线上持续收集差评/重试/人工复核样本（第 02 章数据飞轮），按周期回流训练与评测集；监控输入分布漂移（新语种、新业务字段涌入）与“模型行为漂移”（同一题不同版本胜率变化）。</li>
+                <li><strong>FinOps 成本治理</strong>：① 计量——按部门/租户/模型/任务类型精确核算 Token 与 GPU 账单（网关侧计量 + 引擎侧利用率对照，防“账面 Token 与 GPU 实际消耗对不上”）；② 杠杆——<strong>模型路由（简单任务走廉价小模型，难题升级）</strong>、Prompt 压缩、前缀缓存、批量离线 API 错峰、Spot 实例承载批处理、按流量曲线的弹性伸缩、量化降本；③ 北星指标——不要只盯 $/1M Tokens，要看 <strong>“每完成一个业务任务的成本”与“每活跃用户成本”</strong>，并在成本看板上设预算告警（当单日成本超阈值自动通知甚至限流）。</li>
+              </ul>
+              <div class="callout callout-warm">
+                <div class="callout-title">⚠️ 上线前的一页检查单</div>
+                <p>
+                  ① SLO 有没有被真的测量（P95/P99，不是均值）？② 过载时系统是“变慢”还是“优雅拒绝 + 降级”？③ 租户之间 KV/语义缓存有没有串？④ 每个模型/提示版本能否一键回滚？⑤ 密钥、权重、日志是否可审计、可轮换？⑥ 单日 GPU 账单有没有人看？——六问全“是”，才算从 demo 毕业到生产。
+                </p>
+              </div>
+            </div>
+          </section>
+
+          <footer class="chapter-footer">
+            <div>
+              <strong>第十一章完 · 部署、服务与 LLMOps</strong>
+              <div style="font-size: 13px; color: var(--muted);">已覆盖知识图谱 11 分支全部 12 个模块、101 个核心知识点，并补充了 KV-aware 路由、冷启动、多级缓存与 FinOps 细节</div>
+            </div>
+            <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+              <a class="btn-ghost" href="../10-optimization/index.html">← 上一章：10 压缩、加速与推理优化</a>
+              <a class="btn-ghost" href="../index.html">总目录</a>
+              <a class="btn-primary" href="../12-frontier/index.html">下一章：12 应用形态与前沿演进 →</a>
+            </div>
+          </footer>
+        </article>
+      </main>
+    </div>
+
+    <script src="../../static/handbook.js"></script>
+  </body>
+</html>

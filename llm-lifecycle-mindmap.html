@@ -1,0 +1,1066 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      name="description"
+      content="AI 大模型全生命周期交互式知识图谱，覆盖数据、预训练、微调、强化学习、评测、部署与优化。"
+    />
+    <title>AI 大模型全生命周期知识图谱</title>
+    <link rel="stylesheet" href="./static/mindmap.css" />
+  </head>
+  <body>
+    <div class="app-shell">
+      <header class="topbar">
+        <div class="brand">
+          <div class="brand-mark" aria-hidden="true">
+            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="2.6"></circle>
+              <circle cx="5" cy="5" r="2.1"></circle>
+              <circle cx="19" cy="5" r="2.1"></circle>
+              <circle cx="5" cy="19" r="2.1"></circle>
+              <circle cx="19" cy="19" r="2.1"></circle>
+              <path d="M6.6 6.6 10 10M17.4 6.6 14 10M6.6 17.4 10 14M17.4 17.4 14 14"></path>
+            </svg>
+          </div>
+          <div class="brand-copy">
+            <h1>AI 大模型全生命周期</h1>
+            <p>知识图谱 · 更新于 2026-11-19</p>
+          </div>
+        </div>
+
+        <div class="search-wrap" id="search-wrap">
+          <div class="search-box" role="search">
+            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="11" cy="11" r="7"></circle>
+              <path d="m20 20-3.2-3.2"></path>
+            </svg>
+            <input id="search-input" type="search" autocomplete="off" spellcheck="false" placeholder="搜索架构、算法、框架、部署技术…" role="combobox" aria-expanded="false" aria-controls="search-results" />
+            <button class="search-clear" id="search-clear" type="button" aria-label="清空搜索" title="清空搜索" hidden>
+              <svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M18 6 6 18M6 6l12 12"></path>
+              </svg>
+            </button>
+          </div>
+          <div class="search-results" id="search-results" role="listbox" aria-label="搜索结果" hidden></div>
+        </div>
+
+        <div class="header-actions">
+          <div class="coverage" aria-label="知识图谱覆盖规模">
+            <strong>13</strong> 分支
+            <span>·</span>
+            <strong>132</strong> 主题
+            <span>·</span>
+            <strong>1100</strong> 技术点
+          </div>
+          <a class="export-button" href="./file/glossary/index.html" style="text-decoration:none;" title="打开 AI 大模型技术名词全解词典">
+            <span>名词全解</span>
+          </a>
+          <a class="export-button" href="./file/infra/index.html" style="text-decoration:none;" title="打开 AI Infra 分层技术栈（L1-L5 + 共享平台）">
+            <span>Infra 分层栈</span>
+          </a>
+          <a class="export-button" href="./file/00-transformer/index.html" style="text-decoration:none;" title="打开 Transformer 原理与矩阵全流程专题">
+            <span>Transformer 专题</span>
+          </a>
+          <a class="export-button" href="./file/index.html" style="text-decoration:none;" title="打开 12 章完整技术文档目录">
+            <svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 7v14"></path>
+              <path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"></path>
+            </svg>
+            <span>章节文档</span>
+          </a>
+          <button class="export-button" id="export-markdown" type="button" title="导出完整 Markdown" aria-label="导出完整 Markdown">
+            <svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 3v12"></path>
+              <path d="m7 10 5 5 5-5"></path>
+              <path d="M5 21h14"></path>
+            </svg>
+            <span>导出 Markdown</span>
+          </button>
+        </div>
+      </header>
+
+      <main class="app-main">
+        <section class="map-pane" aria-label="AI 大模型全生命周期思维导图">
+          <div class="map-meta" aria-hidden="true">
+            <span class="map-meta-label"><strong>13</strong> DOMAINS</span>
+            <span class="map-meta-label"><strong>1100</strong> TECHNOLOGIES</span>
+          </div>
+
+          <div class="map-viewport" id="map-viewport">
+            <div class="map-world" id="map-world">
+              <svg class="map-lines" id="map-lines" viewBox="0 0 1000 800" aria-hidden="true"></svg>
+              <button class="map-root is-selected" id="map-root" type="button" aria-label="返回全生命周期总览">
+                <span class="root-symbol" aria-hidden="true">
+                  <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M12 3v5M12 16v5M3 12h5M16 12h5"></path>
+                    <circle cx="12" cy="12" r="3.2"></circle>
+                    <circle cx="12" cy="3" r="1.4"></circle>
+                    <circle cx="12" cy="21" r="1.4"></circle>
+                    <circle cx="3" cy="12" r="1.4"></circle>
+                    <circle cx="21" cy="12" r="1.4"></circle>
+                  </svg>
+                </span>
+                <span class="root-copy">
+                  <strong>AI 大模型全生命周期</strong>
+                  <span>DATA → PRETRAIN → ALIGN → DEPLOY</span>
+                </span>
+              </button>
+              <div id="branch-layer"></div>
+            </div>
+          </div>
+
+          <div class="map-controls" aria-label="思维导图视图控制">
+            <button class="map-control-button" id="zoom-out" type="button" title="缩小" aria-label="缩小">
+              <svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M5 12h14"></path>
+              </svg>
+            </button>
+            <span class="map-zoom-value" id="zoom-value">100%</span>
+            <button class="map-control-button" id="zoom-in" type="button" title="放大" aria-label="放大">
+              <svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 5v14M5 12h14"></path>
+              </svg>
+            </button>
+            <span class="control-divider" aria-hidden="true"></span>
+            <button class="map-control-button" id="zoom-reset" type="button" title="重置视图" aria-label="重置视图">
+              <svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M8 3H5a2 2 0 0 0-2 2v3M16 3h3a2 2 0 0 1 2 2v3M8 21H5a2 2 0 0 1-2-2v-3M16 21h3a2 2 0 0 0 2-2v-3"></path>
+              </svg>
+            </button>
+          </div>
+
+          <div class="mobile-map" aria-label="移动端知识分支导航">
+            <button class="mobile-root is-selected" id="mobile-root" type="button" aria-label="返回全生命周期总览">
+              <span class="root-symbol" aria-hidden="true">
+                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                  <circle cx="12" cy="12" r="3"></circle>
+                  <circle cx="5" cy="5" r="2"></circle>
+                  <circle cx="19" cy="5" r="2"></circle>
+                  <circle cx="5" cy="19" r="2"></circle>
+                  <circle cx="19" cy="19" r="2"></circle>
+                  <path d="m6.5 6.5 3.2 3.2M17.5 6.5l-3.2 3.2M6.5 17.5l3.2-3.2M17.5 17.5l-3.2-3.2"></path>
+                </svg>
+              </span>
+              <span class="mobile-root-copy">
+                <strong>AI 大模型全生命周期</strong>
+                <span>DATA → PRETRAIN → ALIGN → DEPLOY</span>
+              </span>
+              <span class="mobile-root-count">1100 点</span>
+            </button>
+            <div class="mobile-branch-grid" id="mobile-branch-grid"></div>
+          </div>
+        </section>
+
+        <aside class="detail-panel" id="detail-panel" aria-label="知识分支详情">
+          <div class="detail-inner" id="detail-content"></div>
+        </aside>
+      </main>
+    </div>
+
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+    <script>
+      const DATA = {"title":"AI 大模型全生命周期知识图谱","subtitle":"从数据工程、预训练、微调与强化学习，到推理、压缩、部署、LLMOps 与前沿演进","updated":"2026-11-19","branches":[{"id":"transformer","code":"00","title":"Transformer 原理","description":"从诞生动机、Encoder-Decoder 与 Decoder-only 编码解码流程，到 QKV 注意力细节、√d_k 缩放与每一步矩阵 Shape 变化。","groups":[{"title":"核心原理与动机","note":"为什么 Transformer 能取代 RNN 统治大模型","items":["序列并行计算与 GPU 友好","任意两词距离为 1（长程依赖）","Self-Attention 动态上下文聚合","Attention Is All You Need"]},{"title":"Self-Attention 细节","note":"Q、K、V 检索直觉与数值稳定机制","items":["Query / Key / Value 线性投影","缩放因子 1/√d_k 与梯度消失","Multi-Head 多子空间注意力","Causal Mask 下三角因果掩码","Padding Mask 填充掩码"]},{"title":"矩阵 Shape 全链路","note":"盯紧每一步张量维度的精确变化","items":["Input IDs [B, T] → Embedding [B, T, d]","拆多头 Reshape + Transpose [B, h, T, d_k]","Q·Kᵀ 注意力分数矩阵 [B, h, T, T]","加权 V 与合并多头 [B, T, d]","FFN 升维 [B, T, d_ff] → 降维 [B, T, d]","LM Head 词表投影 [B, T, V]"]},{"title":"编码与解码流程","note":"训练时并行 vs 推理时自回归循环","items":["Encoder 双向自注意力与 Memory","Decoder 右移一位 Teacher Forcing","Cross-Attention [B, h, T_tgt, T_src]","自回归逐字推理与 \u003cEOS> 终止"]},{"title":"残差、Norm 与现代演进","note":"从原始结构到现代 GPT / LLaMA / DeepSeek","items":["Pre-Norm vs Post-Norm 残差高速路","LayerNorm → RMSNorm","Sinusoidal PE → RoPE 旋转位置编码","Decode KV Cache 瘦身 [B, 1, d]","GEMM 退化为 GEMV（Memory-bound）"]}]},{"id":"foundation","code":"01","title":"基础与训练范式","description":"建立大模型的能力边界、训练阶段与规模化规律认知，作为后续数据、模型和系统工作的共同语言。","groups":[{"title":"核心概念","note":"理解模型如何从 Token 预测下一段文本","items":["Token 与词表","Embedding 向量表示","Decoder-only 自回归生成","Next-token prediction","上下文窗口","参数量与激活参数量","训练 FLOPs 与推理 FLOPs","知识截止时间"]},{"title":"训练阶段","note":"从通用能力到目标行为的连续链路","items":["数据准备与 Tokenizer 训练","Pretraining 预训练","Continued Pretraining 继续预训练","Supervised Fine-tuning 监督微调","Preference Alignment 偏好对齐","Reinforcement Learning 强化学习","蒸馏、合并与后训练压缩","上线后的持续迭代"]},{"title":"训练目标","note":"不同模型结构对应不同学习目标","items":["Causal Language Modeling","Masked Language Modeling","Span Corruption","Prefix LM","Multi-token Prediction","Contrastive Objective","Verifier / Reward Objective"]},{"title":"规模化规律","note":"参数、数据与计算之间的经验关系","items":["Kaplan Scaling Laws","Chinchilla 计算最优","Data-optimal 数据规模估计","超参数迁移与 muP","Emergent Abilities 及其争议","Test-time Compute Scaling","推理成本随思考长度扩张"]},{"title":"能力与限制","note":"部署前必须显式管理的模型属性","items":["幻觉与事实性","长尾知识与时效性","多步推理稳定性","不确定性与校准","上下文污染与指令冲突","偏见、毒性与社会风险","成本、延迟与能耗"]},{"title":"优化维度","note":"大模型工程不是单点算法问题","items":["数据效率","参数与激活效率","显存带宽效率","通信效率","算力利用率","推理吞吐与延迟","能效与单位 Token 成本"]}]},{"id":"data","code":"02","title":"数据工程与治理","description":"数据决定模型能力上限。覆盖采集、解析、清洗、质量筛选、去重、去污染、合成、标注、配比与数据闭环。","groups":[{"title":"数据来源与采集","note":"构建合法、可追溯、覆盖充分的语料池","items":["Web Crawl 网页语料","书籍、论文与百科","代码仓库与技术文档","数学、科学与教育内容","多轮对话与业务日志","公开数据与授权私有数据","合成数据与模型蒸馏数据","图像、音频、视频等多模态数据"]},{"title":"合规与数据治理","note":"数据来源和使用边界必须可审计","items":["许可证与商业使用范围","robots.txt 与网站条款","版权、署名与合理使用评估","用户同意与撤回机制","数据来源、版本和血缘追踪","保留周期与删除策略","敏感行业与地域合规","Data Card 与数据声明"]},{"title":"解析与结构化","note":"把异构原始文档变成可训练文本","items":["HTML 正文抽取","PDF 文本、版面与公式解析","OCR 与扫描文档识别","表格、图表与结构化内容","LaTeX、Markdown 与代码解析","代码仓库级依赖与文件结构","音视频转写与时间对齐","元数据、标题层级与链接关系"]},{"title":"清洗与规范化","note":"降低噪声，同时避免误删有效内容","items":["Unicode 规范化与编码修复","语言识别与低资源语言处理","模板、导航栏和广告去除","乱码、重复空格与控制字符","垃圾、机器生成与低信息量文本","成人、暴力与恶意内容过滤","恶意代码、钓鱼与高风险指令","文档边界、段落与代码块修复"]},{"title":"质量筛选","note":"从“能训练”提升到“值得训练”","items":["规则与启发式质量评分","分类器质量模型","困惑度与参考模型打分","教育价值、信息密度与可读性","事实一致性检查","LLM-as-a-Judge 批量筛选","人工抽检与分层评估","领域专家质量校准"]},{"title":"去重与去污染","note":"减少记忆、浪费和基准泄漏","items":["文档级精确哈希去重","段落级与句子级去重","MinHash / SimHash 近重复检测","后缀数组与大规模聚类","语义相似去重","代码克隆与许可证去重","Benchmark n-gram 污染检测","Embedding 检索式污染检测","私有测试集与评测时间隔离"]},{"title":"隐私与安全","note":"训练数据可能成为新的攻击面","items":["PII 与敏感属性识别","密钥、账号和内部凭证过滤","数据投毒与后门样本","提示注入与恶意工具指令","成员推断与训练数据提取风险","差分隐私与脱敏","来源水印与内容指纹","供应链与第三方数据审计"]},{"title":"配比与课程","note":"决定模型学什么、何时学和学多少","items":["领域与语言配比","代码、数学、通用文本比例","难度分层与课程学习","温度采样与动态重采样","高质量数据上采样","长尾与低资源语言保护","重复数据与遗忘控制","多阶段 Curriculum","Replay 防止灾难性遗忘"]},{"title":"合成数据","note":"可控扩张数据规模，但必须防同质化","items":["Self-Instruct","Evol-Instruct","强模型蒸馏与答案重写","多样本生成与自一致性","拒绝采样与候选重排","规则、执行器和模型联合验证","难度与主题可控生成","合成数据去重与多样性约束","Model Collapse 风险控制","真实数据与合成数据混合"]},{"title":"标注与人类反馈","note":"高质量标注是 SFT、偏好和评测基础","items":["专家标注与领域审查","众包标注与质量控制","弱监督与主动学习","标签规范与示例库","标注者一致性与 IAA","冲突裁决与晋级审核","偏好对、排序与细粒度评分","Red Team 样本与对抗样本"]},{"title":"格式、打包与流式训练","note":"数据格式直接影响吞吐与训练稳定性","items":["JSONL、Parquet 与 WebDataset","分片、流式加载与远程 Shuffle","Sequence Packing","Attention Mask 与 Loss Mask","文档边界与位置 ID","多轮对话 Schema","工具调用轨迹格式","数据采样与断点恢复"]},{"title":"数据闭环","note":"把线上错误转化为下一轮训练资产","items":["用户反馈与隐式偏好","错误分类与困难样本挖掘","线上推理轨迹回流","Agent 执行成功/失败轨迹","数据版本与模型版本关联","数据漂移监控","重训数据门禁","数据退役与删除传播"]}]},{"id":"representation","code":"03","title":"分词、表示与上下文","description":"连接原始文本与模型内部表示，覆盖 Tokenizer 设计、词表、特殊 Token、Embedding、上下文与多模态离散化。","groups":[{"title":"分词算法","note":"不同算法在压缩率与泛化之间取舍","items":["Byte Pair Encoding","Byte-level BPE","WordPiece","Unigram Language Model","SentencePiece","tiktoken","字符级与字节级方案","无分词器 Byte-level 模型"]},{"title":"词表设计","note":"词表大小影响序列长度、Embedding 与输出层","items":["词表规模与参数量","语言覆盖与多语言平衡","代码、数学和结构化文本","Token Fertility 与压缩率","稀有 Token 与 Glitch Token","大小写、空白与 Unicode 边界","多模态特殊 Token","词表扩展与旧模型兼容"]},{"title":"特殊 Token","note":"模型行为和聊天模板的重要接口","items":["BOS / EOS / PAD","System / User / Assistant","Tool Call / Tool Result","思考过程与答案分隔","图像、音频、视频占位 Token","文档与段落分隔","安全与拒答标记","Stop Token 与超时"]},{"title":"输入与输出表示","note":"参数共享会影响容量、显存和泛化","items":["Token Embedding","Tied / Untied Embeddings","LM Head 与类别投影","Embedding 缩放","位置信息注入","文档级表示","句向量与检索表示","多语言共享表示空间"]},{"title":"上下文组织","note":"输入如何组成决定训练与推理效果","items":["最大序列长度","截断与滑动窗口","Document Packing","Segment ID 与文档隔离","长上下文位置 ID","Prompt 与输出 Token 预算","滚动摘要与记忆压缩","上下文去重与冗余控制"]},{"title":"多模态离散化","note":"把非文本信号映射到可建模序列","items":["图像 Patch Token","视觉 Encoder 特征","音频 Codec Token","语音帧与时间戳","视频帧采样与时空 Token","文档版面 Token","多模态对齐与融合","模态缺失与分辨率变化"]},{"title":"损失与标签","note":"决定哪些 Token 参与梯度更新","items":["Next-token Shift","Prompt Token Mask","Padding Mask","Assistant-only Loss","Tool-result Loss 策略","多轮加权与样本加权","长序列截断损失","标签噪声与异常 Token"]},{"title":"风险与兼容性","note":"Token 层问题会级联到训练和推理","items":["Tokenizer 训练集污染","跨版本 Tokenizer 漂移","Chat Template 注入","Unicode 同形字攻击","控制字符与不可见字符","分词边界的提示注入","词表扩展后的校准"]}]},{"id":"architecture","code":"04","title":"模型架构","description":"覆盖 Transformer 主线、注意力变体、位置编码、归一化、MoE、长上下文、高效序列模型与多模态结构。","groups":[{"title":"模型家族","note":"不同输入输出约束对应不同结构","items":["Encoder-only","Decoder-only","Encoder-Decoder","Prefix-LM","Hybrid Transformer","Retrieval-augmented 架构","Tool-augmented 架构","多模态统一模型"]},{"title":"注意力机制","note":"表达 Token 交互并控制计算复杂度","items":["Multi-Head Attention","Multi-Query Attention","Grouped-Query Attention","Multi-Head Latent Attention","Local / Sliding Window Attention","Sparse / Block Attention","Global + Local Attention","Linear Attention","Attention Sink","Cross-Attention"]},{"title":"位置编码","note":"为无显式顺序的注意力机制注入位置","items":["Absolute Position Encoding","Sinusoidal Encoding","RoPE 旋转位置编码","ALiBi","Relative Position Bias","NoPE 无显式位置编码","RoPE Base 调整","NTK / YaRN 长度扩展","位置插值与外推"]},{"title":"归一化与残差","note":"决定深层网络的可训练性和数值稳定性","items":["LayerNorm","RMSNorm","Pre-Norm","Post-Norm","Sandwich Norm","Residual Connection","QK Norm","Embedding / Logit Scaling","Z-loss 与数值约束"]},{"title":"前馈网络与激活","note":"承担大部分参数和高维特征变换","items":["MLP / Feed-forward Network","GELU","SiLU / Swish","SwiGLU","GeGLU","Gated Linear Unit","FFN 扩张比","专家级 FFN"]},{"title":"MoE 混合专家","note":"通过稀疏激活扩大总参数规模","items":["Dense 与 Sparse MoE","Top-k Router","专家容量与丢弃","负载均衡辅助损失","共享专家","细粒度专家","Expert Parallel","路由稳定性与抖动","激活参数与通信成本","专家坍缩与利用率监控"]},{"title":"高效序列架构","note":"降低长序列注意力的二次复杂度","items":["State Space Model","Mamba","RWKV","RetNet","线性注意力","卷积-注意力混合","循环记忆与分块状态","长上下文外推"]},{"title":"长上下文设计","note":"不只是扩大位置范围，还要保证有效检索","items":["长上下文预训练","位置扩展与外推","注意力海量稀疏化","分层记忆与摘要","Chunked Attention","检索与长上下文结合","RULER 等有效长度评测","长序列训练成本控制"]},{"title":"多模态结构","note":"把视觉、语音和其他信号接入语言模型","items":["视觉 Encoder","模态 Projector","Cross-Attention Connector","Early / Late Fusion","Image Token 压缩","音频与语音编码","视频时空建模","Omni 全模态统一","跨模态对齐训练"]},{"title":"现代结构细节","note":"主流开源模型常见的工程化改进","items":["Parallel Residual","无 Bias Linear","Tied Embedding","MTP 多 Token 预测头","MLA 隐空间注意力","QK Norm","FP8 友好结构","硬件感知张量形状"]},{"title":"输出与参数预算","note":"决定模型容量、显存和训练稳定性","items":["LM Head","词表投影瓶颈","层数与隐藏维度","专家数量与总参数","激活参数量","参数初始化","权重共享","结构扩展与蒸馏"]}]},{"id":"pretraining","code":"05","title":"预训练与训练系统","description":"从目标函数、超参数和数值精度到数据并行、张量并行、流水线并行、专家并行、稳定性与故障恢复。","groups":[{"title":"训练目标与超参数","note":"预训练的核心配方","items":["Causal Next-token Objective","Multi-token Prediction","序列长度与 Batch Tokens","Learning Rate 与 Warmup","Cosine / WSD Schedule","Weight Decay","Gradient Clipping","初始化与缩放策略","训练 Token 预算"]},{"title":"数据课程与采样","note":"预训练期间的数据顺序同样重要","items":["领域配比","高质量数据上采样","多阶段课程","长上下文阶段","Replay 数据","数据缓存与 Shuffle","Checkpoint 数据游标同步","配比在线监控"]},{"title":"数值精度","note":"吞吐、稳定性和硬件能力之间的平衡","items":["FP32 / TF32","BF16","FP16 + Loss Scaling","FP8 训练","FP4 / 低比特研究","混合精度","Stochastic Rounding","数值溢出与下溢"]},{"title":"优化器","note":"优化器状态往往比模型权重更占显存","items":["AdamW","Lion","Sophia","Shampoo","Muon 等新优化器","Optimizer State Sharding","梯度累积","梯度裁剪","权重更新与精度"]},{"title":"分布式训练","note":"把超大模型和超大批量拆到集群中","items":["Data Parallel / DDP","ZeRO-1 / 2 / 3","FSDP","Tensor Parallel","Pipeline Parallel","Expert Parallel","Context / Sequence Parallel","3D / 4D Parallel","Hybrid Sharding"]},{"title":"通信与网络","note":"大规模训练通常受通信而非算力限制","items":["NCCL","NVLink / NVSwitch","InfiniBand / RoCE","All-Reduce / All-Gather","Reduce-Scatter","通信与计算重叠","通信桶与梯度压缩","拓扑感知调度"]},{"title":"显存与计算优化","note":"让模型、激活和优化器状态放得下且跑得快","items":["Activation Checkpointing","激活重计算","CPU / NVMe Offload","FlashAttention","融合算子","CUDA / Triton Kernel","图编译与 CUDA Graph","内存池与碎片治理"]},{"title":"稳定性与损失曲线","note":"预训练故障通常需要自动检测和回滚","items":["Loss Spike","Gradient Norm 异常","NaN / Inf","QK Norm 与 Z-loss","数据回放","Checkpoint 回滚","学习率重启","熵与 Logit 分布监控","硬件静默数据损坏"]},{"title":"Checkpoint 与恢复","note":"长周期训练必须容忍节点故障","items":["分片 Checkpoint","异步保存","Optimizer State","数据游标与随机种子","弹性训练","节点替换","断点续训验证","Checkpoint 版本迁移"]},{"title":"集群与调度","note":"训练框架之外的系统能力","items":["Slurm / Kubernetes","GPU / TPU 调度","拓扑感知放置","抢占与 Spot 实例","队列与配额","多租户隔离","存储吞吐","故障监控与告警"]},{"title":"训练监控","note":"同时关注模型质量、吞吐和硬件健康","items":["Loss / Validation Loss","Gradient Norm","Tokens per Second","MFU / MBU","GPU 利用率与温度","显存与通信等待","数据加载瓶颈","硬件 ECC 与链路错误","小规模能力回归"]},{"title":"继续预训练与扩展","note":"在基础模型上持续注入领域和模态能力","items":["Continued Pretraining","Domain-adaptive Pretraining","Long-context Pretraining","Multilingual Expansion","Multimodal Pretraining","数据回放与遗忘控制","词表扩展","增量训练"]}]},{"id":"sft","code":"06","title":"监督微调与适配","description":"从指令数据、聊天模板和 Loss Mask，到全参数微调、LoRA/QLoRA、工具调用、推理轨迹与灾难性遗忘控制。","groups":[{"title":"指令数据","note":"SFT 的质量通常比数量更重要","items":["Instruction-Response Pair","多轮对话","代码与工具调用","数学与推理轨迹","拒答与安全样本","长上下文任务","多语言指令","领域专家数据","困难负例与纠错样本"]},{"title":"聊天模板与 Loss","note":"训练模板必须与推理模板一致","items":["System / User / Assistant 角色","Chat Template","Prompt Token Mask","Assistant-only Loss","Tool Result Mask","Sequence Packing","EOS 与停止条件","模板版本管理"]},{"title":"全参数微调","note":"容量充足但显存和遗忘风险更高","items":["Full Fine-tuning","学习率与 Epoch","Batch 与梯度累积","Embedding / LM Head 更新","层冻结与分层学习率","混合精度","梯度检查点","分布式微调"]},{"title":"参数高效微调","note":"在有限显存下适配领域和任务","items":["LoRA","QLoRA","DoRA","Adapter","IA3","Prefix Tuning","Prompt Tuning","P-Tuning","Rank / Alpha / Dropout","Target Modules 选择"]},{"title":"显存与吞吐优化","note":"微调通常同时受显存和数据加载限制","items":["Activation Checkpointing","Paged Optimizer","4-bit / 8-bit 量化","CPU Offload","序列并行","ZeRO / FSDP","Sequence Packing","动态 Batch"]},{"title":"推理能力微调","note":"把可验证过程转化为可训练数据","items":["Chain-of-Thought 蒸馏","过程监督","结果监督","答案重写与纠错","Verifier 过滤","自一致性采样","推理长度控制","格式与终止符约束"]},{"title":"工具与 Agent 微调","note":"让模型学会调用、观察和继续行动","items":["Function / Tool Schema","Tool Call 数据格式","执行结果回填","多轮轨迹","错误恢复","规划与子任务拆分","沙盒环境","工具权限与安全边界"]},{"title":"持续学习与遗忘","note":"领域适配不能以牺牲通用能力为代价","items":["Catastrophic Forgetting","通用数据 Replay","正则化约束","Adapter 隔离","分层解冻","能力回归测试","数据配比回滚","多任务联合训练"]},{"title":"模型合并","note":"把多个微调模型的优势组合起来","items":["Linear Merge","SLERP","TIES Merging","DARE","Model Soup","Task Arithmetic","LoRA Merge","合并后回归评测"]},{"title":"蒸馏与教师模型","note":"用更强模型塑造小模型或特定能力","items":["Logit Distillation","Feature Distillation","Sequence Distillation","On-policy Distillation","Reasoning Distillation","Teacher 数据筛选","学生容量评估","教师偏差传播"]},{"title":"数据质量与选择","note":"筛选策略直接决定 SFT 收益","items":["难度分层","多样性采样","去重与去污染","Rule / Classifier 过滤","Reward Model 打分","错误轨迹挖掘","高质量小数据集","数据配比与课程"]},{"title":"微调评测与导出","note":"避免只优化训练集表现","items":["Holdout 验证集","能力回归测试","安全与拒答评测","过拟合检测","模板一致性检查","Adapter 合并","权重导出","部署格式转换"]}]},{"id":"alignment","code":"07","title":"对齐、偏好与强化学习","description":"覆盖偏好数据、Reward Model、PPO/DPO、RLAIF、可验证奖励、GRPO 类方法、推理强化学习与 Agent RL。","groups":[{"title":"偏好数据","note":"对齐学习的行为信号来源","items":["人类成对偏好","多候选排序","专家反馈","AI Feedback","隐式用户反馈","过程级偏好","拒答与安全偏好","标注偏差与一致性"]},{"title":"Reward Model","note":"把偏好转换为可优化目标","items":["Bradley-Terry Reward Model","Generative Reward Model","Outcome Reward Model","Process Reward Model","Verifier / Critic","奖励校准","奖励集成","奖励模型攻击面"]},{"title":"RLHF 与 PPO","note":"经典在线人类反馈强化学习链路","items":["Actor","Critic","Reference Model","Reward Model","Rollout 采样","GAE 优势估计","PPO Clip","KL Penalty","Reward Normalization","训练 Batch 与长度控制"]},{"title":"离线偏好优化","note":"绕过显式 Reward Model 与在线 PPO","items":["DPO","IPO","KTO","ORPO","SimPO","CPO","Reference-free 方法","Beta 与偏好强度","负样本构造"]},{"title":"在线与迭代对齐","note":"用新一轮模型输出持续更新偏好","items":["Online DPO","Iterative DPO","Rejection Sampling Fine-tuning","RLAIF","Constitutional AI","Self-rewarding","Best-of-N 蒸馏","在线评测与回滚"]},{"title":"可验证奖励 RL","note":"在数学、代码和工具任务中使用可检验信号","items":["RLVR","规则验证器","单元测试","数学答案校验","格式奖励","过程奖励","Outcome Reward","难度课程","Pass@k 与覆盖度"]},{"title":"GRPO 类方法","note":"通过组内相对优势减少 Critic 依赖","items":["GRPO","GSPO 等变体","DAPO 等变体","组内采样","Group Baseline","优势归一化","熵控制","Clip 与长度惩罚","采样多样性"]},{"title":"推理强化学习","note":"训练模型花更多计算进行探索与验证","items":["数学推理 RL","代码推理 RL","搜索与工具使用","过程验证","结果验证","自一致性","思考预算控制","探索与利用平衡","长链推理稳定性"]},{"title":"Agent 强化学习","note":"在环境中优化多步行动策略","items":["环境与模拟器","工具调用轨迹","多步 Credit Assignment","任务成功奖励","中间过程奖励","探索策略","长时程记忆","沙盒安全","多 Agent 协作"]},{"title":"失败模式","note":"强化学习很容易优化到错误目标","items":["Reward Hacking","长度偏置","格式奖励漏洞","奖励模型过优化","KL 坍塌","熵坍塌","模式坍塌","重复与模板化","评测集记忆","策略绕过安全约束"]},{"title":"安全对齐","note":"有用、诚实、无害需要多维平衡","items":["Helpful / Honest / Harmless","安全政策训练","拒答边界","越狱鲁棒性","Red Teaming","Constitutional 规则","多语言安全一致性","工具滥用防护","过度拒答控制"]},{"title":"对齐评测","note":"离线奖励提升不一定等于真实体验提升","items":["偏好胜率","人类盲评","LLM Judge","Held-out 偏好集","OOD 泛化","Reward Margin","多样性与创造性","安全回归","推理能力回归"]}]},{"id":"inference-app","code":"08","title":"推理、RAG 与 Agent","description":"覆盖解码策略、提示工程、测试时计算、结构化输出、检索增强生成、工具调用、记忆与多 Agent 工作流。","groups":[{"title":"解码策略","note":"在确定性、质量和多样性之间取舍","items":["Greedy Decoding","Beam Search","Temperature","Top-k","Top-p / Nucleus","Min-p","Repetition Penalty","Typical Sampling","Contrastive Search","停止条件与最大长度"]},{"title":"提示工程","note":"用输入结构和上下文引导模型行为","items":["Zero-shot","Few-shot","System Prompt","角色与任务约束","输出 Schema","Prompt Chaining","Prompt Compression","上下文排序与分隔","Prompt 版本管理"]},{"title":"推理策略","note":"把更多推理计算转化为更高答案质量","items":["Chain-of-Thought","Self-Consistency","Least-to-Most","ReAct","Reflexion","Tree of Thoughts","Graph of Thoughts","Plan-and-Execute","Self-Refine"]},{"title":"测试时计算","note":"推理阶段扩展通常比重新训练更灵活","items":["Best-of-N","Verifier Reranking","搜索与 MCTS","过程验证","思考预算分配","Early Stopping","模型级联","多模型投票","推理轨迹选择"]},{"title":"结构化输出","note":"让模型输出可被程序稳定消费","items":["JSON Schema","Grammar-Constrained Decoding","Regex 约束","Function Calling","Pydantic 校验","输出修复与重试","流式结构化解析","类型与枚举约束"]},{"title":"RAG 数据链路","note":"检索质量从文档解析阶段就开始决定","items":["文档解析","Chunking","元数据设计","Embedding Model","向量数据库","增量索引","删除传播","多租户隔离"]},{"title":"RAG 检索与重排","note":"召回、排序和上下文组织共同决定效果","items":["Dense Retrieval","Sparse Retrieval","Hybrid Search","Query Rewrite","HyDE","Multi-vector Retrieval","Reranker","Graph RAG","上下文压缩"]},{"title":"RAG 生成与可信度","note":"解决知识时效、引用和事实落地问题","items":["证据筛选","冲突与时效处理","Citation 引用","答案与证据对齐","拒答与不确定性","长上下文冲突","权限过滤","离线与在线评测"]},{"title":"Agent 核心能力","note":"从单轮生成扩展到多步行动","items":["Tool Calling","Function Schema","Planner","Executor","观察与反馈","Reflection","短期与长期记忆","任务状态管理","多 Agent 协作","MCP 等工具协议"]},{"title":"Agent 运行环境","note":"工具越多，权限和隔离越重要","items":["沙盒执行","工具权限最小化","文件与网络隔离","Prompt Injection 防护","数据外泄防护","超时与重试","可观测执行轨迹","人工确认节点"]},{"title":"会话与记忆","note":"在上下文窗口之外管理长期状态","items":["会话摘要","Vector Memory","结构化记忆","用户偏好记忆","记忆写入与遗忘","隐私与授权","跨会话身份","记忆冲突处理"]}]},{"id":"evaluation","code":"09","title":"评测、安全与治理","description":"覆盖能力基准、人类与模型评审、污染控制、事实性、安全、隐私、公平性、鲁棒性以及上线评测门禁。","groups":[{"title":"能力评测维度","note":"用分层任务覆盖真实能力","items":["世界知识与常识","多步推理","数学能力","代码与软件工程","指令遵循","长上下文","多语言","多模态理解","工具调用","Agent 任务完成率"]},{"title":"常见基准","note":"用于横向比较，但不能代替业务评测","items":["MMLU / MMLU-Pro","GPQA","BBH","GSM8K / MATH","HumanEval / MBPP","LiveCodeBench","SWE-bench","IFEval","MT-Bench / Arena","RULER","WebArena / OSWorld"]},{"title":"评测方法","note":"指标必须与任务风险匹配","items":["Exact Match / F1","Pass@k","Win Rate / Elo","LLM-as-a-Judge","Pairwise Comparison","人工盲评","Bootstrap 置信区间","显著性检验","多维 Radar 报表"]},{"title":"污染与过拟合","note":"排行榜提升可能只是记住了测试集","items":["n-gram 污染检测","Embedding 泄漏检测","动态与私有 Benchmark","时间切分","原题改写与变体","评测集访问控制","Few-shot 示例泄漏","Benchmark Saturation"]},{"title":"事实性与幻觉","note":"区分语言流畅与真实可靠","items":["Factuality","Faithfulness","Citation Accuracy","不确定性表达","Calibration","知识冲突","拒答与澄清","外部验证"]},{"title":"安全风险","note":"从内容安全扩展到 Agent 与系统安全","items":["有害内容","越狱与绕过","Prompt Injection","数据投毒","模型后门","供应链攻击","模型窃取","拒绝服务与资源耗尽","工具滥用与越权","Agent 环境逃逸"]},{"title":"隐私与公平","note":"模型能力可能放大数据中的风险","items":["PII 泄漏","成员推断","训练数据提取","机器遗忘","差分隐私","群体公平","毒性","多语言公平","文化偏差","版权与风格模仿"]},{"title":"鲁棒性评测","note":"验证模型在分布变化下是否仍可靠","items":["OOD 泛化","对抗扰动","噪声与拼写错误","长尾输入","多语言迁移","工具故障","上下文冲突","Red Teaming","模型自适应攻击"]},{"title":"治理与合规","note":"把模型风险转化为可审计制度","items":["Model Card / System Card","Data Card","风险分类与分级","评测日志与证据","人工监督","模型审计","EU AI Act","NIST AI RMF","生成式 AI 服务规范","版权和许可管理"]},{"title":"评测运营","note":"让评测成为持续交付的一部分","items":["Golden Set","业务场景集","线上 A/B","回归基线","CI 评测门禁","版本对比","错误分类","模型漂移监控","评测集定期刷新"]}]},{"id":"optimization","code":"10","title":"压缩、加速与推理优化","description":"覆盖量化、剪枝、蒸馏、FlashAttention、KV Cache、投机解码、连续批处理、编译器和 Token 经济性。","groups":[{"title":"量化","note":"用更低比特降低权重与 KV Cache 成本","items":["Post-training Quantization","Quantization-aware Training","INT8","INT4","FP8","FP4","GPTQ","AWQ","SmoothQuant","GGUF","bitsandbytes","KV Cache Quantization"]},{"title":"剪枝与稀疏化","note":"减少无效参数、通道或专家计算","items":["结构化剪枝","非结构化剪枝","2:4 稀疏","Wanda","SparseGPT","注意力头剪枝","层裁剪","专家剪枝","激活稀疏"]},{"title":"蒸馏与小型化","note":"用大模型能力训练更经济的模型","items":["Logit Distillation","Feature Distillation","On-policy Distillation","Reasoning Distillation","Teacher-student 配比","多教师蒸馏","蒸馏后安全回归","小模型能力取舍"]},{"title":"注意力与 KV 优化","note":"生成阶段往往受 KV Cache 带宽限制","items":["FlashAttention","PagedAttention","FlashInfer","Prefix Caching","Chunked Prefill","KV Cache 复用","KV 驱逐与压缩","GQA / MQA / MLA","Attention Sink"]},{"title":"投机解码","note":"用低成本预测换更高生成吞吐","items":["Draft Model","Medusa","EAGLE","Lookahead Decoding","Rejection Sampling","草稿树验证","接受率监控","长尾回退"]},{"title":"批处理与调度","note":"在延迟、吞吐和公平性之间调度请求","items":["Static Batching","Continuous Batching","Dynamic Batching","Prefill / Decode Disaggregation","优先级调度","公平调度","长短请求混排","Token Budget"]},{"title":"显存与内存管理","note":"权重、KV Cache 和临时激活共同竞争显存","items":["Weight Offload","KV Cache Offload","CPU / NVMe Tiering","Unified Memory","Paged Allocator","显存碎片治理","多租户配额","冷热模型切换"]},{"title":"服务并行","note":"单机放不下时使用多 GPU / 多节点","items":["Tensor Parallel","Pipeline Parallel","Expert Parallel","Data Parallel Replicas","多节点推理","Topology-aware Placement","通信开销评估","故障降级"]},{"title":"编译与算子","note":"把算法优化落实到硬件执行","items":["CUDA","Triton","CUDA Graph","CUTLASS","TensorRT","TensorRT-LLM","XLA","TVM","算子融合","自定义 Kernel"]},{"title":"性能指标","note":"避免只看 Tokens/s 而忽略用户端体验","items":["TTFT 首 Token 延迟","TPOT / ITL","End-to-end Latency","Throughput","p50 / p95 / p99","MFU / MBU","GPU / HBM 利用率","Cost per 1M Tokens","Energy per Token"]},{"title":"成本与能效","note":"推理优化最终要落到单位服务质量成本","items":["模型级联","小模型路由","Prompt / Response Cache","语义缓存","批处理与错峰","Spot / Reserved 实例","功耗上限","碳排放核算","容量规划"]}]},{"id":"deployment","code":"11","title":"部署、服务与 LLMOps","description":"覆盖推理引擎、API 网关、Kubernetes、可靠性、可观测性、安全隔离、CI/CD、在线评测、版本与 FinOps。","groups":[{"title":"部署形态","note":"按延迟、隐私、成本和运维能力选择","items":["本地部署","云端 API","私有化部署","专属实例","混合云","边缘与端侧","Serverless 推理","离线批处理"]},{"title":"推理引擎","note":"不同引擎擅长不同硬件与负载","items":["vLLM","SGLang","TensorRT-LLM","Text Generation Inference","Triton Inference Server","llama.cpp","Ollama","自研推理引擎"]},{"title":"API 与网关","note":"统一多模型访问和治理入口","items":["OpenAI-compatible API","SSE / WebSocket 流式输出","Function Calling","MCP / 工具协议","多模态 API","认证、配额与限流","模型路由与级联","请求审计"]},{"title":"编排与扩缩容","note":"把模型实例纳入标准云原生体系","items":["Kubernetes","GPU Scheduler","MIG / 虚拟化","Autoscaling","节点池与拓扑","抢占与优先级","冷启动优化","多集群容灾"]},{"title":"可靠性与降级","note":"模型服务必须面对长连接和突发流量","items":["SLO / SLA","Timeout","Retry 与幂等","Circuit Breaker","多模型 Fallback","限流与队列","Canary / Shadow","回滚与熔断","容量压测"]},{"title":"存储与缓存","note":"模型之外的数据路径同样影响延迟","items":["Model Registry","Object Storage","Prompt Cache","Response Cache","KV / Prefix Cache","Embedding Cache","向量数据库","索引与数据刷新"]},{"title":"可观测性","note":"同时观察服务质量、模型质量与成本","items":["Metrics","Structured Logs","Distributed Tracing","Token 使用量","TTFT / TPOT / p99","错误率与重试率","输入输出漂移","用户反馈","成本归因"]},{"title":"安全隔离","note":"多租户模型服务需要系统级防护","items":["租户隔离","密钥管理","Secrets 管理","网络策略","DLP 数据防泄漏","内容审核","工具沙盒","供应链签名","审计日志"]},{"title":"LLMOps","note":"数据、模型、提示和评测都要版本化","items":["Dataset Versioning","Model Versioning","Prompt Versioning","Experiment Tracking","Model Registry","CI / CD / CT","评测门禁","在线 A/B","灰度发布"]},{"title":"质量闭环","note":"把生产反馈转化为受控迭代","items":["在线评测","Bad Case 聚类","用户反馈标注","数据回流","模型漂移检测","重训触发条件","回归验证","变更审计"]},{"title":"成本治理","note":"Token 成本需要像云资源一样管理","items":["Token 预算","模型路由","缓存命中率","Prompt 压缩","输出长度控制","量化与蒸馏","Spot 实例","团队配额","单位业务成本"]},{"title":"事件与生命周期","note":"模型上线只是持续运维的开始","items":["Incident Response","故障演练","模型弃用","数据刷新","安全补丁","合规复审","版本迁移","知识截止更新"]}]},{"id":"frontier","code":"12","title":"应用形态与前沿演进","description":"覆盖推理模型、Agent、长上下文、多模态、合成数据、可验证环境、高效架构、端侧与算力生态等持续演进方向。","groups":[{"title":"推理模型","note":"把训练规模扩展到推理时计算","items":["Reasoning-first Model","Long Chain-of-Thought","Test-time Scaling","Verifier-driven Reasoning","自适应思考预算","推理过程压缩","可解释推理轨迹"]},{"title":"Agentic AI","note":"从回答问题走向持续执行任务","items":["Long-horizon Agent","Computer Use","Deep Research","Coding Agent","多 Agent 协作","长期记忆","环境交互学习","任务可靠性与审计"]},{"title":"可验证环境","note":"强化学习需要可执行、可评分的世界","items":["代码执行环境","浏览器与操作系统环境","模拟器与数字孪生","自动评分器","过程验证器","多轮任务环境","安全沙盒","合成任务生成"]},{"title":"长上下文与记忆","note":"从扩大窗口转向有效使用信息","items":["百万级上下文","稀疏与分层注意力","长期记忆架构","记忆压缩","检索与上下文融合","有效长度评测","上下文经济性"]},{"title":"多模态与全模态","note":"统一文本、图像、音频、视频和动作","items":["Vision Language Model","Audio / Speech LLM","Omni Model","Video Understanding","多模态生成","跨模态对齐","世界模型","机器人具身智能"]},{"title":"合成数据与自我改进","note":"模型开始参与下一代训练数据生产","items":["Self-Instruct","Self-Play","Synthetic Reasoning","Self-Rewarding","Teacher-student 循环","数据验证与多样性","Model Collapse 防护","真实与合成混合"]},{"title":"高效架构","note":"在能力、上下文和成本之间寻找新平衡","items":["Sparse MoE","Ultra-sparse MoE","Hybrid SSM-Transformer","Linear / Recurrent Model","Latent Attention","动态计算","条件计算","硬件感知架构搜索"]},{"title":"端侧与小模型","note":"隐私、离线和低延迟推动模型下沉","items":["Small Language Model","端侧量化","NPU 推理","手机与 PC Assistant","端云协同","个性化 Adapter","本地知识库","隐私计算"]},{"title":"算力与硬件生态","note":"模型能力与加速器共同演进","items":["GPU / TPU / NPU","HBM 与大显存","NVLink / 高速互联","超节点集群","液冷与数据中心","训练-推理异构","开源加速器生态","能效与碳排放"]},{"title":"开放生态与复合系统","note":"单一模型逐渐变成系统中的组件","items":["Open-weight Models","Model Hub 与许可证","复合 AI 系统","多模型路由","RAG + Agent + Tools","参数共享与联邦","模型接口标准化","生态兼容与锁定风险"]}]}]};
+
+      const BRANCH_META = {
+        transformer: { color: "#d97706", icon: "boxes" },
+        foundation: { color: "#475569", icon: "book-open" },
+        data: { color: "#0f766e", icon: "database" },
+        representation: { color: "#2563eb", icon: "braces" },
+        architecture: { color: "#7c3aed", icon: "boxes" },
+        pretraining: { color: "#c2410c", icon: "cpu" },
+        sft: { color: "#be123c", icon: "sliders" },
+        alignment: { color: "#a16207", icon: "target" },
+        "inference-app": { color: "#0369a1", icon: "workflow" },
+        evaluation: { color: "#4d7c0f", icon: "shield-check" },
+        optimization: { color: "#b45309", icon: "zap" },
+        deployment: { color: "#1d4ed8", icon: "server" },
+        frontier: { color: "#0e7490", icon: "sparkles" },
+      };
+
+      const ICONS = {
+        "book-open":
+          '<path d="M12 7v14"></path><path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"></path>',
+        database:
+          '<ellipse cx="12" cy="5" rx="8" ry="3"></ellipse><path d="M4 5v7c0 1.7 3.6 3 8 3s8-1.3 8-3V5"></path><path d="M4 12v7c0 1.7 3.6 3 8 3s8-1.3 8-3v-7"></path>',
+        braces:
+          '<path d="M8 3H7a2 2 0 0 0-2 2v5a2 2 0 0 1-2 2 2 2 0 0 1 2 2v5a2 2 0 0 0 2 2h1"></path><path d="M16 3h1a2 2 0 0 1 2 2v5a2 2 0 0 0 2 2 2 2 0 0 0-2 2v5a2 2 0 0 1-2 2h-1"></path>',
+        boxes:
+          '<path d="M2.97 12.92A2 2 0 0 0 2 14.63v3.24a2 2 0 0 0 .97 1.71l3 1.8a2 2 0 0 0 2.06 0L12 19v-5.5l-5-3-4.03 2.42Z"></path><path d="m7 16.5-4.74-2.85M7 16.5l5-3M7 16.5v5.17"></path><path d="M12 13.5V19l3.97 2.38a2 2 0 0 0 2.06 0l3-1.8a2 2 0 0 0 .97-1.71v-3.24a2 2 0 0 0-.97-1.71L17 10.5l-5 3Z"></path><path d="m17 16.5-5-3M17 16.5l4.74-2.85M17 16.5v5.17"></path><path d="M7.97 4.42A2 2 0 0 0 7 6.13v4.37l5 3 5-3V6.13a2 2 0 0 0-.97-1.71l-3-1.8a2 2 0 0 0-2.06 0l-3 1.8Z"></path><path d="M12 8 7.26 5.15M12 8l4.74-2.85M12 13.5V8"></path>',
+        cpu:
+          '<rect x="5" y="5" width="14" height="14" rx="2"></rect><rect x="9" y="9" width="6" height="6" rx="1"></rect><path d="M9 2v3M15 2v3M9 19v3M15 19v3M2 9h3M2 15h3M19 9h3M19 15h3"></path>',
+        sliders:
+          '<path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3"></path><path d="M1 14h6M9 8h6M17 16h6"></path>',
+        target:
+          '<circle cx="12" cy="12" r="9"></circle><circle cx="12" cy="12" r="5"></circle><circle cx="12" cy="12" r="1"></circle>',
+        workflow:
+          '<rect x="3" y="3" width="6" height="6" rx="1"></rect><rect x="15" y="15" width="6" height="6" rx="1"></rect><path d="M9 6h4a4 4 0 0 1 4 4v5M15 18h-4a4 4 0 0 1-4-4V9"></path>',
+        "shield-check":
+          '<path d="M20 13c0 5-3.5 7.5-8 9-4.5-1.5-8-4-8-9V5l8-3 8 3v8Z"></path><path d="m9 12 2 2 4-4"></path>',
+        zap:
+          '<path d="M13 2 3 14h9l-1 8 10-12h-9l1-8Z"></path>',
+        server:
+          '<rect x="2" y="3" width="20" height="7" rx="2"></rect><rect x="2" y="14" width="20" height="7" rx="2"></rect><path d="M6 6.5h.01M6 17.5h.01M10 6.5h4M10 17.5h4"></path>',
+        sparkles:
+          '<path d="m12 3-1.4 4.1a5 5 0 0 1-3.2 3.2L3 12l4.4 1.7a5 5 0 0 1 3.2 3.2L12 21l1.4-4.1a5 5 0 0 1 3.2-3.2L21 12l-4.4-1.7a5 5 0 0 1-3.2-3.2L12 3Z"></path><path d="M5 3v4M3 5h4M19 17v4M17 19h4"></path>',
+        "chevron-down": '<path d="m6 9 6 6 6-6"></path>',
+        "arrows-expand":
+          '<path d="m15 3 6 0 0 6M9 21H3v-6M21 3l-7 7M3 21l7-7"></path>',
+        "arrows-collapse":
+          '<path d="M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7"></path>',
+        "chart-network":
+          '<path d="M4 19V9M4 19h16M7 16l4-7 4 4 5-8"></path><circle cx="7" cy="16" r="1.5"></circle><circle cx="11" cy="9" r="1.5"></circle><circle cx="15" cy="13" r="1.5"></circle><circle cx="20" cy="5" r="1.5"></circle>',
+      };
+
+      const $ = (selector, root = document) => root.querySelector(selector);
+      const $$ = (selector, root = document) => Array.from(root.querySelectorAll(selector));
+      const escapeHTML = (value) =>
+        String(value)
+          .replaceAll("&", "&amp;")
+          .replaceAll("<", "&lt;")
+          .replaceAll(">", "&gt;")
+          .replaceAll('"', "&quot;")
+          .replaceAll("'", "&#39;");
+
+      const icon = (name, className = "icon") =>
+        `<svg class="${className}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name] || ICONS.sparkles}</svg>`;
+
+      DATA.branches.forEach((branch, index) => {
+        const meta = BRANCH_META[branch.id] || {
+          color: "#475569",
+          icon: "book-open",
+        };
+        branch.color = meta.color;
+        branch.icon = meta.icon;
+        branch.index = index;
+        branch.groupCount = branch.groups.length;
+        branch.itemCount = branch.groups.reduce(
+          (count, group) => count + group.items.length,
+          0,
+        );
+      });
+
+      const branchById = new Map(DATA.branches.map((branch) => [branch.id, branch]));
+      const branchDocUrl = (branch) => `./file/${branch.code}-${branch.id}/index.html`;
+      const totals = {
+        branches: DATA.branches.length,
+        groups: DATA.branches.reduce(
+          (count, branch) => count + branch.groupCount,
+          0,
+        ),
+        items: DATA.branches.reduce(
+          (count, branch) => count + branch.itemCount,
+          0,
+        ),
+      };
+      totals.nodes = 1 + totals.branches + totals.groups + totals.items;
+
+      const state = {
+        selectedBranch: null,
+        selectedGroupKey: null,
+        openGroups: new Set(),
+        targetItemId: null,
+        targetGroupKey: null,
+        zoom: 1,
+        fitZoom: 1,
+        panX: 0,
+        panY: 0,
+        searchResults: [],
+        searchActiveIndex: -1,
+        drag: null,
+        suppressClick: false,
+      };
+
+      const searchIndex = [];
+      const pushSearchRecord = (record) => searchIndex.push(record);
+      pushSearchRecord({
+        type: "总览",
+        typeCode: "root",
+        title: DATA.title,
+        description: DATA.subtitle,
+        path: "知识图谱根节点",
+        searchable: [DATA.title, DATA.subtitle, "大模型 全生命周期"].join(" "),
+      });
+
+      DATA.branches.forEach((branch) => {
+        pushSearchRecord({
+          type: "分支",
+          typeCode: "branch",
+          title: branch.title,
+          description: branch.description,
+          path: branch.code,
+          branchId: branch.id,
+          groupIndex: -1,
+          itemIndex: -1,
+          searchable: [branch.code, branch.title, branch.description].join(" "),
+        });
+
+        branch.groups.forEach((group, groupIndex) => {
+          const groupPath = `${branch.code} / ${group.title}`;
+          pushSearchRecord({
+            type: "主题",
+            typeCode: "group",
+            title: group.title,
+            description: group.note,
+            path: `${branch.code} ${branch.title}`,
+            branchId: branch.id,
+            groupIndex,
+            itemIndex: -1,
+            searchable: [branch.title, group.title, group.note].join(" "),
+          });
+
+          group.items.forEach((item, itemIndex) => {
+            pushSearchRecord({
+              type: "技术",
+              typeCode: "item",
+              title: item,
+              description: group.note,
+              path: `${branch.code} ${branch.title} › ${group.title}`,
+              branchId: branch.id,
+              groupIndex,
+              itemIndex,
+              groupTitle: group.title,
+              searchable: [
+                item,
+                group.title,
+                group.note,
+                branch.title,
+                groupPath,
+              ].join(" "),
+            });
+          });
+        });
+      });
+
+      searchIndex.forEach((record) => {
+        record.normalized = record.searchable.toLocaleLowerCase("zh-CN");
+      });
+
+      const detailContent = $("#detail-content");
+      const detailPanel = $("#detail-panel");
+      const searchInput = $("#search-input");
+      const searchResults = $("#search-results");
+      const searchClear = $("#search-clear");
+      const searchWrap = $("#search-wrap");
+      const mapViewport = $("#map-viewport");
+      const mapWorld = $("#map-world");
+      const zoomValue = $("#zoom-value");
+      let toastTimer = 0;
+
+      function showToast(message) {
+        const toast = $("#toast");
+        toast.textContent = message;
+        toast.classList.add("is-visible");
+        window.clearTimeout(toastTimer);
+        toastTimer = window.setTimeout(() => {
+          toast.classList.remove("is-visible");
+        }, 2200);
+      }
+
+      function branchPositions() {
+        return DATA.branches.map((branch, index) => {
+          const angle = -Math.PI / 2 + (index * Math.PI * 2) / DATA.branches.length;
+          return {
+            branch,
+            x: 500 + Math.cos(angle) * 372,
+            y: 400 + Math.sin(angle) * 302,
+          };
+        });
+      }
+
+      function curvedPath(x, y) {
+        const centerX = 500;
+        const centerY = 400;
+        const midX = (centerX + x) / 2;
+        const midY = (centerY + y) / 2;
+        const bendX = midX + (y - centerY) * 0.07;
+        const bendY = midY - (x - centerX) * 0.07;
+        return `M ${centerX} ${centerY} Q ${bendX.toFixed(2)} ${bendY.toFixed(2)} ${x.toFixed(2)} ${y.toFixed(2)}`;
+      }
+
+      function renderMap() {
+        const positions = branchPositions();
+        const lineMarkup = positions
+          .map(
+            ({ branch, x, y }) => `
+              <path class="map-link" data-link-id="${escapeHTML(branch.id)}" d="${curvedPath(x, y)}" style="--color:${branch.color}"></path>
+              <circle class="map-link-dot" data-dot-id="${escapeHTML(branch.id)}" cx="${x}" cy="${y}" r="2.8" style="--color:${branch.color}"></circle>
+            `,
+          )
+          .join("");
+        $("#map-lines").innerHTML =
+          `<circle class="map-center-glow" cx="500" cy="400" r="119"></circle>${lineMarkup}`;
+
+        $("#branch-layer").innerHTML = positions
+          .map(
+            ({ branch, x, y }) => `
+              <button
+                class="branch-node"
+                type="button"
+                data-branch-id="${escapeHTML(branch.id)}"
+                style="--x:${x.toFixed(2)}px;--y:${y.toFixed(2)}px;--color:${branch.color}"
+                aria-label="${escapeHTML(branch.code)} ${escapeHTML(branch.title)}，${branch.groupCount} 个主题，${branch.itemCount} 个技术点"
+              >
+                <span class="branch-node-copy">
+                  <span class="branch-code">${escapeHTML(branch.code)}</span>
+                  <strong>${escapeHTML(branch.title)}</strong>
+                  <span class="branch-node-meta">${branch.groupCount} GROUPS · ${branch.itemCount} NODES <a class="branch-doc-link" href="${escapeHTML(branchDocUrl(branch))}" title="跳转到 ${escapeHTML(branch.title)} 文档" onclick="event.stopPropagation()">文档 ↗</a></span>
+                </span>
+                <span class="branch-node-icon">${icon(branch.icon, "icon icon-sm")}</span>
+              </button>
+            `,
+          )
+          .join("");
+
+        $$(".branch-node", $("#branch-layer")).forEach((button) => {
+          button.addEventListener("click", () => {
+            if (state.suppressClick) return;
+            selectBranch(button.dataset.branchId);
+          });
+          button.addEventListener("dblclick", () => {
+            const branch = branchById.get(button.dataset.branchId);
+            if (branch) window.location.href = branchDocUrl(branch);
+          });
+        });
+      }
+
+      function renderMobileBranches() {
+        $("#mobile-branch-grid").innerHTML = DATA.branches
+          .map(
+            (branch) => `
+              <button
+                class="mobile-branch"
+                type="button"
+                data-mobile-branch-id="${escapeHTML(branch.id)}"
+                style="--color:${branch.color}"
+                aria-label="${escapeHTML(branch.title)}，${branch.groupCount} 个主题，${branch.itemCount} 个技术点"
+              >
+                <span class="mobile-branch-icon">${icon(branch.icon, "icon icon-sm")}</span>
+                <span class="mobile-branch-copy">
+                  <span class="mobile-branch-code">${escapeHTML(branch.code)}</span>
+                  <strong>${escapeHTML(branch.title)}</strong>
+                  <span class="mobile-branch-meta">${branch.groupCount} 组 · ${branch.itemCount} 点</span>
+                </span>
+              </button>
+            `,
+          )
+          .join("");
+
+        $$("[data-mobile-branch-id]").forEach((button) => {
+          button.addEventListener("click", () => {
+            selectBranch(button.dataset.mobileBranchId);
+            if (window.matchMedia("(max-width: 980px)").matches) {
+              window.setTimeout(
+                () =>
+                  detailPanel.scrollIntoView({
+                    behavior: "smooth",
+                    block: "start",
+                  }),
+                50,
+              );
+            }
+          });
+        });
+      }
+
+      function renderOverview() {
+        state.selectedBranch = null;
+        state.selectedGroupKey = null;
+        state.targetItemId = null;
+        state.targetGroupKey = null;
+        updateSelectionStyles();
+        detailContent.innerHTML = `
+          <section class="overview-hero">
+            <div class="overview-kicker">${icon("chart-network", "icon icon-sm")} AI MODEL LIFECYCLE</div>
+            <h2>${escapeHTML(DATA.title)}</h2>
+            <p>${escapeHTML(DATA.subtitle)}</p>
+            <div class="overview-metrics">
+              <div class="overview-metric"><strong>${totals.branches}</strong><span>能力分支</span></div>
+              <div class="overview-metric"><strong>${totals.groups}</strong><span>主题组</span></div>
+              <div class="overview-metric"><strong>${totals.items}</strong><span>技术节点</span></div>
+            </div>
+          </section>
+          <div class="overview-list">
+            ${DATA.branches
+              .map(
+                (branch) => `
+                  <button class="overview-branch" type="button" data-overview-branch-id="${escapeHTML(branch.id)}" style="--color:${branch.color}">
+                    <span class="overview-branch-icon">${icon(branch.icon, "icon icon-sm")}</span>
+                    <span class="overview-branch-copy">
+                      <strong>${escapeHTML(branch.code)} · ${escapeHTML(branch.title)}</strong>
+                      <span>${escapeHTML(branch.description)}</span>
+                    </span>
+                    <span class="overview-count">${branch.itemCount} 点</span>
+                    <a class="overview-doc-link" href="${escapeHTML(branchDocUrl(branch))}" onclick="event.stopPropagation()" title="直接阅读本章文档">文档 →</a>
+                  </button>
+                `,
+              )
+              .join("")}
+          </div>
+        `;
+
+        $$("[data-overview-branch-id]", detailContent).forEach((button) => {
+          button.addEventListener("click", () =>
+            openBranchFromDetail(button.dataset.overviewBranchId),
+          );
+        });
+      }
+
+      function openBranchFromDetail(branchId) {
+        selectBranch(branchId);
+        if (window.matchMedia("(max-width: 980px)").matches) {
+          detailPanel.scrollIntoView({ behavior: "smooth", block: "start" });
+        }
+      }
+
+      function groupKey(branchId, groupIndex) {
+        return `${branchId}:${groupIndex}`;
+      }
+
+      function ensureDefaultOpenGroup(branch) {
+        const hasOpenGroup = Array.from(state.openGroups).some((key) =>
+          key.startsWith(`${branch.id}:`),
+        );
+        if (!hasOpenGroup && branch.groups.length) {
+          state.openGroups.add(groupKey(branch.id, 0));
+        }
+      }
+
+      function renderBranchDetail(branch) {
+        ensureDefaultOpenGroup(branch);
+        detailContent.style.setProperty("--color", branch.color);
+        detailContent.innerHTML = `
+          <section class="detail-hero" style="--color:${branch.color}">
+            <div class="detail-eyebrow">
+              <span class="detail-code">${icon(branch.icon, "icon icon-sm")} ${escapeHTML(branch.code)} · DOMAIN</span>
+              <span class="detail-updated">${escapeHTML(DATA.updated)}</span>
+            </div>
+            <h2>${escapeHTML(branch.title)}</h2>
+            <p class="detail-description">${escapeHTML(branch.description)}</p>
+            <div class="detail-stats">
+              <span class="stat-pill"><strong>${branch.groupCount}</strong> 主题组</span>
+              <span class="stat-pill"><strong>${branch.itemCount}</strong> 技术点</span>
+              <span class="stat-pill"><strong>${String(branch.index + 1).padStart(2, "0")}</strong> / ${totals.branches}</span>
+            </div>
+            <div class="detail-actions">
+              <a class="detail-action detail-action-primary" href="${escapeHTML(branchDocUrl(branch))}">
+                ${icon("book-open", "icon icon-sm")} 阅读本章文档 →
+              </a>
+              ${
+                branch.id === "architecture"
+                  ? `<a class="detail-action" href="./file/00-transformer/index.html" style="text-decoration:none;">Transformer 矩阵专题 ↗</a>`
+                  : ""
+              }
+              <button class="detail-action" id="expand-all-groups" type="button">
+                ${icon("arrows-expand", "icon icon-sm")} 展开全部
+              </button>
+              <button class="detail-action" id="collapse-all-groups" type="button">
+                ${icon("arrows-collapse", "icon icon-sm")} 收起全部
+              </button>
+            </div>
+          </section>
+          <div class="group-list">
+            ${branch.groups
+              .map((group, groupIndex) => {
+                const key = groupKey(branch.id, groupIndex);
+                const isOpen = state.openGroups.has(key);
+                return `
+                  <section class="group-card" data-group-key="${escapeHTML(key)}" style="--color:${branch.color}">
+                    <button class="group-toggle" type="button" data-group-toggle="${escapeHTML(key)}" aria-expanded="${isOpen}" aria-controls="group-body-${escapeHTML(key)}">
+                      <span class="group-index">${String(groupIndex + 1).padStart(2, "0")}</span>
+                      <span class="group-title">${escapeHTML(group.title)}</span>
+                      <span class="group-count">${group.items.length} 项</span>
+                      <span class="group-chevron">${icon("chevron-down", "icon icon-sm")}</span>
+                    </button>
+                    <div class="group-body" id="group-body-${escapeHTML(key)}" ${isOpen ? "" : "hidden"}>
+                      <p class="group-note">${escapeHTML(group.note)}</p>
+                      <ul class="tech-list">
+                        ${group.items
+                          .map(
+                            (item, itemIndex) => `
+                              <li class="tech-item" id="tech-${escapeHTML(branch.id)}-${groupIndex}-${itemIndex}" style="--color:${branch.color}">${escapeHTML(item)}</li>
+                            `,
+                          )
+                          .join("")}
+                      </ul>
+                    </div>
+                  </section>
+                `;
+              })
+              .join("")}
+          </div>
+        `;
+
+        $$("[data-group-toggle]", detailContent).forEach((button) => {
+          button.addEventListener("click", () => toggleGroup(button.dataset.groupToggle));
+        });
+        $("#expand-all-groups").addEventListener("click", () => {
+          branch.groups.forEach((_, index) =>
+            state.openGroups.add(groupKey(branch.id, index)),
+          );
+          syncGroupVisibility();
+        });
+        $("#collapse-all-groups").addEventListener("click", () => {
+          branch.groups.forEach((_, index) =>
+            state.openGroups.delete(groupKey(branch.id, index)),
+          );
+          syncGroupVisibility();
+        });
+      }
+
+      function toggleGroup(key) {
+        if (state.openGroups.has(key)) state.openGroups.delete(key);
+        else state.openGroups.add(key);
+        syncGroupVisibility();
+      }
+
+      function syncGroupVisibility() {
+        $$("[data-group-toggle]", detailContent).forEach((button) => {
+          const key = button.dataset.groupToggle;
+          const body = document.getElementById(button.getAttribute("aria-controls"));
+          const isOpen = state.openGroups.has(key);
+          button.setAttribute("aria-expanded", String(isOpen));
+          if (body) body.hidden = !isOpen;
+        });
+      }
+
+      function updateSelectionStyles() {
+        $("#map-root").classList.toggle("is-selected", !state.selectedBranch);
+        $("#mobile-root").classList.toggle("is-selected", !state.selectedBranch);
+        $$(".branch-node").forEach((node) =>
+          node.classList.toggle(
+            "is-selected",
+            node.dataset.branchId === state.selectedBranch,
+          ),
+        );
+        $$(".mobile-branch").forEach((node) =>
+          node.classList.toggle(
+            "is-selected",
+            node.dataset.mobileBranchId === state.selectedBranch,
+          ),
+        );
+        $$(".map-link").forEach((link) =>
+          link.classList.toggle(
+            "is-selected",
+            link.dataset.linkId === state.selectedBranch,
+          ),
+        );
+        $$(".map-link-dot").forEach((dot) =>
+          dot.classList.toggle(
+            "is-selected",
+            dot.dataset.dotId === state.selectedBranch,
+          ),
+        );
+      }
+
+      function selectBranch(
+        branchId,
+        { openGroupIndex = -1, targetItemIndex = -1, scroll = true } = {},
+      ) {
+        const branch = branchById.get(branchId);
+        if (!branch) return;
+        state.selectedBranch = branch.id;
+        state.selectedGroupKey =
+          openGroupIndex >= 0 ? groupKey(branch.id, openGroupIndex) : null;
+        state.targetItemId =
+          openGroupIndex >= 0 && targetItemIndex >= 0
+            ? `tech-${branch.id}-${openGroupIndex}-${targetItemIndex}`
+            : null;
+        state.targetGroupKey = state.selectedGroupKey;
+
+        if (openGroupIndex >= 0) {
+          state.openGroups.add(groupKey(branch.id, openGroupIndex));
+        }
+
+        updateSelectionStyles();
+        renderBranchDetail(branch);
+
+        if (scroll) {
+          detailPanel.scrollTo({ top: 0, behavior: "smooth" });
+        }
+
+        window.requestAnimationFrame(() => {
+          if (state.targetItemId) {
+            const item = document.getElementById(state.targetItemId);
+            if (item) {
+              item.classList.add("is-target");
+              item.scrollIntoView({ behavior: "smooth", block: "center" });
+              window.setTimeout(() => item.classList.remove("is-target"), 2400);
+            }
+          } else if (state.targetGroupKey) {
+            const group = detailContent.querySelector(
+              `[data-group-key="${CSS.escape(state.targetGroupKey)}"]`,
+            );
+            if (group) {
+              group.classList.add("is-highlighted");
+              group.scrollIntoView({ behavior: "smooth", block: "center" });
+              window.setTimeout(
+                () => group.classList.remove("is-highlighted"),
+                1800,
+              );
+            }
+          }
+        });
+
+        if (window.matchMedia("(max-width: 980px)").matches) {
+          detailPanel.scrollIntoView({ behavior: "smooth", block: "start" });
+        }
+      }
+
+      function computeFitZoom() {
+        if (!mapViewport) return 1;
+        const width = mapViewport.clientWidth;
+        const height = mapViewport.clientHeight;
+        if (!width || !height) return 1;
+        return Math.max(0.46, Math.min(1.06, (width - 48) / 1000, (height - 42) / 800));
+      }
+
+      function applyMapTransform() {
+        mapWorld.style.setProperty("--zoom", state.zoom.toFixed(3));
+        mapWorld.style.setProperty("--pan-x", `${state.panX.toFixed(1)}px`);
+        mapWorld.style.setProperty("--pan-y", `${state.panY.toFixed(1)}px`);
+        zoomValue.textContent = `${Math.round(state.zoom * 100)}%`;
+      }
+
+      function resetMapView() {
+        state.fitZoom = computeFitZoom();
+        state.zoom = state.fitZoom;
+        state.panX = 0;
+        state.panY = 0;
+        applyMapTransform();
+      }
+
+      function setZoom(nextZoom, anchorX = 0, anchorY = 0) {
+        const oldZoom = state.zoom;
+        const clamped = Math.max(0.45, Math.min(1.7, nextZoom));
+        if (Math.abs(clamped - oldZoom) < 0.001) return;
+        const scale = clamped / oldZoom;
+        state.panX = anchorX - (anchorX - state.panX) * scale;
+        state.panY = anchorY - (anchorY - state.panY) * scale;
+        state.zoom = clamped;
+        applyMapTransform();
+      }
+
+      function attachMapInteractions() {
+        $("#zoom-in").addEventListener("click", () => setZoom(state.zoom + 0.1));
+        $("#zoom-out").addEventListener("click", () => setZoom(state.zoom - 0.1));
+        $("#zoom-reset").addEventListener("click", resetMapView);
+
+        mapViewport.addEventListener(
+          "wheel",
+          (event) => {
+            event.preventDefault();
+            const rect = mapViewport.getBoundingClientRect();
+            const anchorX = event.clientX - rect.left - rect.width / 2;
+            const anchorY = event.clientY - rect.top - rect.height / 2;
+            const factor = event.deltaY < 0 ? 1.09 : 0.92;
+            setZoom(state.zoom * factor, anchorX, anchorY);
+          },
+          { passive: false },
+        );
+
+        mapViewport.addEventListener("pointerdown", (event) => {
+          if (event.button !== 0) return;
+          if (event.target.closest("button")) return;
+          state.drag = {
+            pointerId: event.pointerId,
+            startX: event.clientX,
+            startY: event.clientY,
+            panX: state.panX,
+            panY: state.panY,
+            moved: false,
+          };
+          mapViewport.classList.add("is-dragging");
+          mapViewport.setPointerCapture(event.pointerId);
+        });
+
+        mapViewport.addEventListener("pointermove", (event) => {
+          if (!state.drag || state.drag.pointerId !== event.pointerId) return;
+          const deltaX = event.clientX - state.drag.startX;
+          const deltaY = event.clientY - state.drag.startY;
+          if (Math.abs(deltaX) + Math.abs(deltaY) > 3) state.drag.moved = true;
+          state.panX = state.drag.panX + deltaX;
+          state.panY = state.drag.panY + deltaY;
+          applyMapTransform();
+        });
+
+        const endDrag = (event) => {
+          if (!state.drag || state.drag.pointerId !== event.pointerId) return;
+          state.suppressClick = state.drag.moved;
+          state.drag = null;
+          mapViewport.classList.remove("is-dragging");
+          if (mapViewport.hasPointerCapture(event.pointerId)) {
+            mapViewport.releasePointerCapture(event.pointerId);
+          }
+          window.setTimeout(() => {
+            state.suppressClick = false;
+          }, 0);
+        };
+        mapViewport.addEventListener("pointerup", endDrag);
+        mapViewport.addEventListener("pointercancel", endDrag);
+      }
+
+      function highlightMatch(text, query) {
+        const safe = escapeHTML(text);
+        const tokens = query
+          .trim()
+          .split(/\s+/)
+          .filter(Boolean)
+          .sort((a, b) => b.length - a.length);
+        if (!tokens.length) return safe;
+        const escapeRegex = (value) =>
+          value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+        const pattern = new RegExp(`(${tokens.map(escapeRegex).join("|")})`, "gi");
+        return safe.replace(pattern, "<mark>$1</mark>");
+      }
+
+      function searchRecords(query) {
+        const normalized = query.trim().toLocaleLowerCase("zh-CN");
+        if (!normalized) return [];
+        const tokens = normalized.split(/\s+/).filter(Boolean);
+        return searchIndex
+          .filter((record) =>
+            tokens.every((token) => record.normalized.includes(token)),
+          )
+          .map((record) => {
+            const title = record.title.toLocaleLowerCase("zh-CN");
+            let score = 0;
+            if (title === normalized) score += 120;
+            else if (title.startsWith(normalized)) score += 90;
+            else if (title.includes(normalized)) score += 65;
+            if (record.path.toLocaleLowerCase("zh-CN").includes(normalized))
+              score += 18;
+            const typeBoost = { root: 32, branch: 24, group: 12, item: 5 };
+            score += typeBoost[record.typeCode] || 0;
+            score += tokens.filter((token) => title.includes(token)).length * 8;
+            return { record, score };
+          })
+          .sort(
+            (a, b) =>
+              b.score - a.score ||
+              a.record.title.length - b.record.title.length ||
+              a.record.path.localeCompare(b.record.path, "zh-CN"),
+          )
+          .map(({ record }) => record);
+      }
+
+      function closeSearch() {
+        searchResults.hidden = true;
+        searchInput.setAttribute("aria-expanded", "false");
+        state.searchActiveIndex = -1;
+      }
+
+      function updateSearchActive(index) {
+        const resultButtons = $$(".search-result", searchResults);
+        if (!resultButtons.length) return;
+        const next = (index + resultButtons.length) % resultButtons.length;
+        state.searchActiveIndex = next;
+        resultButtons.forEach((button, buttonIndex) => {
+          const active = buttonIndex === next;
+          button.classList.toggle("is-active", active);
+          button.setAttribute("aria-selected", String(active));
+        });
+        resultButtons[next].scrollIntoView({ block: "nearest" });
+      }
+
+      function renderSearchResults(query) {
+        const records = searchRecords(query);
+        state.searchResults = records;
+        state.searchActiveIndex = -1;
+        searchClear.hidden = !query;
+        if (!query.trim()) {
+          closeSearch();
+          return;
+        }
+
+        const visibleRecords = records.slice(0, 40);
+        searchResults.innerHTML = `
+          <div class="search-summary">
+            <span>匹配 ${records.length} 个节点</span>
+            <span>${records.length > visibleRecords.length ? `显示前 ${visibleRecords.length} 个` : "完整结果"}</span>
+          </div>
+          ${
+            visibleRecords.length
+              ? visibleRecords
+                  .map(
+                    (record, index) => `
+                      <button
+                        class="search-result"
+                        type="button"
+                        role="option"
+                        aria-selected="false"
+                        data-search-index="${index}"
+                      >
+                        <span class="result-type">${escapeHTML(record.type)}</span>
+                        <span class="result-copy">
+                          <span class="result-title">${highlightMatch(record.title, query)}</span>
+                          <span class="result-path">${highlightMatch(record.path, query)}</span>
+                        </span>
+                        <span class="result-index">${String(index + 1).padStart(2, "0")}</span>
+                      </button>
+                    `,
+                  )
+                  .join("")
+              : '<div class="search-empty">没有找到匹配的技术点</div>'
+          }
+        `;
+        searchResults.hidden = false;
+        searchInput.setAttribute("aria-expanded", "true");
+        $$("[data-search-index]", searchResults).forEach((button) => {
+          button.addEventListener("click", () => {
+            const record = state.searchResults[Number(button.dataset.searchIndex)];
+            openSearchRecord(record);
+          });
+        });
+      }
+
+      function openSearchRecord(record) {
+        if (!record) return;
+        closeSearch();
+        if (record.typeCode === "root") {
+          renderOverview();
+          resetMapView();
+          detailPanel.scrollTo({ top: 0, behavior: "smooth" });
+          return;
+        }
+
+        selectBranch(record.branchId, {
+          openGroupIndex: record.groupIndex,
+          targetItemIndex: record.itemIndex,
+          scroll: record.typeCode === "branch",
+        });
+      }
+
+      function attachSearch() {
+        searchInput.addEventListener("input", () =>
+          renderSearchResults(searchInput.value),
+        );
+        searchInput.addEventListener("focus", () => {
+          if (searchInput.value.trim()) renderSearchResults(searchInput.value);
+        });
+        searchInput.addEventListener("keydown", (event) => {
+          if (event.key === "ArrowDown") {
+            event.preventDefault();
+            updateSearchActive(state.searchActiveIndex + 1);
+          } else if (event.key === "ArrowUp") {
+            event.preventDefault();
+            updateSearchActive(state.searchActiveIndex - 1);
+          } else if (event.key === "Enter") {
+            event.preventDefault();
+            const record =
+              state.searchResults[state.searchActiveIndex] ||
+              state.searchResults[0];
+            openSearchRecord(record);
+          } else if (event.key === "Escape") {
+            closeSearch();
+            searchInput.blur();
+          }
+        });
+        searchClear.addEventListener("click", () => {
+          searchInput.value = "";
+          searchClear.hidden = true;
+          renderSearchResults("");
+          searchInput.focus();
+        });
+        document.addEventListener("click", (event) => {
+          if (!searchWrap.contains(event.target)) closeSearch();
+        });
+        document.addEventListener("keydown", (event) => {
+          if (
+            event.key === "/" &&
+            document.activeElement !== searchInput &&
+            !["INPUT", "TEXTAREA"].includes(document.activeElement.tagName)
+          ) {
+            event.preventDefault();
+            searchInput.focus();
+          }
+        });
+      }
+
+      function generateMarkdown() {
+        const lines = [
+          `# ${DATA.title}`,
+          "",
+          `> ${DATA.subtitle}`,
+          "",
+          `- 知识更新：${DATA.updated}`,
+          `- 覆盖范围：${totals.branches} 个分支、${totals.groups} 个主题组、${totals.items} 个技术点`,
+          "",
+        ];
+
+        DATA.branches.forEach((branch) => {
+          lines.push(`## ${branch.code} ${branch.title}`, "");
+          lines.push(branch.description, "");
+          branch.groups.forEach((group) => {
+            lines.push(`### ${group.title}`, "");
+            lines.push(`${group.note}`, "");
+            group.items.forEach((item) => lines.push(`- ${item}`));
+            lines.push("");
+          });
+        });
+        return lines.join("\n");
+      }
+
+      function attachExport() {
+        $("#export-markdown").addEventListener("click", () => {
+          const markdown = generateMarkdown();
+          const blob = new Blob([markdown], {
+            type: "text/markdown;charset=utf-8",
+          });
+          const url = URL.createObjectURL(blob);
+          const anchor = document.createElement("a");
+          anchor.href = url;
+          anchor.download = `AI大模型全生命周期知识图谱_${DATA.updated}.md`;
+          document.body.appendChild(anchor);
+          anchor.click();
+          anchor.remove();
+          window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+          showToast(
+            `已导出 ${totals.branches} 个分支、${totals.items} 个技术点`,
+          );
+        });
+      }
+
+      function attachResponsiveHandling() {
+        let resizeFrame = 0;
+        window.addEventListener("resize", () => {
+          window.cancelAnimationFrame(resizeFrame);
+          resizeFrame = window.requestAnimationFrame(() => {
+            if (window.matchMedia("(max-width: 980px)").matches) return;
+            resetMapView();
+          });
+        });
+      }
+
+      renderMap();
+      renderMobileBranches();
+      renderOverview();
+      attachMapInteractions();
+      attachSearch();
+      attachExport();
+      attachResponsiveHandling();
+      $("#map-root").addEventListener("click", () => {
+        renderOverview();
+        resetMapView();
+        detailPanel.scrollTo({ top: 0, behavior: "smooth" });
+      });
+      $("#mobile-root").addEventListener("click", () => {
+        renderOverview();
+        detailPanel.scrollIntoView({ behavior: "smooth", block: "start" });
+      });
+      window.requestAnimationFrame(resetMapView);
+
+      window.__mindMapDebug = {
+        data: DATA,
+        totals,
+        state,
+        selectBranch,
+        renderOverview,
+        generateMarkdown,
+        resetMapView,
+      };
+    </script>
+  </body>
+</html>

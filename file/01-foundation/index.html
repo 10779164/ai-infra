@@ -1,0 +1,1777 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      name="description"
+      content="第一章：基础与训练范式——结合大模型全生命周期知识图谱与 AI Infra 工程视角，通俗但具体地拆解 Token、Embedding、自回归生成、采样、上下文窗口、MoE 激活参数、FLOPs 账本、训练全流程、训练目标、Scaling Laws、能力边界与优化维度，示例覆盖到 2025-2026 年初的前沿模型与论文。"
+    />
+    <title>第一章：基础与训练范式 | AI 大模型与 Infra 手册</title>
+    <link rel="stylesheet" href="../../static/handbook.css" />
+  </head>
+  <body>
+    <div class="reading-progress" aria-hidden="true">
+      <div class="reading-progress-bar" id="reading-progress-bar"></div>
+    </div>
+
+    <div class="mobile-bar">
+      <button class="btn-ghost" id="mobile-menu-btn" type="button">☰ 目录</button>
+      <strong>01 · 基础与训练范式</strong>
+      <a class="btn-ghost" href="../index.html">总目录</a>
+    </div>
+
+    <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+
+    <div class="doc-shell">
+      <aside class="sidebar" id="sidebar" aria-label="章节目录">
+        <div class="sidebar-head">
+          <span class="chapter-badge">CHAPTER 01</span>
+          <h2 class="sidebar-title">基础与训练范式</h2>
+          <p class="sidebar-sub">建立大模型能力边界、训练阶段与规模化规律的共同语言</p>
+        </div>
+
+        <div class="sidebar-search">
+          <input
+            id="toc-filter"
+            type="search"
+            placeholder="筛选本章节小节..."
+            aria-label="筛选本章节小节"
+          />
+        </div>
+
+        <nav class="toc-nav">
+          <div class="toc-group">
+            <a class="toc-link active" href="#core-concepts">
+              <span class="toc-num">1.1</span>
+              <span>核心概念</span>
+            </a>
+            <ul class="toc-sublist">
+              <li><a class="toc-sublink" href="#token-vocab">Token 与词表</a></li>
+              <li><a class="toc-sublink" href="#embedding">Embedding 向量表示</a></li>
+              <li><a class="toc-sublink" href="#decoder-ntp">Decoder-only 与 Next-token</a></li>
+              <li><a class="toc-sublink" href="#sampling">采样与生成参数</a></li>
+              <li><a class="toc-sublink" href="#context-window">上下文窗口</a></li>
+              <li><a class="toc-sublink" href="#params-active">参数量与激活参数量</a></li>
+              <li><a class="toc-sublink" href="#flops">训练 FLOPs 与推理 FLOPs</a></li>
+              <li><a class="toc-sublink" href="#knowledge-cutoff">知识截止时间</a></li>
+            </ul>
+          </div>
+
+          <div class="toc-group">
+            <a class="toc-link" href="#training-stages">
+              <span class="toc-num">1.2</span>
+              <span>训练阶段</span>
+            </a>
+            <ul class="toc-sublist">
+              <li><a class="toc-sublink" href="#stage-data">数据准备与 Tokenizer</a></li>
+              <li><a class="toc-sublink" href="#stage-pretrain">Pretraining 与 CPT</a></li>
+              <li><a class="toc-sublink" href="#stage-posttrain">SFT、对齐与强化学习</a></li>
+              <li><a class="toc-sublink" href="#stage-compress">蒸馏、合并与后训练压缩</a></li>
+              <li><a class="toc-sublink" href="#stage-iter">上线后的持续迭代</a></li>
+            </ul>
+          </div>
+
+          <div class="toc-group">
+            <a class="toc-link" href="#training-objectives">
+              <span class="toc-num">1.3</span>
+              <span>训练目标</span>
+            </a>
+            <ul class="toc-sublist">
+              <li><a class="toc-sublink" href="#obj-lm">CLM / MLM / Span / Prefix</a></li>
+              <li><a class="toc-sublink" href="#obj-mtp">Multi-token Prediction</a></li>
+              <li><a class="toc-sublink" href="#obj-contrast-reward">Contrastive 与 Reward 目标</a></li>
+              <li><a class="toc-sublink" href="#obj-rl-kd">RL 与蒸馏目标</a></li>
+            </ul>
+          </div>
+
+          <div class="toc-group">
+            <a class="toc-link" href="#scaling-laws">
+              <span class="toc-num">1.4</span>
+              <span>规模化规律</span>
+            </a>
+            <ul class="toc-sublist">
+              <li><a class="toc-sublink" href="#kaplan-chinchilla">Kaplan 与 Chinchilla</a></li>
+              <li><a class="toc-sublink" href="#data-optimal-mup">Data-optimal 与 muP</a></li>
+              <li><a class="toc-sublink" href="#emergent">Emergent Abilities 争议</a></li>
+              <li><a class="toc-sublink" href="#test-time-scaling">Test-time Compute Scaling</a></li>
+              <li><a class="toc-sublink" href="#data-wall">数据墙与合成数据</a></li>
+            </ul>
+          </div>
+
+          <div class="toc-group">
+            <a class="toc-link" href="#capabilities-limits">
+              <span class="toc-num">1.5</span>
+              <span>能力与限制</span>
+            </a>
+            <ul class="toc-sublist">
+              <li><a class="toc-sublink" href="#hallucination">幻觉、长尾与时效性</a></li>
+              <li><a class="toc-sublink" href="#reasoning-calib">多步推理与校准</a></li>
+              <li><a class="toc-sublink" href="#context-pollution">上下文污染与安全风险</a></li>
+              <li><a class="toc-sublink" href="#cost-latency">成本、延迟与能耗</a></li>
+            </ul>
+          </div>
+
+          <div class="toc-group">
+            <a class="toc-link" href="#optimization-dims">
+              <span class="toc-num">1.6</span>
+              <span>优化维度</span>
+            </a>
+            <ul class="toc-sublist">
+              <li><a class="toc-sublink" href="#opt-data-param">数据与参数效率</a></li>
+              <li><a class="toc-sublink" href="#opt-hw">显存带宽、通信与 MFU</a></li>
+              <li><a class="toc-sublink" href="#opt-serving">吞吐、延迟与单位 Token 成本</a></li>
+              <li><a class="toc-sublink" href="#lab-kv">KV Cache 显存实验</a></li>
+            </ul>
+          </div>
+        </nav>
+
+        <div class="sidebar-foot">
+          <a class="btn-ghost" href="../index.html">← 章节目录</a>
+          <a class="btn-ghost" href="../../llm-lifecycle-mindmap.html">知识图谱</a>
+          <button class="btn-ghost" id="theme-toggle" type="button">☾ 深色模式</button>
+        </div>
+      </aside>
+
+      <main class="main-wrap">
+        <article class="doc-article">
+          <!-- Hero -->
+          <header class="hero-card">
+            <div class="hero-meta">
+              <span class="pill pill-accent">第 01 章 · Foundation</span>
+              <span class="pill">6 大模块 · 60+ 知识点 · 4 个交互实验</span>
+              <span class="pill">算法直觉 × AI Infra 视角</span>
+            </div>
+            <h1>第一章：基础与训练范式</h1>
+            <p class="hero-lead">
+              很多人初学大模型时，容易陷入“调包侠”或“纯数学公式”两个极端。本章把
+              <strong>大模型全生命周期知识图谱</strong> 与
+              <strong>AI Infra 底层计算视角</strong> 结合起来：既用大白话讲清
+              Token、自回归、Scaling Laws 和训练阶段，也讲清它们在 GPU
+              显存、计算（FLOPs）与带宽上到底意味着什么。示例覆盖到 2025–2026
+              年初的前沿模型与论文（DeepSeek-V3/R1、Qwen3、Llama 4、GPT-5、Gemini 2.5、Claude 4.x
+              等），帮你建立一套不会被新模型名字淘汰的底层框架。
+            </p>
+            <div class="hero-grid">
+              <div class="hero-stat">
+                <strong>核心主线</strong>
+                <span>文本如何变成数字 → 模型如何猜下一个词 → 如何从“博学”变“听话”再变“会思考”</span>
+              </div>
+              <div class="hero-stat">
+                <strong>数学本质</strong>
+                <span>条件概率 P(x<sub>t+1</sub> | x<sub>≤t</sub>)、6ND / 2N 算力法则与 D ≈ 20N 数据配比</span>
+              </div>
+              <div class="hero-stat">
+                <strong>Infra 映射</strong>
+                <span>为什么 Prefill 吃算力（Compute-bound），而 Decode 吃显存带宽（Memory-bound）</span>
+              </div>
+              <div class="hero-stat">
+                <strong>2025+ 关键词</strong>
+                <span>MoE 稀疏激活 · 推理模型 RLVR · 测试时计算 · 长上下文 · FP8/FP4 · KV 压缩</span>
+              </div>
+            </div>
+          </header>
+
+          <!-- 1.1 核心概念 -->
+          <section class="chapter-section" id="core-concepts">
+            <div class="section-header">
+              <div class="section-kicker">Section 1.1 · Core Concepts</div>
+              <h2>核心概念：理解模型如何从 Token 预测下一段文本</h2>
+              <p class="section-desc">
+                大语言模型（LLM）看起来无所不能，但剥开外壳，它干的事情极其纯粹：把文字切块变成编号，查表变成向量，再根据上文预测下一个编号。这一节把这条流水线上的每个零件拆开，逐一讲清它在算法和硬件上意味着什么。
+              </p>
+            </div>
+
+            <div class="diagram-card">
+              <svg viewBox="0 0 840 170" width="100%" role="img" aria-label="从文本到自回归生成的流程图">
+                <defs>
+                  <marker id="arrow1" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                    <path d="M 0 1 L 10 5 L 0 9 z" fill="#1f6b58" />
+                  </marker>
+                </defs>
+                <rect x="10" y="38" width="130" height="74" rx="10" fill="var(--surface)" stroke="var(--line-strong)" />
+                <text x="75" y="68" text-anchor="middle" font-size="13" font-weight="700" fill="var(--ink)">1. 原始文本</text>
+                <text x="75" y="90" text-anchor="middle" font-size="12" fill="var(--muted)">"AI改变世界"</text>
+
+                <line x1="140" y1="75" x2="174" y2="75" stroke="#1f6b58" stroke-width="2" marker-end="url(#arrow1)" />
+
+                <rect x="178" y="38" width="142" height="74" rx="10" fill="var(--surface)" stroke="var(--line-strong)" />
+                <text x="249" y="68" text-anchor="middle" font-size="13" font-weight="700" fill="var(--ink)">2. Tokenizer 分词</text>
+                <text x="249" y="90" text-anchor="middle" font-size="11.5" fill="var(--accent)">[15496, 3821, 904]</text>
+
+                <line x1="320" y1="75" x2="354" y2="75" stroke="#1f6b58" stroke-width="2" marker-end="url(#arrow1)" />
+
+                <rect x="358" y="38" width="145" height="74" rx="10" fill="var(--surface)" stroke="var(--line-strong)" />
+                <text x="430" y="68" text-anchor="middle" font-size="13" font-weight="700" fill="var(--ink)">3. Embedding 查表</text>
+                <text x="430" y="90" text-anchor="middle" font-size="11.5" fill="var(--muted)">[seq_len, d_model]</text>
+
+                <line x1="503" y1="75" x2="537" y2="75" stroke="#1f6b58" stroke-width="2" marker-end="url(#arrow1)" />
+
+                <rect x="541" y="38" width="145" height="74" rx="10" fill="var(--accent-soft)" stroke="var(--accent)" />
+                <text x="613" y="68" text-anchor="middle" font-size="13" font-weight="700" fill="var(--accent-deep)">4. Decoder-only</text>
+                <text x="613" y="90" text-anchor="middle" font-size="11.5" fill="var(--ink-soft)">N 层 Causal Attention</text>
+
+                <line x1="686" y1="75" x2="720" y2="75" stroke="#1f6b58" stroke-width="2" marker-end="url(#arrow1)" />
+
+                <rect x="724" y="38" width="106" height="74" rx="10" fill="var(--warm-soft)" stroke="var(--warm)" />
+                <text x="777" y="68" text-anchor="middle" font-size="13" font-weight="700" fill="var(--warm)">5. 预测下词</text>
+                <text x="777" y="90" text-anchor="middle" font-size="11.5" fill="var(--ink-soft)">Softmax 采样</text>
+
+                <path d="M 777 112 L 777 146 L 249 146 L 249 116" fill="none" stroke="var(--warm)" stroke-width="1.8" stroke-dasharray="5 4" marker-end="url(#arrow1)" />
+                <text x="513" y="139" text-anchor="middle" font-size="11.5" fill="var(--warm)" font-weight="600">自回归闭环：把新生成的 Token 拼回输入末尾，继续预测下一个</text>
+              </svg>
+              <div class="diagram-caption">图 1-1：LLM 最核心的最小运行闭环（文本 → Token ID → 向量 → 隐藏层计算 → 概率分布 → 拼接循环）</div>
+            </div>
+
+            <div class="topic-block" id="token-vocab">
+              <h3>1. Token 与词表 <span class="topic-tag">Tokenization &amp; Vocab</span></h3>
+              <p>
+                计算机不认识汉字和英文单词，只认识数字。<strong>Token（词元）</strong>是模型读写的最小积木块——它既可能是一个英文单词（如 <code>apple</code>）、一个词根（如 <code>ing</code>），也可能是一个汉字、一个常用二字词，甚至半个生僻字的 UTF-8 字节。<strong>词表（Vocabulary）</strong>就是一本“积木编号字典”，主流大模型的词表大小 <code>V</code> 通常在 <code>32,000</code> 到 <code>256,000</code> 之间。
+              </p>
+              <p>
+                同样是 7 个字的中文“<code>AI改变世界</code>”，不同分词器切出的 Token 数完全不同：老一代 32K 词表（如 LLaMA-2）可能切成 <code>["AI", "改", "变", "世", "界"]</code> 甚至把中文按字节切成碎片，共 5~10 个 Token；而 128K/152K 词表（Llama-3、Qwen2.5、DeepSeek-V3）往往只需 <code>["AI", "改变", "世界"]</code> 3 个 Token。切得越省，同样一篇文章喂给模型的开销就越小。
+              </p>
+              <div class="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>模型</th>
+                      <th>词表大小 V</th>
+                      <th>分词算法</th>
+                      <th>特点（大致印象）</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td>GPT-2（2019）</td>
+                      <td>50,257</td>
+                      <td>Byte-level BPE</td>
+                      <td>中文效率很差，一句话常被拆成大量碎片</td>
+                    </tr>
+                    <tr>
+                      <td>LLaMA-2（2023）</td>
+                      <td>32,000</td>
+                      <td>SentencePiece BPE</td>
+                      <td>中文约占 1.5~2 Token/字，压缩率低</td>
+                    </tr>
+                    <tr>
+                      <td>Llama-3（2024）</td>
+                      <td>128,000</td>
+                      <td>tiktoken 风格 BPE</td>
+                      <td>相比 32K 词表，同文本 Token 数约少 15%</td>
+                    </tr>
+                    <tr>
+                      <td>Qwen2.5 / Qwen3（2024-2025）</td>
+                      <td>151,936</td>
+                      <td>BPE（中英优化）</td>
+                      <td>常见中文词 1 Token，常用字约 1 Token 出头</td>
+                    </tr>
+                    <tr>
+                      <td>DeepSeek-V3（2024）</td>
+                      <td>128,000</td>
+                      <td>BPE</td>
+                      <td>中英双语压缩率好，兼顾代码与数字切分</td>
+                    </tr>
+                    <tr>
+                      <td>Gemma 2（2024）</td>
+                      <td>256,000</td>
+                      <td>SentencePiece</td>
+                      <td>词表很大，Embedding 表随之变胖</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+              <p>
+                <strong>BPE（Byte-Pair Encoding）</strong>是怎么做的？过程出乎意料地简单：① 初始词表只有 256 个字节；② 在语料里统计相邻两两出现的频率，把最高频的一对合并成新 Token；③ 重复这个合并动作，直到达到目标词表大小 V。字节级 BPE 永远不会出现“词表外（OOV）字符”，因为任何 Unicode 都能退化成 UTF-8 字节序列。
+              </p>
+              <p>
+                除了普通词元，还有一批<strong>特殊 Token（Special Tokens）</strong>，它们不是自然语言，而是控制信号：<code>&lt;BOS&gt;</code> / <code>&lt;EOS&gt;</code>（序列起止）、<code>&lt;|endoftext|&gt;</code>、Qwen 的对话模板标记 <code>&lt;|im_start|&gt;</code> / <code>&lt;|im_end|&gt;</code>、Llama-3 的 <code>&lt;|eot_id|&gt;</code>、推理模型的思维链标记 <code>&lt;think&gt;</code> / <code>&lt;/think&gt;</code>，以及工具调用标记等。它们在分词时被当作原子单位，<strong>不会被拆开</strong>，也决定了 Chat Template 的格式。
+              </p>
+              <div class="callout">
+                <div class="callout-title">💡 通俗类比：活字印刷的字模箱</div>
+                <p>
+                  如果词表太小（比如只按单个字节编号），一句话要拆成几百个碎片，模型读起来太长、推理太慢；如果词表太大（把所有词汇都收进去），字模箱太重，模型最后一层的分类头（LM Head，大小 <code>d_model × V</code>）和 Embedding 表会白白吃掉大量显存与算力。现代 BPE 就是在“序列够短”和“字典不太大”之间找平衡。
+                </p>
+              </div>
+              <div class="callout callout-info">
+                <div class="callout-title">⚙️ AI Infra 视角</div>
+                <ul>
+                  <li><strong>压缩率就是钱</strong>：同样一篇 1000 字中文，32K 词表可能切出 ~2000 Token，128K/152K 词表只需 ~1000 Token。Prefill 算力、Decode 步数、KV Cache 显存全部减半，吞吐量直接翻倍。</li>
+                  <li><strong>Embedding + LM Head 的显存账</strong>：以 Qwen2.5-7B 为例，Embedding 表 = <code>152,064 × 3584 × 2 Bytes ≈ 1.09 GB</code>，约占整机 BF16 权重的 7%——词表越大，这两层越“沉重”。小模型常做 <strong>权重绑定（Tied Embeddings）</strong>，让输入 Embedding 与输出 LM Head 共用同一张表，直接省掉一份。</li>
+                  <li><strong>分布式切分</strong>：在张量并行（TP）训练/推理中，Embedding 与 LM Head 常按词表维度切分到多卡（Vocab Parallel），词表越大越吃通信与显存规划。</li>
+                </ul>
+              </div>
+              <div class="callout callout-warm">
+                <div class="callout-title">⚠️ 常见误区</div>
+                <p>
+                  <strong>Token ≠ 字 ≠ 单词。</strong>不同模型的 Tokenizer 不同，同一段文本的 Token 数也不同，所以“上下文 128K”对中文和英文的实际容量不等；“价格 / 百万 Token”里的 Token 也是按各自分词器算的。经验值：英文约 1 Token ≈ 3~4 字符 ≈ 0.75 词；中文新词表约 1 字 ≈ 0.6~1.5 Token。</p>
+              </div>
+            </div>
+
+            <div class="topic-block" id="embedding">
+              <h3>2. Embedding 向量表示 <span class="topic-tag">Vector Representation</span></h3>
+              <p>
+                拿到 Token ID（比如 <code>15496</code>）后，不能直接拿数字做乘法，因为“编号 15496”和“编号 15497”在语义上毫无关系。于是模型通过一张巨大的查询表（Embedding Matrix，形状为 <code>[V, d_model]</code>），把每个离散 ID 映射成一个高维连续向量。<code>d_model</code> 即隐藏层维度：7B 模型约 3584~4096，70B 级约 8192，DeepSeek-V3 为 7168。
+              </p>
+              <p>
+                在这片高维语义空间里，意思相近的词余弦相似度更高，甚至可以做线性加减（经典的 <code>国王 − 男人 + 女人 ≈ 女王</code>）。它是模型理解语义的“第一坐标系”。但要注意：<strong>原始 Embedding 是与上下文无关的</strong>，真正携带语境含义的是经过 N 层 Attention/FFN 之后的隐藏状态（Hidden States）——顺便一提，现在很多 Embedding 检索模型（如 Qwen3-Embedding、E5-Mistral）正是拿 Decoder 的隐藏状态做池化得到的。
+              </p>
+              <p>
+                <strong>位置信息放哪？</strong>注意力机制本身是“排列不变”的（打乱词序结果一样），所以必须显式注入位置。早期模型（BERT、GPT-2）在 Embedding 上直接相加绝对位置向量；现代主流模型（LLaMA、Qwen、DeepSeek）改在 Attention 内部对 Q/K 做 <strong>RoPE 旋转位置编码</strong>，Token Embedding 保持纯净——这也是 RoPE 能外推长上下文的基础（详见第 04 章）。
+              </p>
+              <div class="callout callout-info">
+                <div class="callout-title">⚙️ AI Infra 视角</div>
+                <p>
+                  Embedding 查表是一个巨大的 <strong>Gather 操作</strong>：一次只读 <code>seq_len</code> 行，但表可能上 GB，是典型的带宽稀疏访存；训练时 Embedding 的梯度是稀疏的（只有命中的行才有梯度），所以优化器/通信可以稀疏处理；在 TP 下按词表切分后，查表结果需要 All-Reduce 汇总。
+                </p>
+              </div>
+            </div>
+
+            <div class="topic-block" id="decoder-ntp">
+              <h3>3. Decoder-only 自回归生成 与 Next-token prediction <span class="topic-tag">Autoregressive</span></h3>
+              <p>
+                早期 Transformer 有 Encoder（读全文）和 Decoder（生成）两半，但现代通用大模型（GPT、LLaMA、Qwen、DeepSeek、Kimi）几乎全部采用 <strong>Decoder-only</strong> 架构：只保留解码器，通过<strong>因果掩码（Causal Mask）</strong>确保每个位置在计算注意力时，只能看到自己和左边的历史 Token，绝对不能偷看右边。
+              </p>
+              <div class="formula-box">
+                <div class="formula-main">P(x₁, x₂, …, x_T) = ∏ P(x_t | x₁, x₂, …, x_{t-1})</div>
+                <div class="formula-note">
+                  Next-token prediction 的数学本质：把联合概率分解为每一步的条件概率连乘。训练时最小化交叉熵损失 L = -∑ log P(x_t | x_{&lt;t})；困惑度 Perplexity = exp(L)，比如 Loss = 2.0 相当于模型平均在 7.4 个等概率候选间犹豫，Loss 越低 → 文本压缩率越高。
+                </div>
+              </div>
+              <p>
+                <strong>训练并行、推理串行</strong>——这是最容易忽略、却决定整个架构的一对不对称。训练时，给一段长度为 T 的文本，因为 Causal Mask 挡住了未来，模型可以<strong>一次前向传播同时算出所有 T 个位置的“预测下一个词”</strong>（即 Teacher Forcing），GPU 利用率拉满；而推理时，生成第 t+1 个词必须等第 t 个词出来，天然串行，每步只能推进 1 个 Token——这直接催生了 KV Cache、连续批处理、投机解码等一整套推理优化技术。
+              </p>
+              <p>
+                为什么“仅仅预测下一个词”就能涌现出写代码、做推理的能力？因为要想准确猜出“下一个词”，模型必须在内部隐式地学会语法结构、事实知识、逻辑因果甚至世界规律。信息论视角下，<strong>下一个 Token 预测得越准，等价于对文本的压缩越好，而最优压缩必然蕴含对世界的建模</strong>——这也是“Scaling Laws 一直有效就意味着智能在增长”这种观点的来源。
+              </p>
+              <p>
+                一个小提醒：Base 模型只会“续写”，不会“对话”。我们日常使用的助手，是经过后续 SFT/RLHF 把对话模板、指令跟随和拒答行为“焊”进权重之后的样子（见 1.2 节）。
+              </p>
+
+              <!-- Interactive Lab 1 -->
+              <div class="lab-card" id="lab-ntp">
+                <div class="lab-head">
+                  <span class="lab-title">🧪 交互实验 1：自回归 Next-Token Prediction 与采样过程</span>
+                  <span class="lab-badge">动手点一点</span>
+                </div>
+                <p style="font-size: 13.5px; margin-bottom: 10px;">
+                  点击“生成下一个 Token”，观察模型如何把已生成的词拼回输入，并调整 <code>Temperature</code> 看看候选词概率分布如何变平缓或尖锐。
+                </p>
+                <div class="token-stream" id="ntp-stream"></div>
+                <div class="lab-controls">
+                  <div class="control-item">
+                    <label>
+                      <span>Temperature（温度）</span>
+                      <span id="temp-val">0.7</span>
+                    </label>
+                    <input type="range" id="temp-slider" min="0.1" max="1.8" step="0.1" value="0.7" />
+                  </div>
+                  <div class="control-item" style="display: flex; align-items: flex-end; gap: 8px;">
+                    <button class="btn-primary" id="ntp-step-btn" type="button">生成下一个 Token →</button>
+                    <button class="btn-ghost" id="ntp-reset-btn" type="button">重置</button>
+                  </div>
+                </div>
+                <div class="prob-bars" id="ntp-probs"></div>
+                <div class="metric-sub" id="ntp-kv-note" style="margin-top: 10px;"></div>
+              </div>
+            </div>
+
+            <div class="topic-block" id="sampling">
+              <h3>4. 采样与生成参数：从概率分布到最终输出 <span class="topic-tag">Sampling &amp; Decoding</span></h3>
+              <p>
+                模型每步输出的不是词，而是一个覆盖整个词表的概率分布。怎么从这个分布里“挑”出下一个 Token，就是<strong>解码策略（Decoding）</strong>：
+              </p>
+              <div class="formula-box">
+                <div class="formula-main">p<sub>i</sub> = exp(z<sub>i</sub> / T) / Σ<sub>j</sub> exp(z<sub>j</sub> / T)</div>
+                <div class="formula-note">
+                  Temperature T 对 logits 做缩放后再 Softmax：T &lt; 1 让分布更尖锐（更保守、更确定）；T &gt; 1 让分布更平坦（更多样、更易出错）；T → 0 等价于贪心解码（每步取概率最大的 Token）。
+                </div>
+              </div>
+              <div class="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>策略 / 参数</th>
+                      <th>做法</th>
+                      <th>特点与典型场景</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td><strong>Greedy 贪婪</strong></td>
+                      <td>每步取概率最大的 Token</td>
+                      <td>确定性强、可复现；容易重复啰嗦，适合短答案抽取/分类</td>
+                    </tr>
+                    <tr>
+                      <td><strong>Beam Search 束搜索</strong></td>
+                      <td>同时保留 k 条候选路径，按累计对数概率剪枝</td>
+                      <td>翻译等有标准答案的任务；<strong>KV Cache 占用 ×k</strong>，开放式对话反而不如采样自然</td>
+                    </tr>
+                    <tr>
+                      <td><strong>Top-k</strong></td>
+                      <td>只保留概率最高的 k 个候选再归一化采样</td>
+                      <td>截断长尾噪声；k 固定，不随分布形状自适应</td>
+                    </tr>
+                    <tr>
+                      <td><strong>Top-p（核采样）</strong></td>
+                      <td>保留累计概率达到 p 的最小集合（如 0.9）</td>
+                      <td>随分布自适应，现在最常用的组合是 <code>T≈0.7~1.0 + top-p≈0.9</code></td>
+                    </tr>
+                    <tr>
+                      <td><strong>Min-p</strong>（较新）</td>
+                      <td>只保留概率 ≥ min_p × 最大概率 的候选</td>
+                      <td>在高温创意写作时仍能保证基本连贯，近两年社区流行</td>
+                    </tr>
+                    <tr>
+                      <td><strong>Repetition Penalty</strong></td>
+                      <td>对已出现过 Token 的 logit 打折</td>
+                      <td>缓解复读机；过大反而语病</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+              <p>
+                <strong>经验值：</strong>代码/数学/抽取型任务用低温（T = 0~0.2）；对话用 T≈0.7~1.0 + top-p≈0.9；创意写作可更高并配上 min-p。很多推理模型（o1/R1 类）官方建议保持 T=1 或小幅调整，因为训练-推理分布要对齐。
+              </p>
+              <p>
+                另一个 2024 年后被广泛使用的能力是<strong>受约束解码（Constrained / Guided Decoding）</strong>：要求输出必须符合 JSON Schema、正则或上下文无关语法（CFG）——工程上不是事后校验，而是在每步采样前直接<strong>把违反语法的 Token 的 logit 掩码为 −∞</strong>（vLLM 的 Structured Outputs、Outlines、XGrammar 等库），保证 100% 合法结构。这是让大模型稳定接入业务系统的关键积木。
+              </p>
+              <div class="callout callout-info">
+                <div class="callout-title">⚙️ AI Infra 视角</div>
+                <p>
+                  采样本身开销极小（在 GPU 上几十微秒），真正影响系统的是策略选择：Beam Search 会把 KV Cache 乘以 beam 宽度；低温贪心让前缀更一致，<strong>Prefix Caching（前缀缓存）命中率更高</strong>；而结构化输出需要在每步做一次 mask 计算，引擎侧通常用小开销的 grammar 状态机在采样 kernel 内部完成。
+                </p>
+              </div>
+            </div>
+
+            <div class="topic-block" id="context-window">
+              <h3>5. 上下文窗口 <span class="topic-tag">Context Window</span></h3>
+              <p>
+                <strong>上下文窗口（Context Length）</strong>指模型单次前向推理最多能同时处理的 Token 总数（输入 Prompt + 输出 Completion）。2024 年主流还是 8K/32K，2025 年以来旗舰模型普遍进入 <strong>128K~1M</strong> 区间（GPT-4.1/4o、Gemini 1.5/2.5、Claude 3.5+/4.x、Llama 4、Qwen3 等），个别宣传达到 10M 级。
+              </p>
+              <p>
+                <strong>为什么不能无限大？</strong>有四个硬约束：
+              </p>
+              <ol>
+                <li><strong>自注意力计算量 O(L²)</strong>：每个 Token 要和前面所有 Token 做 QK 点积，序列翻倍，Prefill 里注意力部分的算力约翻 <strong>4 倍</strong>。</li>
+                <li><strong>KV Cache 显存线性暴涨</strong>：推理时为避免重复计算历史 Token 的 Key/Value，必须把它们缓存在显存里。以 Llama-3-8B 为例，每 Token 约 <strong>128 KB</strong>（GQA 8 KV 头），128K 上下文单条序列就要 ~16GB —— 和模型权重（16GB）一样大。</li>
+                <li><strong>位置编码外推难</strong>：RoPE 在训练长度之外直接使用会崩（注意力分数随距离失真），需要位置插值、NTK-aware 缩放、YaRN 等外推技术 + 长文继续预训练。</li>
+                <li><strong>“有效上下文”远小于标称值</strong>：Lost in the Middle 研究（把关键信息放在中间会显著掉分）与 RULER、NoLiMa 等基准显示，很多模型标称 128K，实际可靠利用长度常只有 50%~70%；上下文越长，注意力越“发昏”，也叫 <strong>Context Rot</strong>。</li>
+              </ol>
+              <div class="callout callout-warm">
+                <div class="callout-title">🔑 关键结论：上下文不是免费的记忆，而是昂贵的“工作台”</div>
+                <p>
+                  把 128K 长文档整篇塞给模型之前，先问三个问题：Prefill 要花多少算力（4 倍复杂度）、KV Cache 要占多少显存（每条并发线性增长）、关键信息会不会被淹没在中间。工程上更经济的做法通常是 <strong>检索（RAG）+ 截断排序 + 分段摘要 + 前缀缓存</strong>，让真正进入上下文窗口的 Token 都“值钱”。相关优化（PagedAttention、Chunked Prefill、Prefix Caching、GQA/MLA、滑动窗口）详见第 04、10、11 章。
+                </p>
+              </div>
+            </div>
+
+            <div class="topic-block" id="params-active">
+              <h3>6. 参数量与激活参数量 <span class="topic-tag">Total vs Active Params</span></h3>
+              <ul>
+                <li><strong>总参数量（Total Parameters）</strong>：模型权重文件里一共有多少个数字（例如 7B = 70 亿）。它决定了<strong>静态权重占多少显存</strong>——BF16 下约 2 Bytes/参数，7B 光权重约 14~16GB；70B 约 140GB；671B 在 FP8 下约 671GB。</li>
+                <li><strong>激活参数量（Active Parameters）</strong>：只在 <strong>MoE（Mixture-of-Experts，混合专家）</strong> 架构中有意义。MoE 把 FFN 层拆成几十上百个“专家”，每个 Token 经路由器（Router）只被分配给少数几个专家计算。例如 DeepSeek-V3 有 256 个路由专家 + 1 个共享专家，每 Token 激活其中 8 个路由专家，总参数 671B，但实际参与一次前向的只有约 <strong>37B</strong>（约 5.5%）。</li>
+              </ul>
+              <div class="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>模型</th>
+                      <th>总参数</th>
+                      <th>激活参数</th>
+                      <th>激活比例</th>
+                      <th>结构要点</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td>Mixtral 8×7B（2023）</td>
+                      <td>~46.7B</td>
+                      <td>~12.9B</td>
+                      <td>28%</td>
+                      <td>8 专家选 2，首个开源爆款 MoE</td>
+                    </tr>
+                    <tr>
+                      <td>DeepSeek-V3（2024）</td>
+                      <td>671B</td>
+                      <td>37B</td>
+                      <td>5.5%</td>
+                      <td>256+1 细分专家选 8，无辅助损失负载均衡，MLA 注意力</td>
+                    </tr>
+                    <tr>
+                      <td>Llama 4 Maverick（2025）</td>
+                      <td>~400B</td>
+                      <td>~17B</td>
+                      <td>4%</td>
+                      <td>128 专家，MoE 层与稠密层交替</td>
+                    </tr>
+                    <tr>
+                      <td>Qwen3-235B-A22B（2025）</td>
+                      <td>235B</td>
+                      <td>22B</td>
+                      <td>9.4%</td>
+                      <td>开源旗舰 MoE，同系列还有 30B-A3B 小 MoE</td>
+                    </tr>
+                    <tr>
+                      <td>Kimi K2（2025）</td>
+                      <td>~1T</td>
+                      <td>~32B</td>
+                      <td>3.2%</td>
+                      <td>万亿级参数、32B 激活，主打 Agent/工具调用</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+              <div class="callout callout-warm">
+                <div class="callout-title">🔑 关键结论</div>
+                <p>
+                  <strong>总参数量决定显存容量门槛（能不能装下），激活参数量决定单步计算量（跑得快不快、贵不贵）。</strong>MoE 的本质是用“显存换算力”：买更多显存装下 671B 的专家池，但每个 Token 只花 37B 的计算。代价是专家并行下的 All-to-All 通信、负载不均衡、以及推理时还要考虑路由/专家缓存。
+                </p>
+              </div>
+              <div class="callout callout-warm">
+                <div class="callout-title">⚠️ 常见误区</div>
+                <ul>
+                  <li>“671B 模型推理特别慢” —— 不一定，它每 Token 的计算量只按 37B 算，慢的是显存装不下、需要多卡切分。</li>
+                  <li>“MoE 一定打得过 Dense” —— 中小规模下稠密模型往往更划算（Qwen3 同时提供 Dense 与 MoE 两线就是为此）。</li>
+                  <li>“参数越多越聪明” —— 参数量只决定容量上限，<strong>数据质量、训练 tokens 数、后训练质量</strong>同样决定上限（见 1.4 节）。</li>
+                </ul>
+              </div>
+            </div>
+
+            <div class="topic-block" id="flops">
+              <h3>7. 训练 FLOPs 与推理 FLOPs <span class="topic-tag">6ND vs 2N</span></h3>
+              <p>
+                在 AI Infra 中，算力消耗用 <strong>FLOPs（浮点运算次数）</strong> 来衡量。对于一个激活参数量为 <code>N</code> 的标准 Transformer 模型，记住这两个黄金估算公式：
+              </p>
+              <div class="formula-box">
+                <div class="formula-main">
+                  训练 FLOPs ≈ 6 × N × D &nbsp;&nbsp;|&nbsp;&nbsp; 推理 FLOPs ≈ 2 × N<sub>active</sub> × T
+                </div>
+                <div class="formula-note">
+                  其中 D 为训练总 Token 数，T 为推理序列 Token 数。为什么训练是 6N 而推理是 2N？因为每个线性层矩阵乘（一次乘加算 2 次操作）在前向传播算 <strong>2N</strong>，反向传播算权重梯度和激活梯度各占 2N（共 <strong>4N</strong>），合计 <strong>6N</strong>；若开启激活重计算（Activation Checkpointing）还要重算一遍前向，近似 <strong>8N</strong>。注意这是“权重矩阵乘”主导的估算，长上下文时注意力项（约 4L²d/层）会显著叠加。
+                </div>
+              </div>
+              <p><strong>把公式代进真实数字，感受一下量级：</strong></p>
+              <ul>
+                <li><strong>训练账</strong>：7B 模型在 15T Token 上训练 → <code>6 × 7e9 × 15e12 = 6.3e23 FLOPs</code>。假设 1024 张 H100、实测 MFU 40%（每卡有效 ~396 TFLOPS），需要约 <strong>18 天</strong>。DeepSeek-V3：<code>6 × 37e9 × 14.8e12 ≈ 3.3e24 FLOPs</code>，官方披露 2048 张 H800 跑 2.788M GPU-hours（约 57 天），按 $2/GPU·小时 租赁口径折算约 <strong>557.6 万美元</strong>——这就是 2024 年后“训练成本被公开”的标志性数字。</li>
+                <li><strong>推理账（Decode 带宽版）</strong>：7B BF16 权重 14GB，H100 显存带宽 3.35 TB/s，每生成 1 个 Token 至少要把 14GB 权重搬运一遍 → 理论下限 <code>14GB ÷ 3.35TB/s ≈ 4.2ms/Token ≈ 240 Token/s</code>（单路）。实际还要读 KV Cache、算子开销，通常只有 100 Token/s 左右。这就是 Decode 阶段 <strong>Memory-bound（显存带宽受限）</strong> 的由来：算力几乎闲着，全在等“搬砖”。</li>
+                <li><strong>推理账（Prefill 算力版）</strong>：4K Token 的 Prompt 在 7B 上 Prefill：<code>2 × 7e9 × 4096 ≈ 5.7e13 FLOPs</code>，在 ~400 TFLOPS 有效算力下约 <strong>0.14 秒</strong>——规模大、全并行，属于 <strong>Compute-bound（算力受限）</strong>，决定首字延迟 TTFT。</li>
+              </ul>
+              <p>把上面三笔账画到同一张“屋顶线（Roofline）”图上，就能一眼看懂所有推理优化在干嘛：</p>
+
+              <div class="diagram-card">
+                <svg viewBox="0 0 840 300" width="100%" role="img" aria-label="Roofline 屋顶线模型：算术强度与可达算力">
+                  <defs>
+                    <marker id="arrow-roof" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                      <path d="M 0 1 L 10 5 L 0 9 z" fill="#64736c" />
+                    </marker>
+                  </defs>
+                  <!-- 区域底色 -->
+                  <rect x="80" y="40" width="444.6" height="220" fill="var(--warm-soft)" rx="6" />
+                  <rect x="524.6" y="40" width="275.4" height="220" fill="var(--accent-soft)" rx="6" />
+                  <!-- 坐标轴 -->
+                  <line x1="80" y1="260" x2="800" y2="260" stroke="var(--line-strong)" stroke-width="1.5" />
+                  <line x1="80" y1="40" x2="80" y2="260" stroke="var(--line-strong)" stroke-width="1.5" />
+                  <!-- x ticks: 1,10,100,1000,10000 (x=80+180*log10) -->
+                  <g font-size="10.5" fill="var(--muted)" text-anchor="middle">
+                    <line x1="80" y1="260" x2="80" y2="266" stroke="var(--line-strong)" />
+                    <text x="80" y="280">1</text>
+                    <line x1="260" y1="260" x2="260" y2="266" stroke="var(--line-strong)" />
+                    <text x="260" y="280">10</text>
+                    <line x1="440" y1="260" x2="440" y2="266" stroke="var(--line-strong)" />
+                    <text x="440" y="280">100</text>
+                    <line x1="620" y1="260" x2="620" y2="266" stroke="var(--line-strong)" />
+                    <text x="620" y="280">1,000</text>
+                    <line x1="800" y1="260" x2="800" y2="266" stroke="var(--line-strong)" />
+                    <text x="795" y="280">10,000</text>
+                  </g>
+                  <!-- y ticks: 1,10,100,1000 (y=260-73.33*log10) -->
+                  <g font-size="10.5" fill="var(--muted)" text-anchor="end">
+                    <line x1="74" y1="260" x2="80" y2="260" stroke="var(--line-strong)" />
+                    <text x="70" y="264">1</text>
+                    <line x1="74" y1="186.7" x2="80" y2="186.7" stroke="var(--line-strong)" />
+                    <text x="70" y="190.7">10</text>
+                    <line x1="74" y1="113.3" x2="80" y2="113.3" stroke="var(--line-strong)" />
+                    <text x="70" y="117.3">100</text>
+                    <line x1="74" y1="40" x2="80" y2="40" stroke="var(--line-strong)" />
+                    <text x="70" y="44">1,000</text>
+                  </g>
+                  <text x="800" y="296" font-size="10.5" fill="var(--muted)" text-anchor="end">算术强度 AI = FLOPs ÷ 搬运字节（对数轴）</text>
+                  <text transform="rotate(-90 22 150)" x="22" y="150" font-size="10.5" fill="var(--muted)" text-anchor="middle">可达算力 TFLOPS（对数轴）</text>
+                  <!-- Roofline: bandwidth line F=3.35*AI from (80,221.5) to ridge (524.6,40.3), then flat to (800,40.3) -->
+                  <path d="M 80 221.5 L 524.6 40.3 L 800 40.3" fill="none" stroke="var(--accent)" stroke-width="2.5" />
+                  <circle cx="524.6" cy="40.3" r="4" fill="var(--warm)" />
+                  <text x="534" y="58" font-size="10.5" fill="var(--warm)" font-weight="600">脊点 ≈ 295 FLOPs/Byte</text>
+                  <text x="534" y="72" font-size="10" fill="var(--muted)">（990 TFLOPS ÷ 3.35 TB/s，H100 口径）</text>
+                  <!-- 区域标注 -->
+                  <text x="160" y="212" font-size="12" font-weight="700" fill="var(--warm)" text-anchor="middle">Memory-bound（等数据）</text>
+                  <text x="662" y="212" font-size="12" font-weight="700" fill="var(--accent)" text-anchor="middle">Compute-bound（等算力）</text>
+                  <!-- 点位 -->
+                  <circle cx="80" cy="221.5" r="5" fill="var(--warm)" />
+                  <text x="92" y="200" font-size="10.5" fill="var(--ink-soft)" font-weight="600">Decode 单路 B=1（AI≈1）</text>
+                  <text x="92" y="188" font-size="9.5" fill="var(--muted)">每步只算 1 个 Token，带宽打满、算力闲置</text>
+                  <circle cx="350.9" cy="111.2" r="5" fill="var(--warm)" />
+                  <text x="350.9" y="98" font-size="10.5" fill="var(--ink-soft)" font-weight="600" text-anchor="middle">Decode B=32（AI≈32）</text>
+                  <text x="350.9" y="130" font-size="9.5" fill="var(--muted)" text-anchor="middle">连续批处理把点向右推</text>
+                  <circle cx="674" cy="40.3" r="5" fill="var(--accent)" />
+                  <text x="790" y="60" font-size="10.5" fill="var(--ink-soft)" font-weight="600" text-anchor="end">Prefill 4K（AI≈2000）</text>
+                  <text x="790" y="74" font-size="9.5" fill="var(--muted)" text-anchor="end">一次性矩阵乘，直接顶到算力天花板</text>
+                  <!-- 移动方向 -->
+                  <path d="M 110 226 Q 220 190 330 122" fill="none" stroke="var(--warm)" stroke-width="1.5" stroke-dasharray="5 4" marker-end="url(#arrow-roof)" />
+                  <text x="150" y="235" font-size="9.5" fill="var(--warm)" font-weight="600">增大 Batch / 用更少 KV 头 / 量化 → 向右上移动</text>
+                </svg>
+                <div class="diagram-caption">图 1-2：Roofline 屋顶线模型——横轴是“每搬运 1 字节能干多少次浮点运算（算术强度）”，纵轴是可达算力。Decode 单路卡在左侧斜坡（显存带宽墙），Prefill 顶在右侧平台（算力天花板），所有推理优化的目标都是把工作点往右推或把屋顶抬高。</div>
+              </div>
+
+              <div class="callout callout-warm">
+                <div class="callout-title">⚠️ 常见误区</div>
+                <p>
+                  ① “FLOPs 只跟参数量有关” —— 长上下文时注意力 O(L²) 项与 KV 带宽是主导项。② “6ND 精确到小数” —— 它忽略 Embedding、Attention、LayerNorm 等小项以及 MoE 路由/通信、激活重计算，是<strong>量级估算</strong>（±20% 以内即算准）。③ “参数越大训练越贵” —— 还要看 D 与 <code>M=总显卡数×时长</code> 的匹配，见 1.4 节 Chinchilla。
+                </p>
+              </div>
+            </div>
+
+            <div class="topic-block" id="knowledge-cutoff">
+              <h3>8. 知识截止时间 <span class="topic-tag">Knowledge Cutoff</span></h3>
+              <p>
+                模型参数里凝固的知识，来自它预训练与后训练语料的收集截止日期（例如 2025 年某月）。截止时间之后发生的新闻、新版 API 文档、新发布的库，模型天生不知道。<strong>更微妙的是</strong>：模型自己往往说不清自己的截止时间，也无法准确判断一个问题是否超出了它的知识范围——这是幻觉（见 1.5）的重要来源。
+              </p>
+              <p><strong>工程上的四条应对路线：</strong></p>
+              <ul>
+                <li><strong>RAG（检索增强生成）</strong>：先从外部知识库/搜索召回最新文档再生成，最常用（详见第 08 章）。</li>
+                <li><strong>工具调用 / 联网搜索</strong>：让模型通过 Tool Use / MCP（Model Context Protocol）调用搜索引擎、天气、数据库 API，把“记忆”外包给实时系统。</li>
+                <li><strong>继续预训练（CPT）</strong>：定期用新语料注入领域知识；成本高、迭代慢，但能改变模型“内在知识”。</li>
+                <li><strong>系统提示词注入当前日期 / 知识边界说明</strong>：成本为零的兜底手段。</li>
+              </ul>
+            </div>
+          </section>
+
+          <!-- 1.2 训练阶段 -->
+          <section class="chapter-section" id="training-stages">
+            <div class="section-header">
+              <div class="section-kicker">Section 1.2 · Training Pipeline</div>
+              <h2>训练阶段：从通用能力到目标行为的连续链路</h2>
+              <p class="section-desc">
+                训练一个可用的大模型不是“一次喂完数据”，而像培养一名专业人才：通读万卷书（预训练）→ 专业进修（CPT/Mid-training）→ 规范答题（SFT）→ 价值观与品味对齐（RLHF/DPO）→ 慢思考强化（RL）→ 轻装上阵（蒸馏压缩）。2025 年以来，“后训练（Post-training）”在算力与人才上的占比越来越高——从“预训练决定一切”变成了“<strong>预训练打底 + 后训练决定上限</strong>”。
+              </p>
+            </div>
+
+            <div class="diagram-card">
+              <svg viewBox="0 0 840 160" width="100%" role="img" aria-label="大模型8阶段训练演进全链路">
+                <defs>
+                  <marker id="arrow2" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                    <path d="M 0 1 L 10 5 L 0 9 z" fill="#64736c" />
+                  </marker>
+                </defs>
+                <g font-size="11.5" font-weight="700" text-anchor="middle">
+                  <rect x="8" y="34" width="90" height="64" rx="8" fill="var(--surface)" stroke="var(--line-strong)" />
+                  <text x="53" y="60" fill="var(--ink)">1. 数据与</text>
+                  <text x="53" y="78" fill="var(--muted)">Tokenizer</text>
+
+                  <line x1="98" y1="66" x2="112" y2="66" stroke="#64736c" stroke-width="1.5" marker-end="url(#arrow2)" />
+
+                  <rect x="114" y="34" width="92" height="64" rx="8" fill="var(--accent-soft)" stroke="var(--accent)" />
+                  <text x="160" y="60" fill="var(--accent-deep)">2. 预训练</text>
+                  <text x="160" y="78" fill="var(--ink-soft)">Pretraining</text>
+
+                  <line x1="206" y1="66" x2="220" y2="66" stroke="#64736c" stroke-width="1.5" marker-end="url(#arrow2)" />
+
+                  <rect x="222" y="34" width="88" height="64" rx="8" fill="var(--surface)" stroke="var(--line-strong)" />
+                  <text x="266" y="60" fill="var(--ink)">3. 继续预训练</text>
+                  <text x="266" y="78" fill="var(--muted)">CPT / 长文</text>
+
+                  <line x1="310" y1="66" x2="324" y2="66" stroke="#64736c" stroke-width="1.5" marker-end="url(#arrow2)" />
+
+                  <rect x="326" y="34" width="88" height="64" rx="8" fill="var(--info-soft)" stroke="var(--info)" />
+                  <text x="370" y="60" fill="var(--info)">4. 监督微调</text>
+                  <text x="370" y="78" fill="var(--ink-soft)">SFT</text>
+
+                  <line x1="414" y1="66" x2="428" y2="66" stroke="#64736c" stroke-width="1.5" marker-end="url(#arrow2)" />
+
+                  <rect x="430" y="34" width="88" height="64" rx="8" fill="var(--info-soft)" stroke="var(--info)" />
+                  <text x="474" y="60" fill="var(--info)">5. 偏好对齐</text>
+                  <text x="474" y="78" fill="var(--ink-soft)">DPO / RLHF</text>
+
+                  <line x1="518" y1="66" x2="532" y2="66" stroke="#64736c" stroke-width="1.5" marker-end="url(#arrow2)" />
+
+                  <rect x="534" y="34" width="90" height="64" rx="8" fill="var(--warm-soft)" stroke="var(--warm)" />
+                  <text x="579" y="60" fill="var(--warm)">6. 推理强化</text>
+                  <text x="579" y="78" fill="var(--ink-soft)">RLVR / GRPO</text>
+
+                  <line x1="624" y1="66" x2="638" y2="66" stroke="#64736c" stroke-width="1.5" marker-end="url(#arrow2)" />
+
+                  <rect x="640" y="34" width="90" height="64" rx="8" fill="var(--surface)" stroke="var(--line-strong)" />
+                  <text x="685" y="60" fill="var(--ink)">7. 蒸馏与压缩</text>
+                  <text x="685" y="78" fill="var(--muted)">量化 / 合并</text>
+
+                  <line x1="730" y1="66" x2="744" y2="66" stroke="#64736c" stroke-width="1.5" marker-end="url(#arrow2)" />
+
+                  <rect x="746" y="34" width="86" height="64" rx="8" fill="var(--surface)" stroke="var(--line-strong)" />
+                  <text x="789" y="60" fill="var(--ink)">8. 持续迭代</text>
+                  <text x="789" y="78" fill="var(--muted)">数据飞轮</text>
+                </g>
+                <text x="160" y="128" text-anchor="middle" font-size="11.5" fill="var(--accent)">消耗 95%+ 算力：注入知识与语言能力</text>
+                <text x="475" y="128" text-anchor="middle" font-size="11.5" fill="var(--info)">后训练 Post-training：对齐格式、偏好与推理能力</text>
+                <text x="740" y="128" text-anchor="middle" font-size="11.5" fill="var(--muted)">降本增效与线上闭环</text>
+              </svg>
+              <div class="diagram-caption">图 1-3：大模型从原料到上线的 8 个连续演进阶段</div>
+            </div>
+
+            <div class="topic-block" id="stage-data">
+              <h3>1. 数据准备与 Tokenizer 训练 <span class="topic-tag">Stage 01</span></h3>
+              <p>
+                一切始于数据。一条工业级预训练数据流水线通常包含：<strong>采集</strong>（Common Crawl 网页、GitHub 代码、书籍、论文、百科、合成数据）→ <strong>解析抽取</strong>（HTML→纯文本、PDF 版式还原、公式/表格转 LaTeX/Markdown）→ <strong>清洗</strong>（语言识别、Gopher 规则过滤、垃圾邮件/广告剔除）→ <strong>去重</strong>（精确哈希 + MinHash-LSH 近似去重，原始网页去重率常达 30%~60%）→ <strong>质量筛选</strong>（fastText 分类器 / 用高质量种子训练的打分模型，如 FineWeb-Edu 的教育价值打分）→ <strong>去污染</strong>（与评测集做 n-gram 比对，防止刷题）→ <strong>配比混合</strong>（网页/代码/数学/多语种的权重，例如代码常占 15%~25%、数学 5%~10%）。这些细节见第 02 章。
+              </p>
+              <p>
+                然后在此语料上训练 <strong>Tokenizer</strong> 确定词表（128K/152K 已是主流，兼顾中英文与代码压缩率）。注意两个工程要点：① Tokenizer 一旦定型并用于预训练，后续几乎不能更换，否则整个 Embedding 层都要推倒重来；② Tokenizer 是模型工件的一部分（词表文件、合并规则、特殊 Token、Chat Template 必须与 checkpoint 严格版本绑定）。
+              </p>
+              <div class="callout callout-info">
+                <div class="callout-title">⚙️ AI Infra 视角</div>
+                <p>
+                  预训练数据的“Token 吞吐”必须喂饱上万张 GPU：以 15T Token 训练计，若训练 30 天，平均每秒要吃 ~580 万 Token。数据加载管线若不能高吞吐、乱序、可断点恢复（比如用 tokenized 后的二进制分片 + 内存映射，避免在线分词），GPU 就会饿死——数据管道本身是分布式系统问题（详见第 05 章）。
+                </p>
+              </div>
+            </div>
+
+            <div class="topic-block" id="stage-pretrain">
+              <h3>2. Pretraining 预训练 &amp; Continued Pretraining 继续预训练 <span class="topic-tag">Stage 02 - 03</span></h3>
+              <p>
+                <strong>Pretraining（预训练）</strong>：从随机初始化的权重开始，在数万亿（Trillion）级 Token 上做无监督的 Next-token prediction。这是整个生命周期里<strong>最烧钱、耗时最长</strong>的阶段（动辄千卡/万卡跑数周到数月），产出的是“知识渊博但只会续写、不会聊天”的 <strong>Base 模型</strong>。
+              </p>
+              <ul>
+                <li><strong>代表性规模</strong>：Llama 3 405B 用 15.6T Token、最多 16,384 张 H100，报告 MFU 38%~43%；DeepSeek-V3 用 14.8T Token、2048 张 H800、2.788M GPU-hours；Qwen2.5 系列用 18T Token。</li>
+                <li><strong>训练工程要素</strong>：序列打包（Packing，把多篇文档拼到 8K/32K/128K 定长）、全局 Batch 数百万到数千万 Token、学习率 Warmup + Cosine 或 WSD（Warmup-Stable-Decay，2024 后在开源社区流行）、BF16/FP8 混合精度、Loss Spike 检测与自动回滚、小时级 Checkpoint 与故障恢复。</li>
+                <li><strong>FP8 训练</strong>：DeepSeek-V3 首次在旗舰级模型上验证了 FP8 混合精度大规模预训练的可行性，把训练算力/带宽开销显著压低——2025 年起成为超大规模训练的主流选项之一（Blackwell 平台进一步支持 FP4 推理与训练探索）。</li>
+              </ul>
+              <p>
+                <strong>Continued Pretraining（CPT，继续预训练）</strong>与 <strong>Mid-training（中期训练）</strong>：在已有 Base 模型上，用特定领域语料（医疗、金融、代码）或超长上下文语料继续训练，低成本注入新知识或扩展上下文窗口（如从 8K 扩到 128K，常见组合：长文语料 + RoPE 位置缩放如 YaRN/ABF + 退火式学习率）。2024 年后头部模型普遍在 SFT 前插入一个“退火/中期训练”阶段：用少量最高质量的数学、代码、长文数据配以学习率衰减，换来显著的能力收益。
+              </p>
+            </div>
+
+            <div class="topic-block" id="stage-posttrain">
+              <h3>3. SFT、偏好对齐 与 强化学习 <span class="topic-tag">Stage 04 - 06</span></h3>
+              <ul>
+                <li>
+                  <strong>Supervised Fine-tuning（SFT，监督微调）</strong>：用几万到几十万条高质量“指令-回答”对话对，教会模型“按人类提问的格式回答问题”。要点：只在回答部分计算 Loss（Prompt 部分 Mask 掉）；套用 Chat Template；通常 1~3 个 epoch；常用 <strong>拒绝采样（Rejection Sampling）</strong>——让强模型对同一问题采多个答案，留下判对的/最好的作为训练数据；高质量数据贵精不贵多（LIMA 论文显示约 1000 条精选数据即可显著激活指令跟随）。2025 年后 SFT 数据里越来越多包含<strong>工具调用轨迹、多轮对话、思考链（CoT）冷启动</strong>。
+                </li>
+                <li>
+                  <strong>Preference Alignment（偏好对齐）</strong>：SFT 教会了“格式”，但没教会“哪种回答更好、更安全”。通过收集人类或强模型标注的 <code>(Chosen 更好回答, Rejected 较差回答)</code> 偏好对，用 <strong>RLHF（PPO）</strong>（需训练 Reward Model，链路重、难调）或更轻量的 <strong>DPO</strong>（直接优化偏好对，不需要 RM 和 Critic）拉大好坏回答的概率差距。2023 年后 DPO 家族百花齐放：IPO、KTO、ORPO、SimPO，以及 2025 年常用的 Iterative DPO（多轮“采样-标注-再训练”）与 <strong>RLAIF</strong>（用 AI 反馈替代人类标注，如 Constitutional AI 思路）。
+                </li>
+                <li>
+                  <strong>Reinforcement Learning（强化学习）</strong>：在数学、代码等<strong>结果可自动验证</strong>的任务上（答案是常量、代码能跑单元测试），不靠人工写步骤，而是让模型自己生成多条推理链（CoT），答对给正向奖励、答错惩罚——即 <strong>RLVR（Reinforcement Learning with Verifiable Rewards）</strong>，从而涌现出“反思、纠错、多步推演”的深度推理能力。代表：OpenAI o1（2024-09）、DeepSeek-R1（2025-01，R1-Zero 纯 RL 无 SFT 起步即出现 Aha moment）、以及 2025 年各家推理模型（Gemini 2.5、Claude 4.x 扩展思考、GPT-5）。常用算法是 <strong>GRPO</strong>（组内相对策略优化，见 1.3 节）及其改进版 DAPO / Dr.GRPO；2025 年下半年起，强化学习进一步延伸到<strong>Agent RL</strong>（在搜索、代码沙箱、浏览器等环境里做多轮工具调用训练，如 Kimi K2 的 Agentic RL）。
+                </li>
+              </ul>
+              <div class="callout callout-warm">
+                <div class="callout-title">⚠️ 常见误区</div>
+                <ul>
+                  <li><strong>“SFT 能给模型灌新知识”</strong> —— 事实性知识主要在预训练阶段注入；SFT/RL 的强项是行为、格式、推理策略与安全性。想让模型记住海量新知识，靠 CPT 或 RAG。</li>
+                  <li><strong>“RLHF 只是让模型讨好人类”</strong> —— PPO/DPO 的目标函数里通常带 KL 惩罚项约束不偏离参考模型太多；RLVR 则确实可以提升可验证任务的能力上限（但也可能只提升该任务上的搜索与检验能力，泛化性有争议）。</li>
+                  <li><strong>“后训练很便宜”</strong> —— 单次实验计算量小，但需要海量采样、评测、数据回流和反复迭代，2025 年头部实验室的后训练算力占比已显著上升。</li>
+                </ul>
+              </div>
+            </div>
+
+            <div class="topic-block" id="stage-compress">
+              <h3>4. 蒸馏、合并与后训练压缩 <span class="topic-tag">Stage 07</span></h3>
+              <p>
+                旗舰大模型（如 671B 参数）线上部署太贵，通常需要一整套“轻装上阵”的组合拳：
+              </p>
+              <ul>
+                <li><strong>知识蒸馏（Knowledge Distillation）</strong>：把大模型的输出分布或推理过程教给小模型（如 7B/32B）。两种主流：<strong>logit 级蒸馏</strong>（用教师 soft label 做 KL，见 1.3）；<strong>序列级蒸馏</strong>（教师生成数据，学生 SFT）——DeepSeek-R1 把推理数据蒸馏进 Qwen/Llama 1.5B~70B，让小模型在数学推理上大幅反超同规模原版。2025 年还出现了 <strong>On-policy Distillation</strong>（学生自己生成、教师逐 Token 打分），用更少算力迁移推理能力。</li>
+                <li><strong>模型合并（Model Merging）</strong>：把不同专长微调出的权重在参数空间融合——线性加权、Task Arithmetic、TIES-Merging、SLERP 等，开源社区用它低成本地“能力拼盘”。</li>
+                <li><strong>后训练量化（PTQ）</strong>：把权重体积压小 2~8 倍。INT8/INT4 权重量化（GPTQ、AWQ）、FP8（H100 起原生支持）、FP4（Blackwell 世代）、KV Cache 量化，以及端侧常见的 GGUF（llama.cpp）。量化会损失可接受范围内的精度，需要校准集与逐层误差评估。</li>
+                <li><strong>剪枝与稀疏</strong>：结构化/非结构化剪枝、2:4 半结构化稀疏（Ampere 起硬件支持），生产中直接收益不如量化，较少作为主力。</li>
+              </ul>
+            </div>
+
+            <div class="topic-block" id="stage-iter">
+              <h3>5. 上线后的持续迭代 <span class="topic-tag">Stage 08</span></h3>
+              <p>
+                模型上线不是终点，而是数据飞轮的起点：收集线上 Bad Case、用户点赞/点踩反馈、边界安全漏洞与人工复核数据，定期回流到 SFT/DPO 集或评测集，形成“部署 → 观测 → 迭代”的工程闭环。成熟团队会同时运转几条线：<strong>线下评测集回归</strong>（防止改 A 坏 B）、<strong>A/B 流量实验</strong>（对比新旧模型/提示词/路由策略）、<strong>模型路由与降级</strong>（简单请求丢给小模型/缓存，难题才升级到大模型）、<strong>数据隐私与合规审查</strong>（用户反馈脱敏后才能进入训练回流）。注意“持续微调”有灾难性遗忘风险，通常用版本冻结 + 回归门禁 + 必要时重放历史数据来约束。
+              </p>
+            </div>
+          </section>
+
+          <!-- 1.3 训练目标 -->
+          <section class="chapter-section" id="training-objectives">
+            <div class="section-header">
+              <div class="section-kicker">Section 1.3 · Training Objectives</div>
+              <h2>训练目标：不同模型结构对应不同学习目标</h2>
+              <p class="section-desc">
+                训练目标（Objective）决定了模型“考试怎么考”。考法不同，最终长出来的模型架构和擅长的任务也截然不同。理解目标函数，也就理解了为什么各阶段要用不同的数据形态与优化算法。
+              </p>
+            </div>
+
+            <div class="topic-block" id="obj-lm">
+              <h3>1. 主流语言建模目标对比 <span class="topic-tag">CLM / MLM / Span / Prefix</span></h3>
+              <div class="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>训练目标</th>
+                      <th>核心做法（怎么考）</th>
+                      <th>典型代表</th>
+                      <th>适用场景与优劣</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td><strong>Causal LM (CLM)</strong></td>
+                      <td>严格从左到右，每个位置预测下一个 Token（交叉熵，每个 Token 都算 Loss）</td>
+                      <td>GPT、LLaMA、Qwen、DeepSeek</td>
+                      <td>生成能力最强、架构统一、推理可完美复用 KV Cache，当前绝对主流</td>
+                    </tr>
+                    <tr>
+                      <td><strong>Masked LM (MLM)</strong></td>
+                      <td>随机遮住句中约 15% 的词（80% 替换为 [MASK]、10% 随机词、10% 不变），利用双向上下文填空</td>
+                      <td>BERT、RoBERTa</td>
+                      <td>擅长文本分类、语义理解与 Embedding 检索，但不擅长开放式文本生成</td>
+                    </tr>
+                    <tr>
+                      <td><strong>Span Corruption</strong></td>
+                      <td>把连续一小段词挖空替换成哨兵符（如 &lt;extra_id_0&gt;），Encoder 读全文，Decoder 还原被挖掉的片段</td>
+                      <td>T5、mT5</td>
+                      <td>兼顾双向上下文与生成能力，但 Encoder-Decoder 架构推理调度较复杂</td>
+                    </tr>
+                    <tr>
+                      <td><strong>Prefix LM</strong></td>
+                      <td>前缀部分双向可见（理解输入），后续生成部分单向因果掩码</td>
+                      <td>GLM-130B、PaLM 变体、UL2</td>
+                      <td>输入理解更充分，但前缀与生成切换对长上下文 KV 缓存不够纯粹</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+              <div class="callout callout-info">
+                <div class="callout-title">🧩 与 CLM 同族的重要变体：FIM（Fill-in-the-Middle）</div>
+                <p>
+                  代码补全为什么能“补中间”？训练时把文档随机切成 <code>前缀 + 中间 + 后缀</code>，用 PSM/SPSM 格式把后缀挪到前面，让模型在见到后缀的条件下预测中间内容——本质仍是自回归交叉熵，只是数据排列方式不同。现在的代码模型（StarCoder、DeepSeek-Coder、Qwen-Coder、Codex 系列）普遍在 FIM 上做继续预训练，这是 IDE 内联补全的技术基础。
+                </p>
+              </div>
+            </div>
+
+            <div class="topic-block" id="obj-mtp">
+              <h3>2. Multi-token Prediction（多词元预测） <span class="topic-tag">MTP</span></h3>
+              <p>
+                标准 CLM 每次只预测未来 1 个 Token，容易让模型目光短浅（只顾眼前局部语法）。<strong>Multi-token Prediction（MTP）</strong>要求模型在同一个位置同时预测未来 <code>n</code> 个 Token（例如 Meta 的 MTP 论文一次预测 4 个；DeepSeek-V3 采用“1 个主目标 + 1 个 MTP 模块”的轻量版，MTP 损失权重约 0.3）。
+              </p>
+              <ul>
+                <li><strong>算法收益</strong>：迫使模型提前规划更长远的语义结构，论文报告可提升代码与推理密度；训练时几乎不增加太多额外开销（MTP 模块是几层小 Transformer 头，串行连接）。</li>
+                <li><strong>Infra 收益</strong>：推理时 MTP 头可以干脆拆掉，也可以留下当 <strong>投机解码（Speculative Decoding）</strong>的草稿头——一次前向先猜出多个 Token，再由主模型并行验证，通过就一次吞多个，直接拉高生成速度（DeepSeek-V3 实测接受率约 80%+ 的量级，不同场景差异较大）。</li>
+                <li><strong>近亲技术</strong>：Medusa（在隐藏层上挂多个并行预测头）、EAGLE（特征层草稿）、独立 draft model 投机解码——都是“用便宜的方式猜，用主模型验证”的同一思想。</li>
+              </ul>
+            </div>
+
+            <div class="topic-block" id="obj-contrast-reward">
+              <h3>3. Contrastive Objective 与 Verifier / Reward Objective <span class="topic-tag">Embedding &amp; RL</span></h3>
+              <ul>
+                <li>
+                  <strong>对比学习目标（Contrastive Objective）</strong>：用于训练文本 Embedding 模型、Reranker 或多模态模型（CLIP）。核心是 <strong>InfoNCE Loss</strong>：
+                  <div class="formula-box">
+                    <div class="formula-main">L = −log [ exp(sim(q, k⁺)/τ) / Σ<sub>j</sub> exp(sim(q, k<sub>j</sub>)/τ) ]</div>
+                    <div class="formula-note">把“语义匹配的正样本对”拉近（分子），把“不相关的负样本”推远（分母里的所有 j）。负样本可以来自同 Batch 内其他样本（in-batch negatives），也可以专门挖掘“字面像但语义不同”的难负样本（hard negatives）。τ 是温度系数，控制分布尖锐度。它是 RAG 向量检索的基石（详见第 03、08 章）。</div>
+                  </div>
+                  2025 年 Embedding 模型的两个趋势：<strong>Matryoshka 表示学习（MRL）</strong>（一个模型可截断成 256/512/1024/4096 维按需取用）与<strong>指令感知 Embedding</strong>（查询前带任务指令，同类还有 Qwen3-Embedding 0.6B~8B 全尺寸开源）。
+                </li>
+                <li>
+                  <strong>验证器 / 奖励目标（Verifier / Reward Objective）</strong>：不再预测下一个词，而是给一段完整回答或每一步推理打一个标量分数，告诉策略模型“哪一步走对了、哪一步走偏了”。三种形态：
+                  <ul>
+                    <li><strong>判别式 Reward Model（ORM，结果奖励）</strong>：经典 Bradley-Terry 偏好概率 <code>P(y_w ≻ y_l) = σ(r(y_w) − r(y_l))</code>，用偏好对训练；RLHF 的标配。</li>
+                    <li><strong>过程奖励模型（PRM，Process Reward）</strong>：对每一步推理打分，信号更密，但标注成本高（常用“人工标注 + 蒙特卡洛推演”自动生成）。</li>
+                    <li><strong>生成式 RM / LLM-as-Judge</strong>：用一个更强的 LLM 按 rubric/成对比较打分（pairwise/listwise），灵活但昂贵且可能带位置偏见。</li>
+                    <li><strong>可验证奖励（Verifiable Reward）</strong>：数学判最终答案、代码跑单元测试、格式检查脚本——最“硬”的奖励，零标注成本、无法被评委偏置污染，是 RLVR 的基础。</li>
+                  </ul>
+                </li>
+              </ul>
+              <div class="callout callout-warm">
+                <div class="callout-title">⚠️ 奖励是被“钻空子”的</div>
+                <p>
+                  只要优化者足够强，任何奖励模型都会被找到漏洞：早期 RLHF 出现“回答越长分越高（verbosity bias）”、“一味附和用户（sycophancy）”；RLVR 中也有“猜到答案就抄题干”、“在思考链里反复复读凑长度”等 Reward Hacking。工程对策：奖励模型集成、长度惩罚、KL 约束、过程监督、人工抽检与红队。
+                </p>
+              </div>
+            </div>
+
+            <div class="topic-block" id="obj-rl-kd">
+              <h3>4. RL 目标 与 蒸馏目标：后训练的核心方程 <span class="topic-tag">PPO / GRPO / KD</span></h3>
+              <p>后训练里最常出现的三个目标函数，看懂它们就理解了一半的现代对齐算法：</p>
+              <div class="formula-box">
+                <div class="formula-main">RLHF 目标： max E<sub>y~π<sub>θ</sub></sub>[ r(x, y) ] − β · KL( π<sub>θ</sub>(·|x) ‖ π<sub>ref</sub>(·|x) )</div>
+                <div class="formula-note">
+                  第一项让回答拿高分；第二项 KL 惩罚把模型拉在参考模型（通常是 SFT 模型）附近，防止为了刷分而“说黑话/崩坏”。PPO 用 clip 比率 <code>min(ρA, clip(ρ, 1±ε)A)</code> 做小步更新，同时需要 Value 网络；DPO 则用闭式推导把 RM + PPO 折叠成一个直接对比好坏回答的分类损失：<code>L = −log σ(β[log(π/π_ref)(y_w) − log(π/π_ref)(y_l)])</code>。
+                </div>
+              </div>
+              <div class="formula-box">
+                <div class="formula-main">GRPO：A<sub>i</sub> = (r<sub>i</sub> − mean(r<sub>1..G</sub>)) / std(r<sub>1..G</sub>)</div>
+                <div class="formula-note">
+                  DeepSeek-R1 的看家算法：对同一个问题采样 G 条回答（如 8~16 条），用组内相对得分做优势估计，<strong>省掉 Value 网络</strong>，显存省一大块；再配合参考模型的 KL 或长度正则。后续 DAPO（clip-higher、token 级 Loss、动态采样）进一步提升了大规模 RL 的稳定性。
+                </div>
+              </div>
+              <div class="formula-box">
+                <div class="formula-main">知识蒸馏：L = (1 − α) · CE(y, p<sub>student</sub>) + α · T² · KL( p<sub>teacher</sub><sup>T</sup> ‖ p<sub>student</sub><sup>T</sup> )</div>
+                <div class="formula-note">
+                  教师模型的完整概率分布（软标签）比 one-hot 硬标签携带更多信息（“这个候选也有 5% 概率”本身是知识），温度 T 把分布放大以暴露长尾信息。工程上常只用序列级蒸馏（教师直接生成训练数据），因为逐 Token 获取教师 logits 需要教师在线驻留，成本高。
+                </div>
+              </div>
+              <div class="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>阶段</th>
+                      <th>数据形态</th>
+                      <th>目标函数</th>
+                      <th>典型优化类型</th>
+                      <th>产出变化</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td>Pretraining</td>
+                      <td>海量无标注文本</td>
+                      <td>Next-token CE（全 Token）</td>
+                      <td>AdamW + 大批量</td>
+                      <td>知识、语言、世界模型</td>
+                    </tr>
+                    <tr>
+                      <td>SFT</td>
+                      <td>指令-回答对</td>
+                      <td>Masked CE（仅回答 Token）</td>
+                      <td>AdamW / LoRA</td>
+                      <td>指令格式、风格、工具调用</td>
+                    </tr>
+                    <tr>
+                      <td>偏好对齐</td>
+                      <td>Chosen / Rejected 对</td>
+                      <td>Bradley-Terry RM → PPO；或 DPO 直接优化</td>
+                      <td>PPO / DPO</td>
+                      <td>有用性、无害性、品味</td>
+                    </tr>
+                    <tr>
+                      <td>推理强化（RLVR）</td>
+                      <td>题目 + 自动验证器</td>
+                      <td>Outcome reward + GRPO 优势 + KL 正则</td>
+                      <td>GRPO / DAPO</td>
+                      <td>长思维链、反思与自我纠错</td>
+                    </tr>
+                    <tr>
+                      <td>蒸馏</td>
+                      <td>教师输出 / logits</td>
+                      <td>KL / 序列级 CE</td>
+                      <td>AdamW</td>
+                      <td>压缩能力到小模型</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </section>
+
+          <!-- 1.4 规模化规律 -->
+          <section class="chapter-section" id="scaling-laws">
+            <div class="section-header">
+              <div class="section-kicker">Section 1.4 · Scaling Laws</div>
+              <h2>规模化规律：参数、数据与计算之间的经验关系</h2>
+              <p class="section-desc">
+                为什么大模型能成为一门严肃的工程科学？因为人们发现：只要算力、参数和数据按特定规律放大，模型 Loss 的下降就像物理定律一样可以提前预测——这让“训练前先算账”成为可能。
+              </p>
+            </div>
+
+            <div class="topic-block" id="kaplan-chinchilla">
+              <h3>1. Kaplan Scaling Laws 与 Chinchilla 计算最优 <span class="topic-tag">Power Law</span></h3>
+              <p>
+                OpenAI（Kaplan et al., 2020）首先发现：测试集交叉熵损失 <code>L</code> 与参数量 <code>N</code>、数据量 <code>D</code>、算力 <code>C</code> 在双对数坐标下呈稳定的<strong>幂律线性下降</strong>。但 Kaplan 当时认为“算力增加时，应该把绝大部分预算用来放大模型参数 N，数据 D 只需要少量增加”。
+              </p>
+              <p>
+                2022 年 DeepMind 的 <strong>Chinchilla</strong> 研究修正了这个结论：他们发现之前的大模型（如 Gopher 280B、GPT-3 175B 只训了 300B Token）严重“欠训练”（Under-trained）。在固定训练总算力 <code>C ≈ 6ND</code> 下，<strong>参数量 N 和训练 Token 数 D 应该等比例放大</strong>。论文给出的拟合形式：
+              </p>
+              <div class="formula-box">
+                <div class="formula-main">L(N, D) = E + A / N<sup>0.34</sup> + B / D<sup>0.28</sup> &nbsp;&nbsp;⇒&nbsp;&nbsp; D<sub>opt</sub> ≈ 20 × N</div>
+                <div class="formula-note">
+                  E 是不可约损失（数据本身的熵，约 1.69 nats/token），A ≈ 406，B ≈ 411。指数 0.34 与 0.28 的含义：继续堆参数比继续堆数据的边际收益略大一点点，但两者要按比例配合才不会浪费算力。举例：训练一个 7B 参数的模型，“训练计算最优”约需 20 × 7B = 140B 个高质量 Token；Chinchilla 70B（1.4T Token）用更少算力全面击败了 280B Gopher。
+                </div>
+              </div>
+            </div>
+
+            <div class="topic-block" id="data-optimal-mup">
+              <h3>2. Data-optimal 数据规模估计 与 超参数迁移（muP） <span class="topic-tag">Over-training &amp; muP</span></h3>
+              <ul>
+                <li>
+                  <strong>从 Compute-optimal 到 Inference-optimal（Over-training）</strong>：Chinchilla 只算了“训练阶段”最省钱，没算“上线推理”的账！如果一个 7B 模型上线后每天要服务上亿次请求，把训练数据从 140B 拉高到 <strong>15T~18T（约 2000×N 以上）</strong>，虽然训练变贵了，但换来一个推理极其便宜、能力却媲美老一代 70B 的“小钢炮”（如 Llama-3 8B 15T、Qwen2.5 7B 18T）。业界经验口诀：<strong>模型越小越要“喂饱”，大模型反而更接近 20×~100×</strong>。下面这张表能直观看出 Chinchilla 之后整个行业的转向：
+                  <div class="table-wrap">
+                    <table>
+                      <thead>
+                        <tr>
+                          <th>模型</th>
+                          <th>参数量</th>
+                          <th>训练 Token 数</th>
+                          <th>Tokens / 参数</th>
+                          <th>是否符合 Chinchilla（20×）</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        <tr>
+                          <td>GPT-3（2020）</td>
+                          <td>175B</td>
+                          <td>~300B</td>
+                          <td>~1.7×</td>
+                          <td>严重欠训练</td>
+                        </tr>
+                        <tr>
+                          <td>Chinchilla（2022）</td>
+                          <td>70B</td>
+                          <td>1.4T</td>
+                          <td>20×</td>
+                          <td>训练计算最优基准</td>
+                        </tr>
+                        <tr>
+                          <td>LLaMA-2 7B（2023）</td>
+                          <td>6.7B</td>
+                          <td>2T</td>
+                          <td>~300×</td>
+                          <td>超配 15 倍</td>
+                        </tr>
+                        <tr>
+                          <td>Llama-3 8B（2024）</td>
+                          <td>8B</td>
+                          <td>15T+</td>
+                          <td>~1,900×</td>
+                          <td>推理最优，超配近百倍</td>
+                        </tr>
+                        <tr>
+                          <td>Qwen2.5 7B（2024）</td>
+                          <td>7.6B</td>
+                          <td>18T</td>
+                          <td>~2,400×</td>
+                          <td>推理最优的极致实践</td>
+                        </tr>
+                      </tbody>
+                    </table>
+                  </div>
+                </li>
+                <li><strong>超参数迁移与 muP（Maximal Update Parametrization）</strong>：百亿/千亿模型试错一次动辄几十万美元，不可能直接网格搜索学习率。<strong>muP</strong> 通过一套严格的宽度缩放规则（对不同层/权重的初始化方差与学习率做 ∝1/width 类缩放），让你可以在 100M 的小模型上调好最优学习率和初始化方差，然后<strong>零样本迁移</strong>到 70B 大模型上依然保持最优（Tensor Programs 系列论文 + Modular/Mosaic 的实践）。注意：muP 主要解决“宽度/尺寸迁移”，Batch Size、序列长度的迁移仍要单独处理。</li>
+              </ul>
+            </div>
+
+            <div class="topic-block" id="emergent">
+              <h3>3. Emergent Abilities（涌现能力）及其争议 <span class="topic-tag">Phase Transition?</span></h3>
+              <p>
+                早期的观点（Wei et al., 2022）认为，当模型大到某个临界点（如 60B+），会突然“顿悟”出多位数加减法、多步推理等小模型完全为 0 的能力（涌现）。但后续研究（Schaeffer et al., 2023，“Are Emergent Abilities a Mirage?”）指出：所谓“陡峭跳变”很大程度上取决于<strong>评测指标是否非线性</strong>——比如要求“全对才算 1 分，错一个字符就 0 分”，或者用 Exact Match 这种离散指标；如果换成连续的 Loss 或 Token 级概率指标，能力增长其实是平滑连续的。
+              </p>
+              <p>
+                今天更务实的共识是：<strong>底层能力随规模平滑增长，但任务成功率在“阈值处”表现为突变</strong>——就像水位缓慢上涨，堤坝在某个刻度突然被淹没。这意味着两件事：① 不能指望靠“再大一点”保证碰巧解锁某能力，评测必须持续；② 反过来，当某个任务刚好差一口气时，小幅提升数据质量或后训练就可能带来“突然可用”的体感跃迁。
+              </p>
+            </div>
+
+            <div class="topic-block" id="test-time-scaling">
+              <h3>4. Test-time Compute Scaling 与 推理成本随思考长度扩张 <span class="topic-tag">System 2 Thinking</span></h3>
+              <p>
+                随着预训练高质量公开语料逐渐逼近瓶颈，大模型迎来了第二条增长曲线：<strong>Test-time Compute Scaling（测试时算力扩展）</strong>。不再一味把模型训得更大，而是让模型在回答前多花算力“想清楚”：
+              </p>
+              <ul>
+                <li><strong>串行长思考（Sequential Reasoning）</strong>：生成更长的思维链（1K~32K Token 的思考过程），边写边自我检查、纠错、回溯——o1 的核心范式，2025 年后成为推理模型标配（DeepSeek-R1、Gemini 2.5 Thinking、Claude 扩展思考、GPT-5 的 thinking  budget 档位）。</li>
+                <li><strong>并行采样与投票（Best-of-N / Self-Consistency）</strong>：同一问题采 N 条答案，多数表决或让 Verifier 挑最佳；<strong>搜索</strong>（MCTS、树搜索）进一步用过程奖励指导分支。</li>
+                <li><strong>推理式“元策略”</strong>：让模型学会“这道题要不要想、想多长、何时止损”，2025 年的新趋势是<strong>自适应/预算可控推理</strong>（effort control、budget forcing、overthinking 缓解）——简单题秒答，难题再烧 Token。</li>
+                <li><strong>收益曲线</strong>：在可验证任务（数学、代码）上，准确率通常随测试时算力近似 <strong>对数线性</strong>增长，但随后饱和；在开放写作类任务上提升有限，甚至出现“想太久反而变差”。</li>
+              </ul>
+              <div class="callout callout-warm">
+                <div class="callout-title">⚠️ AI Infra 新挑战：推理成本随思考长度扩张</div>
+                <p>
+                  传统问答输出 200 个 Token，而慢思考模型可能先在后台思考 8,000 个 Token 再输出 200 字。这直接导致单次请求的 <strong>Decode 步数暴增 40 倍、KV Cache 占用暴增、长尾延迟极高</strong>，并且推理由“短平快的闲聊”变成“长输出、强依赖长上下文”的负载形态，迫使推理引擎做更激进的 KV Cache 复用、投机解码、PD 分离与异步流式调度——这是第 10、11 章反复出现的主题。
+                </p>
+              </div>
+
+              <!-- Interactive Lab 2: FLOPs & Scaling Calculator -->
+              <div class="lab-card" id="lab-flops">
+                <div class="lab-head">
+                  <span class="lab-title">🧪 交互实验 2：训练/推理 FLOPs 与 Scaling Laws 估算器</span>
+                  <span class="lab-badge">AI Infra 算账工具</span>
+                </div>
+                <div class="lab-controls">
+                  <div class="control-item">
+                    <label><span>模型规格 Preset</span></label>
+                    <select id="calc-preset">
+                      <option value="7,7,15">Dense 7B（过训练 15T）</option>
+                      <option value="70,70,15">Dense 70B（15T Token）</option>
+                      <option value="671,37,14.8">MoE 671B-A37B（激活 37B）</option>
+                    </select>
+                  </div>
+                  <div class="control-item">
+                    <label>
+                      <span>上下文长度 (Context)</span>
+                      <span id="ctx-val">8,192</span>
+                    </label>
+                    <input type="range" id="ctx-slider" min="2048" max="131072" step="2048" value="8192" />
+                  </div>
+                  <div class="control-item">
+                    <label>
+                      <span>思考输出长度 (Decode)</span>
+                      <span id="dec-val">512</span>
+                    </label>
+                    <input type="range" id="dec-slider" min="64" max="8192" step="64" value="512" />
+                  </div>
+                </div>
+                <div class="lab-metrics">
+                  <div class="metric-box">
+                    <div class="metric-label">训练总算力 (6ND)</div>
+                    <div class="metric-val" id="m-train-flops">-</div>
+                    <div class="metric-sub" id="m-chinchilla">-</div>
+                  </div>
+                  <div class="metric-box">
+                    <div class="metric-label">FP16 静态权重显存</div>
+                    <div class="metric-val" id="m-weight-mem">-</div>
+                    <div class="metric-sub">≈ 2 Bytes × 总参数量</div>
+                  </div>
+                  <div class="metric-box">
+                    <div class="metric-label">单次 Prefill 算力</div>
+                    <div class="metric-val" id="m-prefill-flops">-</div>
+                    <div class="metric-sub">Compute-bound（算力受限）</div>
+                  </div>
+                  <div class="metric-box">
+                    <div class="metric-label">单次 Decode 算力</div>
+                    <div class="metric-val" id="m-decode-flops">-</div>
+                    <div class="metric-sub">Memory-bound（访存带宽受限）</div>
+                  </div>
+                </div>
+                <div class="metric-sub" style="margin-top: 10px;">
+                  注：MoE 用激活参数量估算计算量（≈37B），实际还有注意力项、路由与专家并行通信开销；真实部署中 MoE 的权重显存按总参数算（FP8 下 671B ≈ 671GB，需要多卡切分）。上下文很长时，注意力 O(L²) 项会显著抬高 Prefill 算力。
+                </div>
+              </div>
+            </div>
+
+            <div class="topic-block" id="data-wall">
+              <h3>5. 数据墙、重复训练与合成数据 <span class="topic-tag">Data Wall &amp; Synthetic Data</span></h3>
+              <p>
+                Scaling Laws 的残酷推论是：要按比例放大模型，就得按比例放大 Token。但高质量公开文本的存量是有限的——Epoch AI（2024）曾估算人类可利用的高质量公开文本数据可能在 <strong>2030 年前后</strong>被模型训练耗尽（“数据墙”）。整个行业正在用四种手段拆墙：
+              </p>
+              <ul>
+                <li><strong>过训练 + 数据重复（Multi-epoch）</strong>：把有限语料重复训练多轮。研究表明去重后的数据重复到 ~4 个 epoch 收益基本不衰减，继续重复则边际收益递减、甚至过拟合退化；因此“重复”只能延长跑道，不能替代新数据。</li>
+                <li><strong>合成数据（Synthetic Data）</strong>：用强模型生成教科书式内容、问答对、思维链、代码题（Phi 系列“教科书质量”路线）。风险是“模型近亲繁殖”——完全由模型生成的数据不加锚定会导致 <strong>Model Collapse（模型崩溃）</strong>：分布尾部消失、多样性退化（Nature 2024 有实证）。工程做法：保留真实数据锚点、做质量/多样性过滤、掺入可验证数据（代码/数学）。</li>
+                <li><strong>多模态与专业语料</strong>：把视频、音频、代码仓库、科学文献、企业私有数据纳入“Token 矿藏”。</li>
+                <li><strong>强化学习与测试时算力</strong>：把“数据瓶颈”转成“推理时算力瓶颈”——RLVR 从可验证环境里自动产数据，不需要人写答案（见 1.4 第 4 点）。</li>
+              </ul>
+              <div class="callout callout-info">
+                <div class="callout-title">⚙️ AI Infra 视角</div>
+                <p>
+                  数据墙也改变了算力结构：预训练算力仍在增长但增速放缓，<strong>后训练/RL 的算力占比上升</strong>，且 RL 负载以“超长采样 + 反复评测 + 环境交互”为特征，对集群的调度弹性、长尾延迟容忍度提出新要求（详见第 05、07 章）。
+                </p>
+              </div>
+            </div>
+          </section>
+
+          <!-- 1.5 能力与限制 -->
+          <section class="chapter-section" id="capabilities-limits">
+            <div class="section-header">
+              <div class="section-kicker">Section 1.5 · Capabilities &amp; Limits</div>
+              <h2>能力与限制：部署前必须显式管理的模型属性</h2>
+              <p class="section-desc">
+                大模型不是确定性的传统软件函数。在把它接入生产业务之前，必须对它的固有缺陷建立工程防线——不是“尽量不出错”，而是“出错时系统可控、可发现、可兜底”。
+              </p>
+            </div>
+
+            <div class="topic-block" id="hallucination">
+              <h3>1. 幻觉与事实性 &amp; 长尾知识与时效性 <span class="topic-tag">Hallucination &amp; Long-tail</span></h3>
+              <p>
+                因为模型本质是在“按概率续写最像真的文本”，当遇到训练语料里极少出现过的<strong>长尾冷门知识</strong>或截止时间后的新事件时，它依然会用极其自信的语气编造出不存在的论文、API、法条或引用——这就是<strong>幻觉（Hallucination）</strong>。即使是最前沿的模型，在高难度事实基准（如 SimpleQA 类）上的准确率仍远低于它在流行知识上的表现，且常伴随过度自信。
+              </p>
+              <p>按来源可分为三类，对应不同防线：</p>
+              <ul>
+                <li><strong>事实性幻觉（Factuality）</strong>：说错了客观世界的事 → RAG 检索接地 + 引用溯源 + 工具验证（用代码执行器/搜索引擎核实）。</li>
+                <li><strong>忠实性幻觉（Faithfulness）</strong>：总结或引用时偏离了给定源文档 → 引用锚定、抽取式核对、让模型逐句标注来源。</li>
+                <li><strong>推理过程“不诚实”</strong>：2025 年可解释性研究发现推理模型写出来的思考链未必是它真实的决策过程（“说一套想一套”） → 不能把 CoT 当作审计凭据，要靠结果校验与独立评测。</li>
+              </ul>
+              <p>
+                注意时效性问题是幻觉的“近亲”：截止时间后的新版本号、新价格、新 API，模型不知道却可能硬答。工程上以 RAG / 联网 / 系统提示注入当前时间 + 明确拒答策略为主。
+              </p>
+            </div>
+
+            <div class="topic-block" id="reasoning-calib">
+              <h3>2. 多步推理稳定性 &amp; 不确定性与校准 <span class="topic-tag">Calibration</span></h3>
+              <ul>
+                <li><strong>多步推理脆弱性</strong>：如果单步准确率是 95%，连续推理 15 步不出错的概率就只剩 <code>0.95¹⁵ ≈ 46%</code>，一步走偏后面全盘皆输。长思维链（CoT）的本质是“把隐式计算摊开成可检查的步骤”，配合验证器、自我纠错与多次采样投票可以显著提升稳定性，但也容易出现“想得太长反而绕晕”（overthinking）。</li>
+                <li><strong>校准（Calibration）失衡</strong>：一个校准良好的模型在“只有 30% 把握”时应该表现出犹豫或拒答；但经过 RLHF 的模型往往为了讨好人类偏好，变得“不管对错都很自信”。常用度量是 <strong>ECE（期望校准误差）</strong>——把“置信度”和“实际正确率”对比。工程对策：要求模型输出置信度并设阈值、不确定时降级到更强模型或转人工、对高风险答案做独立二次校验。</li>
+                <li><strong>选择性预测（Selective Prediction）</strong>：让系统学会“该拒答时就拒答、该升级时就升级”，比“永远硬答”安全得多。</li>
+              </ul>
+            </div>
+
+            <div class="topic-block" id="context-pollution">
+              <h3>3. 上下文污染、指令冲突 与 偏见安全风险 <span class="topic-tag">Safety &amp; Injection</span></h3>
+              <ul>
+                <li><strong>上下文污染与指令冲突</strong>：当系统提示词（System Prompt）、多轮历史对话和 RAG 召回的外部文档混在一起时，模型可能注意力分散（Lost in the Middle / Context Rot），甚至被外部网页里藏的恶意指令劫持——<strong>Prompt Injection（提示词注入）</strong>。2025 年后随着 Agent 与 MCP 工具链普及，出现了更危险的<strong>间接注入</strong>：网页/邮件/工具返回值里藏指令，诱导 Agent 读私密数据并外发。业界总结的危险组合叫 <strong>“Lethal Trifecta”</strong>：能访问私密数据 + 会处理不可信内容 + 具备对外通信能力。</li>
+                <li><strong>工程防线</strong>：把模型当“不可信组件”而非安全边界——最小权限工具、沙箱执行、不可逆操作人工确认、输入输出过滤、权限隔离（数据通道与控制通道分开）、护栏（Guardrails）与红队测试（Red-teaming）。OWASP 的 LLM Top 10 清单（提示注入、不安全输出处理、训练数据投毒、模型拒绝服务、供应链风险、敏感信息泄露、过度授权……）可作为检查表。</li>
+                <li><strong>偏见、毒性与社会风险</strong>：互联网语料自带的刻板印象、隐私信息与危险知识，需要通过数据过滤、对齐训练、安全护栏与红队对抗测试拦截；同时要注意“对齐也可能过度”（误伤正常请求）。</li>
+              </ul>
+            </div>
+
+            <div class="topic-block" id="cost-latency">
+              <h3>4. 成本、延迟与能耗 <span class="topic-tag">Economics</span></h3>
+              <p>
+                技术上能做到不代表商业上可行。百亿/千亿模型每一次推理都在消耗昂贵的 GPU 机时、电力和机房散热。因此，上线前必须明确业务的 SLA 红线，并和后面章节的指标对齐：
+              </p>
+              <ul>
+                <li><strong>首字延迟 TTFT（Time To First Token）</strong>：用户等待第一个字的时间，主要由 Prefill 决定；对话体验通常要求 &lt; 1 秒。</li>
+                <li><strong>TPOT / ITL（每输出 Token 时间）</strong>：决定“打字速度”；人类阅读约 5~10 字/秒，一般要求 TPOT ≤ 50~100ms。</li>
+                <li><strong>吞吐与 goodput</strong>：整机每秒总 Token 数；goodput 是“满足 SLO 的有效吞吐”。</li>
+                <li><strong>单位成本</strong>：$/1M Tokens（API 报价从 2025 年的每百万 Token 零点几美元到十几美元不等，取决于模型档位）；自建时用“GPU 每小时成本 ÷ 有效吞吐”折算。</li>
+                <li><strong>能耗</strong>：单卡 H100 SXM 满载约 700W，一台 8 卡服务器含 CPU/网络/散热可达 ~10kW；万卡集群是百兆瓦级用电，因此 <strong>Tokens/Watt</strong>（能效比）已成为和吞吐并列的核心指标，机房选址、液冷与 PUE 都是 Infra 的一部分。</li>
+              </ul>
+              <div class="callout">
+                <div class="callout-title">📋 一页速查：限制 → 根因 → 工程防线</div>
+                <div class="table-wrap" style="margin: 8px 0 0;">
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>限制</th>
+                        <th>根因</th>
+                        <th>典型症状</th>
+                        <th>工程防线</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr>
+                        <td>幻觉</td>
+                        <td>似然最大 ≠ 事实正确</td>
+                        <td>编造 API / 论文 / 引用</td>
+                        <td>RAG + 引用溯源 + 工具校验 + 拒答训练</td>
+                      </tr>
+                      <tr>
+                        <td>长尾 / 时效</td>
+                        <td>语料稀薄 / 知识截止</td>
+                        <td>不知道新版本、新价格</td>
+                        <td>检索、联网、CPT、注入当前日期</td>
+                      </tr>
+                      <tr>
+                        <td>多步推理</td>
+                        <td>误差累积（0.95¹⁵ ≈ 46%）</td>
+                        <td>一步错、全盘错</td>
+                        <td>CoT + 验证器 + 多次采样投票 + 工具执行</td>
+                      </tr>
+                      <tr>
+                        <td>校准失衡</td>
+                        <td>RLHF 偏好自信表达</td>
+                        <td>高置信度错答</td>
+                        <td>置信度阈值、拒答策略、二次校验</td>
+                      </tr>
+                      <tr>
+                        <td>上下文污染</td>
+                        <td>指令与数据同一通道</td>
+                        <td>提示注入、越权调用</td>
+                        <td>权限隔离、输入清洗、沙箱、人工确认</td>
+                      </tr>
+                      <tr>
+                        <td>偏见与毒性</td>
+                        <td>语料自带偏置</td>
+                        <td>歧视性、危险输出</td>
+                        <td>数据过滤 + 对齐 + 护栏 + 红队</td>
+                      </tr>
+                      <tr>
+                        <td>成本 / 延迟</td>
+                        <td>自回归串行 + 带宽天花板</td>
+                        <td>首字慢、长尾抖动</td>
+                        <td>批处理、缓存、量化、路由、蒸馏</td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- 1.6 优化维度 -->
+          <section class="chapter-section" id="optimization-dims">
+            <div class="section-header">
+              <div class="section-kicker">Section 1.6 · Optimization Dimensions</div>
+              <h2>优化维度：大模型工程不是单点算法问题</h2>
+              <p class="section-desc">
+                真正顶尖的大模型团队，拼的是“算法 × 数据 × 系统硬件”的联合优化（Co-design）。下面这 7 个维度贯穿本书后续所有章节，也是你评估任何一项“新优化技术”的坐标系。
+              </p>
+            </div>
+
+            <div class="topic-block" id="opt-data-param">
+              <h3>1. 数据效率 与 参数/激活效率 <span class="topic-tag">Algorithm &amp; Data</span></h3>
+              <ul>
+                <li><strong>数据效率</strong>：用更少但更干净、高信息密度的数据（去重、质量打分、课程学习、高质量合成数据）达到同样的 Loss，直接省下大量预训练机时。度量方式：达到目标 Loss 所需 Token 数 / 算力；“少 10 倍数据、不掉点”就是 10 倍算力。</li>
+                <li><strong>参数与激活效率</strong>：通过 MoE 稀疏激活、GQA/MLA 压缩 KV、权重共享、线性注意力/状态空间模型混合架构（Mamba、Gated DeltaNet 类，如 Qwen3-Next 的混合注意力路线）等架构创新，让“单位激活参数”发挥出更高的智能密度。</li>
+                <li><strong>小模型变强</strong>：蒸馏 + 优质数据把“前代中等模型能力”塞进小尺寸（2023 年的 7B ≈ 2021 年的 175B），端侧 0.5B~4B 模型在 2025 年已经能跑不错的对话与推理。</li>
+              </ul>
+            </div>
+
+            <div class="topic-block" id="opt-hw">
+              <h3>2. 显存带宽效率、通信效率 与 算力利用率（MFU） <span class="topic-tag">System &amp; Hardware</span></h3>
+              <div class="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>工程指标</th>
+                      <th>卡在了哪里（物理瓶颈）</th>
+                      <th>核心优化手段（后续章节详述）</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td><strong>显存带宽效率</strong></td>
+                      <td>GPU 算力很强，但数据从 HBM 显存搬到 SRAM 的路太窄（Memory-bound）。H100：80GB / 3.35 TB/s；H200：141GB / 4.8 TB/s；B200：192GB / 8 TB/s 级</td>
+                      <td>FlashAttention 算子融合、PagedAttention、INT8/FP4 权重量化、KV Cache 量化、GQA/MLA</td>
+                    </tr>
+                    <tr>
+                      <td><strong>通信效率</strong></td>
+                      <td>多卡/多机并行时，All-Reduce / All-to-All 同步梯度或激活值把 GPU 晾在原地等网络。卡间 NVLink 4 约 900GB/s、NVLink 5 约 1.8TB/s（双向），跨机 InfiniBand NDR 400Gb/s/端口，差了一个数量级</td>
+                      <td>计算与通信重叠（Overlap）、NVLink / RDMA 拓扑优化、张量并行与专家并行布局、梯度压缩</td>
+                    </tr>
+                    <tr>
+                      <td><strong>算力利用率（MFU）</strong></td>
+                      <td>Model FLOPs Utilization：实际有效算力 ÷ GPU 硬件峰值算力。大厂公开数据通常仅 35%~55%（Llama 3 405B 报告 38%~43%），其余损耗在 bubble、通信、重计算、数据加载与填充</td>
+                      <td>FP8 混合精度训练、动态序列打包（Packing）、消除 CPU Launch 开销（CUDA Graph）、减少流水线气泡</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+              <p>
+                别忘了训练的<strong>显存账本</strong>（第 05 章细讲）：混合精度 + AdamW 下，每个参数约需 16 Bytes 状态（BF16 权重 2 + BF16 梯度 2 + FP32 主权重 4 + 一阶动量 4 + 二阶动量 4），再加激活值；也就是说 7B 模型全量训练状态约 112GB、70B 约 1.1TB，早已超过单卡——这是 ZeRO/FSDP/TP/PP 等并行策略存在的根本原因。MFU 也不是越高越好：要配合 Roofline 判断当前任务到底是算力受限还是带宽受限，盲目堆 MFU 可能牺牲了总拥有成本。
+              </p>
+            </div>
+
+            <div class="topic-block" id="opt-serving">
+              <h3>3. 推理吞吐与延迟 &amp; 能效与单位 Token 成本 <span class="topic-tag">Serving Economics</span></h3>
+              <p>
+                推理服务永远在做一道权衡题：<strong>单个用户要低延迟（生成快），系统整体要高吞吐（Batch 尽量大、GPU 别闲着）</strong>。核心机制一张图记全：<strong>Continuous Batching（连续批处理）</strong>让请求随到随走、<strong>PagedAttention</strong> 把 KV Cache 分页像虚拟内存一样管理、<strong>Chunked Prefill</strong> 把长提示切块与 Decode 混排、<strong>Prefix Caching</strong> 复用公共前缀（系统提示词 / 多轮对话）、<strong>PD 分离</strong>（Prefill 与 Decode 拆到不同实例，互不拖累）和<strong>投机解码</strong>（小模型草稿 + 大模型验证）。再叠加 FP8/FP4 量化、GQA/MLA 压缩 KV，才能把 <strong>能效比（Tokens/Watt）</strong> 和 <strong>单位 Token 成本（$/1M Tokens）</strong> 打到极致。
+              </p>
+              <p>
+                算一笔示例账：一台 8×H100 服务器按 $2/GPU·小时 计约 $16/小时；若其总吞吐做到 10,000 Tokens/s，一小时产出 3,600 万 Token，折合成本约 <strong>$0.44 / 1M Tokens</strong>。把吞吐翻倍，单位成本减半——这就是为什么引擎团队的每一毫秒优化最终都变成了钱。评估服务时看 <strong>goodput</strong>（满足 TTFT/TPOT SLO 的有效吞吐）而不是裸吞吐。
+              </p>
+
+              <!-- Interactive Lab 3: Throughput vs Latency -->
+              <div class="lab-card" id="lab-tradeoff">
+                <div class="lab-head">
+                  <span class="lab-title">🧪 交互实验 3：推理 Batch Size 与 吞吐/延迟权衡直觉</span>
+                  <span class="lab-badge">Serving 视角</span>
+                </div>
+                <div class="lab-controls">
+                  <div class="control-item">
+                    <label>
+                      <span>并发 Batch Size</span>
+                      <span id="bs-val">16</span>
+                    </label>
+                    <input type="range" id="bs-slider" min="1" max="128" step="1" value="16" />
+                  </div>
+                </div>
+                <div class="lab-metrics">
+                  <div class="metric-box">
+                    <div class="metric-label">系统总吞吐 (Tokens/s)</div>
+                    <div class="metric-val" id="m-tps">-</div>
+                    <div class="metric-sub">Batch 越大，权重读取被分摊得越薄</div>
+                  </div>
+                  <div class="metric-box">
+                    <div class="metric-label">单用户生成延迟 (TPOT)</div>
+                    <div class="metric-val" id="m-tpot">-</div>
+                    <div class="metric-sub">并发过高时显存带宽与算力饱和，单人变慢</div>
+                  </div>
+                  <div class="metric-box">
+                    <div class="metric-label">当前主要瓶颈</div>
+                    <div class="metric-val" id="m-bottleneck" style="font-size: 15px;">-</div>
+                    <div class="metric-sub">Arithmetic Intensity 随 Batch 变化</div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Interactive Lab 4: KV Cache memory calculator -->
+              <div class="lab-card" id="lab-kv">
+                <div class="lab-head">
+                  <span class="lab-title">🧪 交互实验 4：KV Cache 显存账本估算器</span>
+                  <span class="lab-badge">长上下文杀手</span>
+                </div>
+                <p style="font-size: 13.5px; margin-bottom: 10px;">
+                  选一个模型，拖动上下文长度与并发数，看看为什么“128K 长上下文”真正的账单往往在 KV Cache 而不是权重上。
+                </p>
+                <div class="lab-controls">
+                  <div class="control-item">
+                    <label><span>模型 Preset</span></label>
+                    <select id="kv-preset">
+                      <option value="llama3-8b">Llama-3-8B（GQA 8 KV 头）</option>
+                      <option value="qwen25-7b">Qwen2.5-7B（GQA 4 KV 头）</option>
+                      <option value="qwen25-72b">Qwen2.5-72B（GQA 8 KV 头）</option>
+                      <option value="ds-v3">DeepSeek-V3（MLA 压缩，671B）</option>
+                    </select>
+                  </div>
+                  <div class="control-item">
+                    <label>
+                      <span>单条上下文长度</span>
+                      <span id="kv-ctx-val">32K</span>
+                    </label>
+                    <input type="range" id="kv-ctx-slider" min="10" max="20" step="1" value="15" />
+                  </div>
+                  <div class="control-item">
+                    <label>
+                      <span>并发序列数</span>
+                      <span id="kv-conc-val">8</span>
+                    </label>
+                    <input type="range" id="kv-conc-slider" min="1" max="64" step="1" value="8" />
+                  </div>
+                  <div class="control-item">
+                    <label><span>KV Cache 精度</span></label>
+                    <select id="kv-dtype">
+                      <option value="2">BF16 / FP16（2 字节）</option>
+                      <option value="1">FP8 / INT8（1 字节）</option>
+                      <option value="0.5">INT4（0.5 字节）</option>
+                    </select>
+                  </div>
+                </div>
+                <div class="lab-metrics">
+                  <div class="metric-box">
+                    <div class="metric-label">每 Token KV 占用</div>
+                    <div class="metric-val" id="kv-per-token">-</div>
+                    <div class="metric-sub" id="kv-formula">-</div>
+                  </div>
+                  <div class="metric-box">
+                    <div class="metric-label">KV Cache 总占用</div>
+                    <div class="metric-val" id="kv-total">-</div>
+                    <div class="metric-sub">上下文 × 并发 × 每 Token 占用</div>
+                  </div>
+                  <div class="metric-box">
+                    <div class="metric-label">权重显存（静态）</div>
+                    <div class="metric-val" id="kv-weights">-</div>
+                    <div class="metric-sub" id="kv-weights-sub">-</div>
+                  </div>
+                  <div class="metric-box">
+                    <div class="metric-label">合计 vs 单卡 80GB</div>
+                    <div class="metric-val" id="kv-fit">-</div>
+                    <div class="metric-sub" id="kv-fit-sub">-</div>
+                  </div>
+                </div>
+                <div class="metric-sub" id="kv-note" style="margin-top: 10px;"></div>
+              </div>
+            </div>
+          </section>
+
+          <footer class="chapter-footer">
+            <div>
+              <strong>第一章完 · 基础与训练范式</strong>
+              <div style="font-size: 13px; color: var(--muted);">
+                已覆盖知识图谱 01 分支全部 6 个模块、44 个核心知识点，并补充了 2025–2026 年的最新技术扩展
+              </div>
+            </div>
+            <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+              <a class="btn-ghost" href="../index.html">返回章节总目录</a>
+              <a class="btn-primary" href="../02-data/index.html">
+                下一章：02 数据工程与治理 →
+              </a>
+            </div>
+          </footer>
+        </article>
+      </main>
+    </div>
+
+    <script src="../../static/handbook.js"></script>
+    <script>
+      // Lab 1: Autoregressive Next-Token Prediction Demo
+      (() => {
+        const steps = [
+          {
+            chosen: "人工智能",
+            cands: [
+              { tok: "人工智能", base: 0.56 },
+              { tok: "大模型", base: 0.24 },
+              { tok: "计算机", base: 0.12 },
+              { tok: "今天", base: 0.08 },
+            ],
+          },
+          {
+            chosen: "正在",
+            cands: [
+              { tok: "正在", base: 0.48 },
+              { tok: "已经", base: 0.28 },
+              { tok: "将会", base: 0.16 },
+              { tok: "很难", base: 0.08 },
+            ],
+          },
+          {
+            chosen: "重塑",
+            cands: [
+              { tok: "重塑", base: 0.44 },
+              { tok: "改变", base: 0.34 },
+              { tok: "推动", base: 0.14 },
+              { tok: "取代", base: 0.08 },
+            ],
+          },
+          {
+            chosen: "软件工程",
+            cands: [
+              { tok: "软件工程", base: 0.52 },
+              { tok: "世界", base: 0.25 },
+              { tok: "生产力", base: 0.15 },
+              { tok: "人类社会", base: 0.08 },
+            ],
+          },
+        ];
+
+        const basePrompt = ["<BOS>", "如今", "，"];
+        let idx = 0;
+
+        const esc = (s) =>
+          String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+
+        const streamEl = document.getElementById("ntp-stream");
+        const probsEl = document.getElementById("ntp-probs");
+        const kvNoteEl = document.getElementById("ntp-kv-note");
+        const tempSlider = document.getElementById("temp-slider");
+        const tempVal = document.getElementById("temp-val");
+        const stepBtn = document.getElementById("ntp-step-btn");
+        const resetBtn = document.getElementById("ntp-reset-btn");
+
+        function applyTemp(cands, temp) {
+          const scaled = cands.map((c) => Math.pow(c.base, 1 / temp));
+          const sum = scaled.reduce((a, b) => a + b, 0);
+          return cands.map((c, i) => ({ tok: c.tok, p: scaled[i] / sum }));
+        }
+
+        function render() {
+          const temp = parseFloat(tempSlider.value);
+          tempVal.textContent = temp.toFixed(1);
+
+          const tokens = [...basePrompt, ...steps.slice(0, idx).map((s) => s.chosen)];
+          streamEl.innerHTML = tokens
+            .map(
+              (t, i) =>
+                `<span class="tok-chip ${i >= basePrompt.length && i === tokens.length - 1 ? "is-new" : ""}">${esc(t)}</span>`
+            )
+            .join("");
+
+          if (idx < steps.length) {
+            const dist = applyTemp(steps[idx].cands, temp);
+            probsEl.innerHTML = dist
+              .map(
+                (d) => `
+              <div class="prob-row">
+                <code>${esc(d.tok)}</code>
+                <div class="prob-track"><div class="prob-fill" style="width:${(d.p * 100).toFixed(1)}%"></div></div>
+                <span>${(d.p * 100).toFixed(1)}%</span>
+              </div>`
+              )
+              .join("");
+            stepBtn.disabled = false;
+            stepBtn.textContent = `采样 "${steps[idx].chosen}" 并继续 →`;
+          } else {
+            probsEl.innerHTML = `<div style="font-size:13.5px; color:var(--accent); font-weight:600;">✓ 序列生成完成（遇到 &lt;EOS&gt; 或达到最大长度）。</div>`;
+            stepBtn.disabled = true;
+            stepBtn.textContent = "已完成";
+          }
+
+          kvNoteEl.textContent = `当前序列长度：${tokens.length} Tokens ｜ 需缓存的 KV 历史条目：${tokens.length} 步（每多 1 步，显存线性增长，且只计算最新 1 个 Token 的 Q）`;
+        }
+
+        stepBtn.addEventListener("click", () => {
+          if (idx < steps.length) {
+            idx++;
+            render();
+          }
+        });
+        resetBtn.addEventListener("click", () => {
+          idx = 0;
+          render();
+        });
+        tempSlider.addEventListener("input", render);
+        render();
+      })();
+
+      // Lab 2: FLOPs & Memory Calculator
+      (() => {
+        const presetEl = document.getElementById("calc-preset");
+        const ctxSlider = document.getElementById("ctx-slider");
+        const decSlider = document.getElementById("dec-slider");
+        const ctxVal = document.getElementById("ctx-val");
+        const decVal = document.getElementById("dec-val");
+
+        function fmtFlops(f) {
+          if (f >= 1e24) return (f / 1e24).toFixed(2) + " YFLOPs (10²⁴)";
+          if (f >= 1e21) return (f / 1e21).toFixed(2) + " ZFLOPs (10²¹)";
+          if (f >= 1e18) return (f / 1e18).toFixed(2) + " EFLOPs (10¹⁸)";
+          if (f >= 1e15) return (f / 1e15).toFixed(2) + " PFLOPs (10¹⁵)";
+          return (f / 1e12).toFixed(2) + " TFLOPs (10¹²)";
+        }
+
+        function update() {
+          const [totB, actB, tokT] = presetEl.value.split(",").map(Number);
+          const ctx = parseInt(ctxSlider.value, 10);
+          const dec = parseInt(decSlider.value, 10);
+
+          ctxVal.textContent = ctx.toLocaleString();
+          decVal.textContent = dec.toLocaleString();
+
+          const N_tot = totB * 1e9;
+          const N_act = actB * 1e9;
+          const D = tokT * 1e12;
+
+          const trainFlops = 6 * N_act * D;
+          const chinchillaD = (20 * actB) / 1000; // in Trillions
+          const weightMemGB = totB * 2;
+          const prefillFlops = 2 * N_act * ctx;
+          const decodeFlops = 2 * N_act * dec;
+
+          document.getElementById("m-train-flops").textContent = fmtFlops(trainFlops);
+          document.getElementById("m-chinchilla").textContent = `Chinchilla 最优约 ${chinchillaD.toFixed(2)}T Tokens（当前 ${tokT}T）`;
+          document.getElementById("m-weight-mem").textContent = `${weightMemGB.toFixed(0)} GB`;
+          document.getElementById("m-prefill-flops").textContent = fmtFlops(prefillFlops);
+          document.getElementById("m-decode-flops").textContent = fmtFlops(decodeFlops);
+        }
+
+        presetEl.addEventListener("change", update);
+        ctxSlider.addEventListener("input", update);
+        decSlider.addEventListener("input", update);
+        update();
+      })();
+
+      // Lab 3: Batch Size vs Throughput/Latency
+      (() => {
+        const bsSlider = document.getElementById("bs-slider");
+        const bsVal = document.getElementById("bs-val");
+        const tpsEl = document.getElementById("m-tps");
+        const tpotEl = document.getElementById("m-tpot");
+        const bnEl = document.getElementById("m-bottleneck");
+
+        function update() {
+          const B = parseInt(bsSlider.value, 10);
+          bsVal.textContent = B;
+
+          // Simplified Roofline intuition for a 7B/32B-class model on single GPU
+          // Base step time ~ 12ms memory read + 0.35ms * B compute
+          const stepMs = 12 + 0.35 * B + (B > 64 ? (B - 64) * 0.25 : 0);
+          const tps = (B * 1000) / stepMs;
+
+          tpsEl.textContent = `${Math.round(tps).toLocaleString()} tok/s`;
+          tpotEl.textContent = `${stepMs.toFixed(1)} ms`;
+          if (B <= 16) {
+            bnEl.textContent = "Memory-bound（显存带宽受限）";
+            bnEl.style.color = "var(--warm)";
+          } else if (B <= 64) {
+            bnEl.textContent = "甜点区间（带宽→算力过渡）";
+            bnEl.style.color = "var(--accent)";
+          } else {
+            bnEl.textContent = "Compute / KV 显存双受限";
+            bnEl.style.color = "var(--info)";
+          }
+        }
+
+        bsSlider.addEventListener("input", update);
+        update();
+      })();
+
+      // Lab 4: KV Cache memory calculator
+      (() => {
+        const presets = {
+          "llama3-8b": {
+            name: "Llama-3-8B",
+            layers: 32,
+            kvHeads: 8,
+            headDim: 128,
+            factor: 2,
+            weightGB: 16,
+            weightNote: "BF16 权重 ≈ 8B × 2B",
+            formula: "2（K,V）× 32层 × 8 KV头 × 128维 × {b} 字节",
+          },
+          "qwen25-7b": {
+            name: "Qwen2.5-7B",
+            layers: 28,
+            kvHeads: 4,
+            headDim: 128,
+            factor: 2,
+            weightGB: 15.2,
+            weightNote: "BF16 权重 ≈ 7.6B × 2B",
+            formula: "2（K,V）× 28层 × 4 KV头 × 128维 × {b} 字节",
+          },
+          "qwen25-72b": {
+            name: "Qwen2.5-72B",
+            layers: 80,
+            kvHeads: 8,
+            headDim: 128,
+            factor: 2,
+            weightGB: 145,
+            weightNote: "BF16 权重 ≈ 72.7B × 2B",
+            formula: "2（K,V）× 80层 × 8 KV头 × 128维 × {b} 字节",
+          },
+          "ds-v3": {
+            name: "DeepSeek-V3",
+            layers: 61,
+            kvHeads: 1,
+            headDim: 576,
+            factor: 1,
+            weightGB: 671,
+            weightNote: "FP8 权重 ≈ 671B × 1B（需多卡切分）",
+            formula: "61层 × (512+64) 维 × {b} 字节（MLA 潜在向量）",
+          },
+        };
+
+        const presetEl = document.getElementById("kv-preset");
+        const ctxSlider = document.getElementById("kv-ctx-slider");
+        const concSlider = document.getElementById("kv-conc-slider");
+        const dtypeEl = document.getElementById("kv-dtype");
+        const ctxVal = document.getElementById("kv-ctx-val");
+        const concVal = document.getElementById("kv-conc-val");
+        const perTokenEl = document.getElementById("kv-per-token");
+        const formulaEl = document.getElementById("kv-formula");
+        const totalEl = document.getElementById("kv-total");
+        const weightsEl = document.getElementById("kv-weights");
+        const weightsSubEl = document.getElementById("kv-weights-sub");
+        const fitEl = document.getElementById("kv-fit");
+        const fitSubEl = document.getElementById("kv-fit-sub");
+        const noteEl = document.getElementById("kv-note");
+
+        function fmtKB(bytes) {
+          if (bytes >= 1024 * 1024) return (bytes / 1024 / 1024).toFixed(2) + " MB";
+          if (bytes >= 1024) return (bytes / 1024).toFixed(1) + " KB";
+          return bytes.toFixed(0) + " B";
+        }
+
+        function fmtGB(gb) {
+          if (gb >= 1024) return (gb / 1024).toFixed(2) + " TB";
+          return gb.toFixed(1) + " GB";
+        }
+
+        function fmtCtx(ctx) {
+          if (ctx >= 1048576) return "1M";
+          return ctx / 1024 + "K";
+        }
+
+        function update() {
+          const p = presets[presetEl.value];
+          const ctx = Math.pow(2, parseInt(ctxSlider.value, 10));
+          const conc = parseInt(concSlider.value, 10);
+          const b = parseFloat(dtypeEl.value);
+
+          ctxVal.textContent = fmtCtx(ctx);
+          concVal.textContent = conc;
+
+          const perTokenBytes = p.factor * p.layers * p.kvHeads * p.headDim * b;
+          const kvTotalGB = (perTokenBytes * ctx * conc) / 1e9;
+          const totalGB = p.weightGB + kvTotalGB;
+          const capPct = (totalGB / 80) * 100;
+
+          perTokenEl.textContent = fmtKB(perTokenBytes);
+          formulaEl.textContent = p.formula.replace("{b}", String(b));
+          totalEl.textContent = fmtGB(kvTotalGB);
+          weightsEl.textContent = fmtGB(p.weightGB);
+          weightsSubEl.textContent = p.weightNote;
+
+          if (totalGB <= 80) {
+            fitEl.textContent = `${capPct.toFixed(0)}% 已满`;
+            fitEl.style.color = capPct > 85 ? "var(--warm)" : "var(--accent)";
+            fitSubEl.textContent = `合计 ${totalGB.toFixed(1)} GB，尚余 ${(80 - totalGB).toFixed(1)} GB 给激活/碎片/运行时`;
+          } else {
+            fitEl.textContent = `超 ${fmtGB(totalGB - 80)}`;
+            fitEl.style.color = "var(--warm)";
+            fitSubEl.textContent = `合计 ${totalGB.toFixed(1)} GB，需要多卡切分（TP/PP）或降低并发/上下文`;
+          }
+
+          const kvShare = (kvTotalGB / totalGB) * 100;
+          noteEl.textContent =
+            `▸ 在 ${fmtCtx(ctx)} × ${conc} 并发下，KV Cache 占总显存 ${kvShare.toFixed(0)}%。` +
+            `注意每生成 1 个 Token，Decode 阶段都要把这 ${fmtGB(kvTotalGB)} 的 KV 与权重一起从 HBM 读一遍——这就是长上下文 Memory-bound 的直接来源。` +
+            `生产中常用三招压这块账：PagedAttention（按页按需分配，消除预留浪费）、GQA/MLA（架构层压缩，如 DeepSeek 的 68KB→更小）、KV 量化（FP8/INT4，上左选一档即可看到效果）。`;
+        }
+
+        presetEl.addEventListener("change", update);
+        ctxSlider.addEventListener("input", update);
+        concSlider.addEventListener("input", update);
+        dtypeEl.addEventListener("change", update);
+        update();
+      })();
+    </script>
+  </body>
+</html>

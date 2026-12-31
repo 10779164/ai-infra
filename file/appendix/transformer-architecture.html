@@ -1,0 +1,2962 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Transformer 全流程图解：从 Embedding、Self-Attention、位置编码到 Decoder 自回归生成。">
+  <meta name="color-scheme" content="light dark">
+  <title>Transformer 全流程图解</title>
+  <style>
+    :root {
+      --bg: #f3f5f0;
+      --paper: #fdfdfb;
+      --paper-raised: #ffffff;
+      --ink: #17201c;
+      --ink-soft: #35423c;
+      --muted: #68766f;
+      --line: #d7ded8;
+      --line-strong: #bdc9c1;
+      --green: #1f6b58;
+      --green-soft: #e7f0eb;
+      --green-deep: #154d40;
+      --orange: #bd603b;
+      --orange-soft: #f7e9e1;
+      --code-bg: #15211d;
+      --code-ink: #e7f0eb;
+      --shadow: 0 14px 42px rgba(25, 44, 36, 0.08);
+      --sans: "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
+      --serif: "Iowan Old Style", "Noto Serif CJK SC", "Songti SC", serif;
+      --mono: "Cascadia Code", "SFMono-Regular", Consolas, monospace;
+      --sidebar-width: 286px;
+      --content-width: 920px;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html {
+      scroll-behavior: smooth;
+      scroll-padding-top: 28px;
+    }
+
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: var(--sans);
+      font-size: 17px;
+      line-height: 1.9;
+      text-rendering: optimizeLegibility;
+    }
+
+    ::selection {
+      background: var(--green);
+      color: #fff;
+    }
+
+    a {
+      color: var(--green);
+      text-decoration-thickness: 1px;
+      text-underline-offset: 3px;
+    }
+
+    button {
+      font: inherit;
+    }
+
+    button:focus-visible,
+    a:focus-visible,
+    summary:focus-visible {
+      outline: 2px solid var(--orange);
+      outline-offset: 3px;
+    }
+
+    .reading-progress {
+      position: fixed;
+      inset: 0 0 auto;
+      z-index: 80;
+      height: 3px;
+      background: transparent;
+      pointer-events: none;
+    }
+
+    .reading-progress span {
+      display: block;
+      width: 0;
+      height: 100%;
+      background: var(--orange);
+    }
+
+    .shell {
+      display: grid;
+      grid-template-columns: var(--sidebar-width) minmax(0, 1fr);
+      max-width: 1480px;
+      min-height: 100vh;
+      margin: 0 auto;
+    }
+
+    .sidebar {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      padding: 28px 22px 24px;
+      overflow-y: auto;
+      background: var(--paper);
+      border-right: 1px solid var(--line);
+    }
+
+    .brand {
+      display: flex;
+      gap: 12px;
+      align-items: center;
+      padding: 0 8px 22px;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .brand-mark {
+      display: grid;
+      flex: 0 0 36px;
+      width: 36px;
+      height: 36px;
+      place-items: center;
+      color: var(--paper);
+      background: var(--green-deep);
+      border-radius: 7px;
+      font-family: var(--mono);
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+    }
+
+    .brand-copy strong {
+      display: block;
+      font-family: var(--serif);
+      font-size: 17px;
+      font-weight: 600;
+      line-height: 1.3;
+    }
+
+    .brand-copy span {
+      display: block;
+      margin-top: 3px;
+      color: var(--muted);
+      font-family: var(--mono);
+      font-size: 10px;
+      letter-spacing: 0.08em;
+    }
+
+    .toc-label {
+      margin: 22px 8px 10px;
+      color: var(--muted);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+    }
+
+    .toc {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .toc-group {
+      padding: 1px 0;
+    }
+
+    .toc-link {
+      display: block;
+      color: var(--ink-soft);
+      text-decoration: none;
+      border-left: 2px solid transparent;
+      transition: color 160ms ease, background-color 160ms ease, border-color 160ms ease;
+    }
+
+    .toc-link:hover {
+      color: var(--green);
+      background: var(--green-soft);
+    }
+
+    .toc-link.is-active {
+      color: var(--green-deep);
+      background: var(--green-soft);
+      border-left-color: var(--green);
+    }
+
+    .toc-level-2 {
+      padding: 7px 10px;
+      font-size: 13px;
+      font-weight: 600;
+      line-height: 1.55;
+    }
+
+    .toc-children {
+      display: none;
+      padding: 2px 0 7px 9px;
+    }
+
+    .toc-group:has(.toc-level-2.is-active) .toc-children,
+    .toc-group:has(.toc-level-3.is-active) .toc-children {
+      display: block;
+    }
+
+    .toc-level-3 {
+      padding: 4px 8px;
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.55;
+    }
+
+    .sidebar-footer {
+      margin-top: auto;
+      padding: 24px 8px 0;
+      border-top: 1px solid var(--line);
+    }
+
+    .sidebar-footer p {
+      margin: 0 0 12px;
+      color: var(--muted);
+      font-size: 11px;
+      line-height: 1.6;
+    }
+
+    .print-button,
+    .nav-toggle,
+    .back-to-top {
+      border: 1px solid var(--line-strong);
+      background: var(--paper-raised);
+      color: var(--ink);
+      border-radius: 6px;
+      cursor: pointer;
+    }
+
+    .print-button {
+      width: 100%;
+      padding: 9px 12px;
+      font-size: 12px;
+      font-weight: 600;
+    }
+
+    .print-button:hover,
+    .nav-toggle:hover,
+    .back-to-top:hover {
+      border-color: var(--green);
+      color: var(--green);
+    }
+
+    .main {
+      min-width: 0;
+    }
+
+    .article {
+      width: 100%;
+    }
+
+    .hero {
+      position: relative;
+      overflow: hidden;
+      padding: 64px clamp(24px, 5vw, 72px) 46px;
+      background: var(--paper);
+      border-bottom: 1px solid var(--line);
+    }
+
+    .hero-inner {
+      display: grid;
+      grid-template-columns: minmax(0, 1.3fr) minmax(250px, 0.7fr);
+      gap: clamp(34px, 6vw, 76px);
+      align-items: center;
+      max-width: var(--content-width);
+      margin: 0 auto;
+    }
+
+    .eyebrow {
+      display: inline-flex;
+      gap: 9px;
+      align-items: center;
+      margin-bottom: 20px;
+      color: var(--green);
+      font-family: var(--mono);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+    }
+
+    .eyebrow::before {
+      width: 24px;
+      height: 2px;
+      background: var(--orange);
+      content: "";
+    }
+
+    .hero h1 {
+      max-width: 640px;
+      margin: 0;
+      font-family: var(--serif);
+      font-size: clamp(42px, 5vw, 68px);
+      font-weight: 600;
+      letter-spacing: 0;
+      line-height: 1.03;
+    }
+
+    .hero h1 span {
+      display: block;
+      margin-top: 9px;
+      color: var(--green-deep);
+    }
+
+    .hero-lead {
+      max-width: 620px;
+      margin: 24px 0 0;
+      color: var(--ink-soft);
+      font-size: 16px;
+      line-height: 1.85;
+    }
+
+    .hero-stats {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0;
+      margin: 28px 0 0;
+      color: var(--muted);
+      font-family: var(--mono);
+      font-size: 11px;
+    }
+
+    .hero-stats span {
+      display: inline-flex;
+      align-items: center;
+    }
+
+    .hero-stats span + span::before {
+      width: 1px;
+      height: 12px;
+      margin: 0 13px;
+      background: var(--line-strong);
+      content: "";
+    }
+
+    .attention-demo {
+      padding: 22px;
+      background: var(--bg);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      box-shadow: var(--shadow);
+    }
+
+    .attention-demo-head {
+      display: flex;
+      justify-content: space-between;
+      margin-bottom: 12px;
+      color: var(--muted);
+      font-family: var(--mono);
+      font-size: 10px;
+      letter-spacing: 0.06em;
+    }
+
+    .matrix-axis {
+      display: grid;
+      grid-template-columns: 42px repeat(4, 1fr);
+      gap: 4px;
+      align-items: center;
+      color: var(--muted);
+      font-size: 10px;
+      text-align: center;
+    }
+
+    .matrix-axis span:first-child {
+      text-align: left;
+    }
+
+    .attention-matrix {
+      display: grid;
+      grid-template-columns: 42px repeat(4, 1fr);
+      gap: 4px;
+      margin-top: 4px;
+    }
+
+    .matrix-row-label {
+      display: flex;
+      align-items: center;
+      color: var(--ink-soft);
+      font-size: 11px;
+      font-weight: 600;
+    }
+
+    .heat {
+      display: grid;
+      aspect-ratio: 1;
+      place-items: center;
+      min-width: 0;
+      color: var(--ink);
+      border-radius: 4px;
+      font-family: var(--mono);
+      font-size: 10px;
+    }
+
+    .heat-1 { background: color-mix(in srgb, var(--green) 8%, var(--paper)); }
+    .heat-2 { background: color-mix(in srgb, var(--green) 20%, var(--paper)); }
+    .heat-3 { background: color-mix(in srgb, var(--green) 38%, var(--paper)); }
+    .heat-4 { background: color-mix(in srgb, var(--green) 62%, var(--paper)); color: #fff; }
+    .heat-5 { background: var(--green-deep); color: #fff; }
+
+    .demo-formula {
+      margin-top: 18px;
+      padding-top: 16px;
+      color: var(--green-deep);
+      border-top: 1px solid var(--line);
+      font-family: var(--serif);
+      font-size: 19px;
+      font-style: italic;
+      text-align: center;
+    }
+
+    .article-content {
+      max-width: var(--content-width);
+      margin: 0 auto;
+      padding: 12px clamp(24px, 5vw, 64px) 96px;
+    }
+
+    .article-content > p {
+      margin: 0 0 1.2em;
+      color: var(--ink-soft);
+    }
+
+    .article-content h2 {
+      position: relative;
+      margin: 82px 0 30px;
+      padding-top: 22px;
+      border-top: 1px solid var(--line-strong);
+      font-family: var(--serif);
+      font-size: clamp(27px, 3vw, 36px);
+      font-weight: 600;
+      letter-spacing: 0;
+      line-height: 1.28;
+    }
+
+    .article-content h2::before {
+      position: absolute;
+      top: -1px;
+      left: 0;
+      width: 54px;
+      height: 2px;
+      background: var(--orange);
+      content: "";
+    }
+
+    .article-content h3 {
+      margin: 46px 0 18px;
+      color: var(--green-deep);
+      font-family: var(--serif);
+      font-size: 23px;
+      font-weight: 600;
+      letter-spacing: 0;
+      line-height: 1.4;
+    }
+
+    .article-content h4 {
+      margin: 32px 0 12px;
+      font-size: 18px;
+      font-weight: 700;
+      line-height: 1.5;
+    }
+
+    .heading-anchor {
+      position: absolute;
+      margin-left: -0.7em;
+      color: var(--orange);
+      opacity: 0;
+      text-decoration: none;
+      transition: opacity 150ms ease;
+    }
+
+    h2:hover .heading-anchor,
+    h3:hover .heading-anchor,
+    .heading-anchor:focus {
+      opacity: 1;
+    }
+
+    .article-content ul,
+    .article-content ol {
+      margin: 0 0 1.35em;
+      padding-left: 1.45em;
+      color: var(--ink-soft);
+    }
+
+    .article-content li {
+      margin: 0.28em 0;
+      padding-left: 0.2em;
+    }
+
+    .article-content li::marker {
+      color: var(--green);
+    }
+
+    .article-content blockquote {
+      position: relative;
+      margin: 30px 0;
+      padding: 24px 28px 24px 31px;
+      color: var(--ink);
+      background: var(--green-soft);
+      border-left: 3px solid var(--green);
+      border-radius: 0 8px 8px 0;
+    }
+
+    .article-content blockquote p {
+      margin: 0;
+      color: inherit;
+    }
+
+    .article-content blockquote p + p {
+      margin-top: 0.6em;
+    }
+
+    .article-content hr {
+      height: 1px;
+      margin: 42px 0;
+      background: var(--line);
+      border: 0;
+    }
+
+    .article-content code {
+      padding: 0.14em 0.36em;
+      color: var(--green-deep);
+      background: var(--green-soft);
+      border: 1px solid color-mix(in srgb, var(--green) 16%, var(--line));
+      border-radius: 4px;
+      font-family: var(--mono);
+      font-size: 0.86em;
+    }
+
+    .code-shell {
+      margin: 28px 0 34px;
+      overflow: hidden;
+      background: var(--code-bg);
+      border: 1px solid color-mix(in srgb, var(--code-bg) 80%, var(--line));
+      border-radius: 8px;
+      box-shadow: 0 10px 26px rgba(11, 22, 17, 0.12);
+    }
+
+    .code-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      min-height: 42px;
+      padding: 7px 12px 7px 16px;
+      color: #9fb2aa;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.09);
+      font-family: var(--mono);
+      font-size: 10px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+
+    .quiet-button {
+      min-height: 30px;
+      padding: 5px 10px;
+      color: var(--muted);
+      background: transparent;
+      border: 1px solid var(--line);
+      border-radius: 5px;
+      font-family: var(--sans);
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .quiet-button:hover {
+      color: var(--green);
+      border-color: var(--green);
+    }
+
+    .code-toolbar .quiet-button {
+      color: #c4d3cc;
+      border-color: rgba(255, 255, 255, 0.18);
+    }
+
+    .code-toolbar .quiet-button:hover {
+      color: #fff;
+      border-color: #fff;
+    }
+
+    .code-shell pre {
+      margin: 0;
+      padding: 20px 22px 22px;
+      overflow: auto;
+      color: var(--code-ink);
+      background: transparent;
+      font-family: var(--mono);
+      font-size: 13px;
+      line-height: 1.75;
+    }
+
+    .code-shell code {
+      padding: 0;
+      color: inherit;
+      background: none;
+      border: 0;
+      font-size: inherit;
+    }
+
+    .diagram-shell {
+      margin: 34px 0 42px;
+      padding: 0;
+      overflow: hidden;
+      background: var(--paper-raised);
+      border: 1px solid var(--line-strong);
+      border-radius: 8px;
+    }
+
+    .diagram-toolbar {
+      display: flex;
+      gap: 16px;
+      align-items: center;
+      justify-content: space-between;
+      min-height: 44px;
+      padding: 7px 10px 7px 16px;
+      background: color-mix(in srgb, var(--green-soft) 58%, var(--paper));
+      border-bottom: 1px solid var(--line);
+    }
+
+    .diagram-kicker {
+      display: inline-flex;
+      gap: 8px;
+      align-items: center;
+      color: var(--green-deep);
+      font-family: var(--mono);
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+    }
+
+    .status-dot {
+      width: 7px;
+      height: 7px;
+      background: var(--orange);
+      border-radius: 50%;
+    }
+
+    .diagram-actions {
+      display: flex;
+      gap: 6px;
+    }
+
+    .mermaid {
+      margin: 0;
+      padding: 28px 22px;
+      overflow: auto;
+      background: transparent;
+      font-family: var(--sans);
+      text-align: center;
+    }
+
+    .mermaid[data-processed="true"] {
+      padding: 28px 18px;
+    }
+
+    .mermaid svg {
+      max-width: 100%;
+      height: auto;
+    }
+
+    .mermaid:not([data-processed="true"]) {
+      color: var(--muted);
+      font-family: var(--mono);
+      font-size: 12px;
+      line-height: 1.65;
+      text-align: left;
+      white-space: pre-wrap;
+    }
+
+    .diagram-caption {
+      padding: 0 18px 14px;
+      color: var(--muted);
+      font-family: var(--mono);
+      font-size: 10px;
+      letter-spacing: 0.06em;
+      text-align: right;
+    }
+
+    .diagram-source {
+      border-top: 1px solid var(--line);
+    }
+
+    .diagram-source summary {
+      padding: 10px 18px;
+      color: var(--muted);
+      font-size: 11px;
+      cursor: pointer;
+    }
+
+    .diagram-source pre {
+      margin: 0;
+      padding: 18px;
+      overflow: auto;
+      color: var(--code-ink);
+      background: var(--code-bg);
+      font-family: var(--mono);
+      font-size: 12px;
+      line-height: 1.65;
+    }
+
+    .diagram-source code {
+      padding: 0;
+      color: inherit;
+      background: none;
+      border: 0;
+    }
+
+    .table-wrap {
+      margin: 28px 0 34px;
+      overflow-x: auto;
+      border-top: 1px solid var(--line-strong);
+      border-bottom: 1px solid var(--line-strong);
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 14px;
+      line-height: 1.65;
+    }
+
+    th,
+    td {
+      padding: 12px 14px;
+      text-align: left;
+      vertical-align: top;
+      border-bottom: 1px solid var(--line);
+    }
+
+    th {
+      color: var(--green-deep);
+      background: var(--green-soft);
+      font-weight: 700;
+    }
+
+    tr:last-child td {
+      border-bottom: 0;
+    }
+
+    mjx-container[display="true"] {
+      margin: 1.5em 0 !important;
+      overflow-x: auto;
+      overflow-y: hidden;
+    }
+
+    .article-footer {
+      max-width: var(--content-width);
+      margin: 0 auto;
+      padding: 28px clamp(24px, 5vw, 64px) 56px;
+      color: var(--muted);
+      border-top: 1px solid var(--line);
+      font-size: 12px;
+      line-height: 1.7;
+    }
+
+    .article-footer strong {
+      color: var(--ink-soft);
+    }
+
+    .mobile-bar {
+      display: none;
+    }
+
+    .back-to-top {
+      position: fixed;
+      right: 22px;
+      bottom: 22px;
+      z-index: 35;
+      display: grid;
+      width: 42px;
+      height: 42px;
+      place-items: center;
+      color: var(--green-deep);
+      font-size: 18px;
+      opacity: 0;
+      pointer-events: none;
+      transform: translateY(8px);
+      transition: opacity 160ms ease, transform 160ms ease;
+    }
+
+    .back-to-top.is-visible {
+      opacity: 1;
+      pointer-events: auto;
+      transform: translateY(0);
+    }
+
+    .diagram-dialog {
+      width: min(1180px, calc(100vw - 32px));
+      max-width: none;
+      max-height: calc(100vh - 32px);
+      padding: 0;
+      overflow: hidden;
+      color: var(--ink);
+      background: var(--paper);
+      border: 1px solid var(--line-strong);
+      border-radius: 8px;
+      box-shadow: 0 28px 80px rgba(0, 0, 0, 0.28);
+    }
+
+    .diagram-dialog::backdrop {
+      background: rgba(7, 14, 11, 0.66);
+      backdrop-filter: blur(3px);
+    }
+
+    .dialog-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 12px 10px 18px;
+      color: var(--muted);
+      border-bottom: 1px solid var(--line);
+      font-family: var(--mono);
+      font-size: 11px;
+    }
+
+    .dialog-body {
+      max-height: calc(100vh - 100px);
+      padding: 26px;
+      overflow: auto;
+      text-align: center;
+    }
+
+    .dialog-body svg {
+      max-width: 100%;
+      height: auto;
+    }
+
+    .is-hidden {
+      display: none;
+    }
+
+    @media (max-width: 980px) {
+      .shell {
+        display: block;
+      }
+
+      .mobile-bar {
+        position: sticky;
+        top: 0;
+        z-index: 60;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        min-height: 58px;
+        padding: 8px 16px;
+        background: color-mix(in srgb, var(--paper) 94%, transparent);
+        border-bottom: 1px solid var(--line);
+        backdrop-filter: blur(12px);
+      }
+
+      .mobile-title {
+        font-family: var(--serif);
+        font-size: 16px;
+        font-weight: 600;
+      }
+
+      .nav-toggle {
+        min-height: 38px;
+        padding: 7px 12px;
+        font-size: 12px;
+        font-weight: 600;
+      }
+
+      .sidebar {
+        position: fixed;
+        inset: 0 auto 0 0;
+        z-index: 100;
+        width: min(86vw, 330px);
+        height: 100vh;
+        box-shadow: 18px 0 50px rgba(0, 0, 0, 0.2);
+        transform: translateX(-105%);
+        transition: transform 220ms ease;
+      }
+
+      .sidebar.is-open {
+        transform: translateX(0);
+      }
+
+      .sidebar-scrim {
+        position: fixed;
+        inset: 0;
+        z-index: 90;
+        display: none;
+        background: rgba(5, 12, 9, 0.5);
+      }
+
+      .sidebar-scrim.is-open {
+        display: block;
+      }
+    }
+
+    @media (max-width: 760px) {
+      body {
+        font-size: 16px;
+      }
+
+      .hero {
+        padding: 42px 22px 34px;
+      }
+
+      .hero-inner {
+        grid-template-columns: 1fr;
+        gap: 34px;
+      }
+
+      .hero h1 {
+        font-size: clamp(40px, 12vw, 56px);
+      }
+
+      .hero-lead {
+        font-size: 15px;
+      }
+
+      .attention-demo {
+        max-width: 360px;
+      }
+
+      .article-content {
+        padding: 4px 22px 70px;
+      }
+
+      .article-content h2 {
+        margin-top: 62px;
+      }
+
+      .article-content h2::before {
+        width: 38px;
+      }
+
+      .article-content h3 {
+        font-size: 21px;
+      }
+
+      .diagram-toolbar {
+        align-items: flex-start;
+      }
+
+      .diagram-actions {
+        flex-wrap: wrap;
+        justify-content: flex-end;
+      }
+
+      .quiet-button {
+        min-height: 36px;
+      }
+
+      .mermaid[data-processed="true"] {
+        padding: 20px 10px;
+        text-align: left;
+      }
+
+      .article-footer {
+        padding-inline: 22px;
+      }
+
+      .back-to-top {
+        right: 14px;
+        bottom: 14px;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      html {
+        scroll-behavior: auto;
+      }
+
+      *,
+      *::before,
+      *::after {
+        transition-duration: 0.01ms !important;
+      }
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #111815;
+        --paper: #161f1b;
+        --paper-raised: #1a2420;
+        --ink: #e9efeb;
+        --ink-soft: #c0ccc5;
+        --muted: #93a39b;
+        --line: #2a3731;
+        --line-strong: #3b4a43;
+        --green: #79c5aa;
+        --green-soft: #1b3029;
+        --green-deep: #9ed8c3;
+        --orange: #e4936c;
+        --orange-soft: #38251d;
+        --code-bg: #0c1310;
+        --code-ink: #dbe8e1;
+        --shadow: 0 16px 44px rgba(0, 0, 0, 0.24);
+      }
+
+      .brand-mark {
+        color: #102019;
+      }
+
+      .heat-4,
+      .heat-5 {
+        color: #102019;
+      }
+
+      .mobile-bar {
+        background: color-mix(in srgb, var(--paper) 92%, transparent);
+      }
+    }
+
+    @media print {
+      @page {
+        margin: 16mm 15mm;
+      }
+
+      :root {
+        --bg: #fff;
+        --paper: #fff;
+        --paper-raised: #fff;
+        --ink: #111;
+        --ink-soft: #222;
+        --muted: #555;
+        --line: #ccc;
+        --line-strong: #aaa;
+      }
+
+      body {
+        background: #fff;
+        color: #111;
+        font-size: 11pt;
+        line-height: 1.7;
+      }
+
+      .reading-progress,
+      .sidebar,
+      .mobile-bar,
+      .back-to-top,
+      .diagram-actions,
+      .diagram-source,
+      .code-toolbar,
+      .diagram-dialog,
+      .sidebar-scrim {
+        display: none !important;
+      }
+
+      .shell {
+        display: block;
+        max-width: none;
+      }
+
+      .hero {
+        padding: 0 0 22pt;
+        border-bottom: 1px solid #999;
+      }
+
+      .hero-inner {
+        display: block;
+        max-width: none;
+      }
+
+      .hero h1 {
+        font-size: 34pt;
+      }
+
+      .attention-demo {
+        display: none;
+      }
+
+      .article-content {
+        max-width: none;
+        padding: 0;
+      }
+
+      .article-content h2 {
+        margin-top: 28pt;
+        break-after: avoid;
+        font-size: 19pt;
+      }
+
+      .article-content h3 {
+        break-after: avoid;
+        font-size: 14pt;
+      }
+
+      .diagram-shell,
+      .code-shell,
+      blockquote,
+      table,
+      mjx-container[display="true"] {
+        break-inside: avoid;
+      }
+
+      .diagram-shell {
+        box-shadow: none;
+      }
+
+      .mermaid[data-processed="true"] {
+        padding: 12pt;
+      }
+
+      .mermaid svg {
+        max-height: 210mm;
+      }
+
+      .code-shell pre,
+      .diagram-source pre {
+        color: #111;
+        background: #f5f5f5;
+      }
+
+      .article-footer {
+        max-width: none;
+        padding-inline: 0;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="reading-progress" aria-hidden="true"><span id="readingProgress"></span></div>
+
+  <div class="sidebar-scrim" id="sidebarScrim"></div>
+
+  <div class="shell">
+    <aside class="sidebar" id="sidebar" aria-label="文档目录">
+      <div class="brand">
+        <div class="brand-mark">TR</div>
+        <div class="brand-copy">
+          <strong>Transformer 图解</strong>
+          <span>ARCHITECTURE NOTES</span>
+        </div>
+      </div>
+
+      <div class="toc-label">文档目录</div>
+      <nav class="toc" id="toc">
+        
+      <div class="toc-group">
+        <a class="toc-link toc-level-2" href="#section-1">1. 整体架构</a>
+        
+      </div>
+      <div class="toc-group">
+        <a class="toc-link toc-level-2" href="#section-2">2. Transformer 的数据流</a>
+        
+      </div>
+      <div class="toc-group">
+        <a class="toc-link toc-level-2" href="#section-3">3. Encoder 的内部结构</a>
+        
+      </div>
+      <div class="toc-group">
+        <a class="toc-link toc-level-2" href="#section-4">4. Self-Attention 到底在做什么？</a>
+        <div class="toc-children"><a class="toc-link toc-level-3" href="#section-5">4.1 Q、K、V 分别是什么？</a><a class="toc-link toc-level-3" href="#section-6">4.2 注意力权重如何计算？</a><a class="toc-link toc-level-3" href="#section-7">4.3 一个直观例子</a></div>
+      </div>
+      <div class="toc-group">
+        <a class="toc-link toc-level-2" href="#section-8">5. 为什么要 Multi-Head Attention？</a>
+        
+      </div>
+      <div class="toc-group">
+        <a class="toc-link toc-level-2" href="#section-9">6. 为什么需要缩放因子 \(\sqrt{d_k}\)？</a>
+        
+      </div>
+      <div class="toc-group">
+        <a class="toc-link toc-level-2" href="#section-10">7. 位置编码：Transformer 如何知道顺序？</a>
+        <div class="toc-children"><a class="toc-link toc-level-3" href="#section-11">7.1 原始 Transformer 的正弦位置编码</a><a class="toc-link toc-level-3" href="#section-12">7.2 现代模型中的位置编码</a></div>
+      </div>
+      <div class="toc-group">
+        <a class="toc-link toc-level-2" href="#section-13">8. Feed Forward Network 做什么？</a>
+        
+      </div>
+      <div class="toc-group">
+        <a class="toc-link toc-level-2" href="#section-14">9. 残差连接为什么重要？</a>
+        
+      </div>
+      <div class="toc-group">
+        <a class="toc-link toc-level-2" href="#section-15">10. LayerNorm 做什么？</a>
+        
+      </div>
+      <div class="toc-group">
+        <a class="toc-link toc-level-2" href="#section-16">11. Decoder 的结构</a>
+        <div class="toc-children"><a class="toc-link toc-level-3" href="#section-17">11.1 Masked Self-Attention</a><a class="toc-link toc-level-3" href="#section-18">11.2 Cross-Attention</a></div>
+      </div>
+      <div class="toc-group">
+        <a class="toc-link toc-level-2" href="#section-19">12. 训练过程</a>
+        
+      </div>
+      <div class="toc-group">
+        <a class="toc-link toc-level-2" href="#section-20">13. 推理过程：如何生成文本？</a>
+        
+      </div>
+      <div class="toc-group">
+        <a class="toc-link toc-level-2" href="#section-21">14. 生成下一个词时，如何选择？</a>
+        <div class="toc-children"><a class="toc-link toc-level-3" href="#section-22">Greedy Decoding</a><a class="toc-link toc-level-3" href="#section-23">Sampling</a><a class="toc-link toc-level-3" href="#section-24">Temperature</a><a class="toc-link toc-level-3" href="#section-25">Top-k</a><a class="toc-link toc-level-3" href="#section-26">Top-p</a></div>
+      </div>
+      <div class="toc-group">
+        <a class="toc-link toc-level-2" href="#section-27">15. KV Cache：为什么大模型推理可以加速？</a>
+        
+      </div>
+      <div class="toc-group">
+        <a class="toc-link toc-level-2" href="#section-28">16. Encoder-only、Decoder-only、Encoder-Decoder</a>
+        <div class="toc-children"><a class="toc-link toc-level-3" href="#section-29">Encoder-only</a><a class="toc-link toc-level-3" href="#section-30">Decoder-only</a><a class="toc-link toc-level-3" href="#section-31">Encoder-Decoder</a></div>
+      </div>
+      <div class="toc-group">
+        <a class="toc-link toc-level-2" href="#section-32">17. 一层 Transformer 到底做了什么？</a>
+        
+      </div>
+      <div class="toc-group">
+        <a class="toc-link toc-level-2" href="#section-33">18. 一个完整的 Decoder-only 大模型流程</a>
+        
+      </div>
+      <div class="toc-group">
+        <a class="toc-link toc-level-2" href="#section-34">19. Transformer 的核心优势与代价</a>
+        <div class="toc-children"><a class="toc-link toc-level-3" href="#section-35">优势</a><a class="toc-link toc-level-3" href="#section-36">代价</a></div>
+      </div>
+      <div class="toc-group">
+        <a class="toc-link toc-level-2" href="#section-37">20. 最后用一张图总结</a>
+        
+      </div>
+      <div class="toc-group">
+        <a class="toc-link toc-level-2" href="#section-38">最核心的记忆方式</a>
+        
+      </div>
+      </nav>
+
+      <div class="sidebar-footer">
+        <p>20 个章节，19 张结构图，从输入表示到自回归生成。</p>
+        <button class="print-button" type="button" id="printButton">打印 / 保存 PDF</button>
+      </div>
+    </aside>
+
+    <main class="main">
+      <div class="mobile-bar">
+        <span class="mobile-title">Transformer 全流程图解</span>
+        <button class="nav-toggle" type="button" id="navToggle" aria-controls="sidebar" aria-expanded="false">目录</button>
+      </div>
+
+      <article class="article">
+        <header class="hero">
+          <div class="hero-inner">
+            <div>
+              <div class="eyebrow">TRANSFORMER / FIELD GUIDE</div>
+              <h1>Transformer<span>全流程图解</span></h1>
+              <p class="hero-lead">
+                从 Token Embedding、Self-Attention、位置编码到 Encoder-Decoder 与自回归生成，
+                用连续的数据流理解 Transformer 的架构、训练方式和推理机制。
+              </p>
+              <div class="hero-stats">
+                <span>20 个章节</span>
+                <span>19 张结构图</span>
+                <span>约 25 分钟</span>
+              </div>
+            </div>
+
+            <aside class="attention-demo" aria-label="注意力权重矩阵示意">
+              <div class="attention-demo-head">
+                <span>ATTENTION MAP</span>
+                <span>4 × 4</span>
+              </div>
+              <div class="matrix-axis" aria-hidden="true">
+                <span>Q / K</span><span>小明</span><span>喜欢</span><span>篮球</span><span>他</span>
+              </div>
+              <div class="attention-matrix" aria-label="小明、喜欢、篮球、他 四个词的注意力权重示意">
+                <span class="matrix-row-label">小明</span>
+                <span class="heat heat-4">.62</span><span class="heat heat-1">.08</span><span class="heat heat-1">.05</span><span class="heat heat-2">.25</span>
+                <span class="matrix-row-label">喜欢</span>
+                <span class="heat heat-2">.20</span><span class="heat heat-4">.52</span><span class="heat heat-2">.22</span><span class="heat heat-1">.06</span>
+                <span class="matrix-row-label">篮球</span>
+                <span class="heat heat-1">.04</span><span class="heat heat-3">.34</span><span class="heat heat-5">.58</span><span class="heat heat-1">.04</span>
+                <span class="matrix-row-label">他</span>
+                <span class="heat heat-5">.68</span><span class="heat heat-1">.06</span><span class="heat heat-1">.04</span><span class="heat heat-3">.22</span>
+              </div>
+              <div class="demo-formula">softmax( QKᵀ / √dₖ ) V</div>
+            </aside>
+          </div>
+        </header>
+
+        <div class="article-content" id="articleContent">
+          <p>先给一个总览：</p>
+<blockquote><p>Transformer 的核心就是：
+<strong>把每个词转换成向量，然后让每个词根据注意力机制动态读取其他词的信息，经过多层变换后预测下一个词。</strong></p>
+</blockquote><p>原始 Transformer 是一个 <strong>Encoder-Decoder</strong> 架构，最初用于机器翻译。</p>
+<hr>
+<h2 id="section-1"><a class="heading-anchor" href="#section-1" aria-label="链接到本节">#</a>1. 整体架构</h2>
+        <figure class="diagram-shell" data-diagram>
+          <div class="diagram-toolbar">
+            <span class="diagram-kicker"><span class="status-dot"></span>结构图</span>
+            <span class="diagram-actions">
+              <button class="quiet-button" type="button" data-copy-diagram>复制源码</button>
+              <button class="quiet-button" type="button" data-zoom-diagram>放大</button>
+            </span>
+          </div>
+          <pre class="mermaid">flowchart LR
+    A[源文本&lt;br/&gt;I love AI] --&gt; B[分词 Tokenize]
+    B --&gt; C[Token ID]
+    C --&gt; D[词向量 Embedding]
+    D --&gt; E[加入位置编码&lt;br/&gt;Positional Encoding]
+
+    E --&gt; F[Encoder Layer 1]
+    F --&gt; G[Encoder Layer 2]
+    G --&gt; H[...] 
+    H --&gt; I[Encoder Layer N]
+    I --&gt; J[Encoder 输出&lt;br/&gt;Memory]
+
+    K[目标文本&lt;br/&gt;我 爱 AI] --&gt; L[右移一位&lt;br/&gt;Decoder Input]
+    L --&gt; M[目标词向量 + 位置编码]
+    M --&gt; N[Decoder Layer 1]
+    N --&gt; O[Decoder Layer 2]
+    O --&gt; P[...] 
+    P --&gt; Q[Decoder Layer N]
+
+    J --&gt; Q
+
+    Q --&gt; R[Linear 全连接层]
+    R --&gt; S[Softmax]
+    S --&gt; T[预测下一个词]</pre>
+          <details class="diagram-source">
+            <summary>查看 Mermaid 源码</summary>
+            <pre><code class="language-mermaid">flowchart LR
+    A[源文本&lt;br/&gt;I love AI] --&gt; B[分词 Tokenize]
+    B --&gt; C[Token ID]
+    C --&gt; D[词向量 Embedding]
+    D --&gt; E[加入位置编码&lt;br/&gt;Positional Encoding]
+
+    E --&gt; F[Encoder Layer 1]
+    F --&gt; G[Encoder Layer 2]
+    G --&gt; H[...] 
+    H --&gt; I[Encoder Layer N]
+    I --&gt; J[Encoder 输出&lt;br/&gt;Memory]
+
+    K[目标文本&lt;br/&gt;我 爱 AI] --&gt; L[右移一位&lt;br/&gt;Decoder Input]
+    L --&gt; M[目标词向量 + 位置编码]
+    M --&gt; N[Decoder Layer 1]
+    N --&gt; O[Decoder Layer 2]
+    O --&gt; P[...] 
+    P --&gt; Q[Decoder Layer N]
+
+    J --&gt; Q
+
+    Q --&gt; R[Linear 全连接层]
+    R --&gt; S[Softmax]
+    S --&gt; T[预测下一个词]</code></pre>
+          </details>
+          <figcaption class="diagram-caption">结构图</figcaption>
+        </figure><p>以翻译为例：</p>
+
+      <div class="code-shell">
+        <div class="code-toolbar">
+          <span>text</span>
+          <button class="quiet-button" type="button" data-copy-code>复制</button>
+        </div>
+        <pre><code class="language-text">输入：I love AI
+
+输出目标：
+&lt;开始&gt; 我 爱 人工智能 &lt;结束&gt;</code></pre>
+      </div><p>训练时，模型实际上会看到：</p>
+
+      <div class="code-shell">
+        <div class="code-toolbar">
+          <span>text</span>
+          <button class="quiet-button" type="button" data-copy-code>复制</button>
+        </div>
+        <pre><code class="language-text">Decoder 输入：&lt;开始&gt; 我 爱 人工智能
+正确答案：   我      爱 人工智能 &lt;结束&gt;</code></pre>
+      </div><p>也就是说，每个位置都在预测“下一个词”。</p>
+<hr>
+<h2 id="section-2"><a class="heading-anchor" href="#section-2" aria-label="链接到本节">#</a>2. Transformer 的数据流</h2><p>假设输入句子是：</p>
+
+      <div class="code-shell">
+        <div class="code-toolbar">
+          <span>text</span>
+          <button class="quiet-button" type="button" data-copy-code>复制</button>
+        </div>
+        <pre><code class="language-text">我 喜欢 学习 Transformer</code></pre>
+      </div><p>经过分词后：</p>
+
+      <div class="code-shell">
+        <div class="code-toolbar">
+          <span>text</span>
+          <button class="quiet-button" type="button" data-copy-code>复制</button>
+        </div>
+        <pre><code class="language-text">[我, 喜欢, 学习, Transformer]</code></pre>
+      </div><p>每个词会被映射成一个向量：</p>
+
+      <div class="code-shell">
+        <div class="code-toolbar">
+          <span>text</span>
+          <button class="quiet-button" type="button" data-copy-code>复制</button>
+        </div>
+        <pre><code class="language-text">我          -&gt; [0.2, -0.5, ...]
+喜欢        -&gt; [0.7,  0.1, ...]
+学习        -&gt; [-0.3, 0.8, ...]
+Transformer -&gt; [0.4,  0.2, ...]</code></pre>
+      </div><p>这些词向量本身不知道顺序，因此要加入位置编码：</p>
+
+      <div class="code-shell">
+        <div class="code-toolbar">
+          <span>text</span>
+          <button class="quiet-button" type="button" data-copy-code>复制</button>
+        </div>
+        <pre><code class="language-text">词向量 + 位置向量 = Transformer 的输入</code></pre>
+      </div>
+        <figure class="diagram-shell" data-diagram>
+          <div class="diagram-toolbar">
+            <span class="diagram-kicker"><span class="status-dot"></span>结构图</span>
+            <span class="diagram-actions">
+              <button class="quiet-button" type="button" data-copy-diagram>复制源码</button>
+              <button class="quiet-button" type="button" data-zoom-diagram>放大</button>
+            </span>
+          </div>
+          <pre class="mermaid">flowchart LR
+    A[Token ID] --&gt; B[Embedding]
+    C[位置 0] --&gt; D[位置编码]
+    B --&gt; E[向量相加]
+    D --&gt; E
+
+    E --&gt; F[位置 1 的词向量]
+    E --&gt; G[位置 2 的词向量]
+    E --&gt; H[位置 3 的词向量]</pre>
+          <details class="diagram-source">
+            <summary>查看 Mermaid 源码</summary>
+            <pre><code class="language-mermaid">flowchart LR
+    A[Token ID] --&gt; B[Embedding]
+    C[位置 0] --&gt; D[位置编码]
+    B --&gt; E[向量相加]
+    D --&gt; E
+
+    E --&gt; F[位置 1 的词向量]
+    E --&gt; G[位置 2 的词向量]
+    E --&gt; H[位置 3 的词向量]</code></pre>
+          </details>
+          <figcaption class="diagram-caption">结构图</figcaption>
+        </figure><p>输入矩阵可以表示为：</p>
+<div class="math-display">\[
+X \in \mathbb{R}^{L \times d_{model}}
+\]</div>
+<p>其中：</p>
+<ul>
+<li><span class="math-inline">\(L\)</span>：序列长度，例如 4</li>
+<li><span class="math-inline">\(d_{model}\)</span>：模型隐藏维度，例如 512、768、4096</li>
+<li><span class="math-inline">\(X\)</span>：所有 token 的向量组成的矩阵</li>
+</ul>
+<hr>
+<h2 id="section-3"><a class="heading-anchor" href="#section-3" aria-label="链接到本节">#</a>3. Encoder 的内部结构</h2><p>一个 Encoder Layer 通常包含两个主要模块：</p>
+<ol>
+<li>Multi-Head Self-Attention</li>
+<li>Feed Forward Network</li>
+</ol>
+<p>并且每个模块外面都有：</p>
+<ul>
+<li>残差连接 Residual Connection</li>
+<li>Layer Normalization</li>
+</ul>
+
+        <figure class="diagram-shell" data-diagram>
+          <div class="diagram-toolbar">
+            <span class="diagram-kicker"><span class="status-dot"></span>结构图</span>
+            <span class="diagram-actions">
+              <button class="quiet-button" type="button" data-copy-diagram>复制源码</button>
+              <button class="quiet-button" type="button" data-zoom-diagram>放大</button>
+            </span>
+          </div>
+          <pre class="mermaid">flowchart TD
+    A[输入 X] --&gt; B[Multi-Head&lt;br/&gt;Self-Attention]
+    A --&gt; C[残差连接]
+    B --&gt; D[相加]
+    C --&gt; D
+    D --&gt; E[LayerNorm]
+
+    E --&gt; F[Feed Forward Network]
+    E --&gt; G[残差连接]
+    F --&gt; H[相加]
+    G --&gt; H
+    H --&gt; I[LayerNorm]
+    I --&gt; J[输出]</pre>
+          <details class="diagram-source">
+            <summary>查看 Mermaid 源码</summary>
+            <pre><code class="language-mermaid">flowchart TD
+    A[输入 X] --&gt; B[Multi-Head&lt;br/&gt;Self-Attention]
+    A --&gt; C[残差连接]
+    B --&gt; D[相加]
+    C --&gt; D
+    D --&gt; E[LayerNorm]
+
+    E --&gt; F[Feed Forward Network]
+    E --&gt; G[残差连接]
+    F --&gt; H[相加]
+    G --&gt; H
+    H --&gt; I[LayerNorm]
+    I --&gt; J[输出]</code></pre>
+          </details>
+          <figcaption class="diagram-caption">结构图</figcaption>
+        </figure><p>数学形式：</p>
+<div class="math-display">\[
+H_1 = \text{LayerNorm}(X + \text{SelfAttention}(X))
+\]</div>
+<div class="math-display">\[
+H_2 = \text{LayerNorm}(H_1 + \text{FFN}(H_1))
+\]</div>
+<p>实际现代模型中也常见 Pre-LN 结构：</p>
+<div class="math-display">\[
+H_1 = X + \text{SelfAttention}(\text{LayerNorm}(X))
+\]</div>
+<p>两者主要区别是 LayerNorm 的位置不同。</p>
+<hr>
+<h2 id="section-4"><a class="heading-anchor" href="#section-4" aria-label="链接到本节">#</a>4. Self-Attention 到底在做什么？</h2><p>Self-Attention 的核心问题是：</p>
+<blockquote><p>当前这个词，在理解自己时，应该关注句子中的哪些其他词？</p>
+</blockquote><p>例如：</p>
+
+      <div class="code-shell">
+        <div class="code-toolbar">
+          <span>text</span>
+          <button class="quiet-button" type="button" data-copy-code>复制</button>
+        </div>
+        <pre><code class="language-text">小明 把 苹果 放进 冰箱，因为 它 很冷。</code></pre>
+      </div><p>“它”可能需要关注：</p>
+
+      <div class="code-shell">
+        <div class="code-toolbar">
+          <span>text</span>
+          <button class="quiet-button" type="button" data-copy-code>复制</button>
+        </div>
+        <pre><code class="language-text">冰箱</code></pre>
+      </div><p>而不是：</p>
+
+      <div class="code-shell">
+        <div class="code-toolbar">
+          <span>text</span>
+          <button class="quiet-button" type="button" data-copy-code>复制</button>
+        </div>
+        <pre><code class="language-text">苹果</code></pre>
+      </div><p>注意力机制会计算每个词与其他词之间的相关程度。</p>
+
+        <figure class="diagram-shell" data-diagram>
+          <div class="diagram-toolbar">
+            <span class="diagram-kicker"><span class="status-dot"></span>结构图</span>
+            <span class="diagram-actions">
+              <button class="quiet-button" type="button" data-copy-diagram>复制源码</button>
+              <button class="quiet-button" type="button" data-zoom-diagram>放大</button>
+            </span>
+          </div>
+          <pre class="mermaid">flowchart TD
+    A[输入词向量 X] --&gt; B[线性变换]
+    B --&gt; C[Query Q]
+    B --&gt; D[Key K]
+    B --&gt; E[Value V]
+
+    C --&gt; F[Q 与 K 做点积]
+    D --&gt; F
+    F --&gt; G[&quot;除以 sqrt(d_k)&quot;]
+    G --&gt; H[Softmax 得到注意力权重]
+    H --&gt; I[与 V 加权求和]
+    E --&gt; I
+    I --&gt; J[得到新的词表示]</pre>
+          <details class="diagram-source">
+            <summary>查看 Mermaid 源码</summary>
+            <pre><code class="language-mermaid">flowchart TD
+    A[输入词向量 X] --&gt; B[线性变换]
+    B --&gt; C[Query Q]
+    B --&gt; D[Key K]
+    B --&gt; E[Value V]
+
+    C --&gt; F[Q 与 K 做点积]
+    D --&gt; F
+    F --&gt; G[&quot;除以 sqrt(d_k)&quot;]
+    G --&gt; H[Softmax 得到注意力权重]
+    H --&gt; I[与 V 加权求和]
+    E --&gt; I
+    I --&gt; J[得到新的词表示]</code></pre>
+          </details>
+          <figcaption class="diagram-caption">结构图</figcaption>
+        </figure><h3 id="section-5"><a class="heading-anchor" href="#section-5" aria-label="链接到本节">#</a>4.1 Q、K、V 分别是什么？</h3><p>可以把注意力理解成一个信息检索过程：</p>
+<div class="table-wrap"><table><thead><tr><th>向量</th><th>作用</th><th>类比</th></tr></thead><tbody><tr><td>Query</td><td>我正在寻找什么信息</td><td>搜索关键词</td></tr><tr><td>Key</td><td>我能提供什么信息</td><td>文档索引</td></tr><tr><td>Value</td><td>真正被读取的内容</td><td>文档正文</td></tr></tbody></table></div><p>对于输入矩阵 <span class="math-inline">\(X\)</span>：</p>
+<div class="math-display">\[
+Q = XW_Q
+\]</div>
+<div class="math-display">\[
+K = XW_K
+\]</div>
+<div class="math-display">\[
+V = XW_V
+\]</div>
+<p>其中：</p>
+<ul>
+<li><span class="math-inline">\(W_Q\)</span>：Query 的可学习矩阵</li>
+<li><span class="math-inline">\(W_K\)</span>：Key 的可学习矩阵</li>
+<li><span class="math-inline">\(W_V\)</span>：Value 的可学习矩阵</li>
+</ul>
+<h3 id="section-6"><a class="heading-anchor" href="#section-6" aria-label="链接到本节">#</a>4.2 注意力权重如何计算？</h3><p>首先计算 Query 和 Key 的相似度：</p>
+<div class="math-display">\[
+QK^T
+\]</div>
+<p>然后除以 <span class="math-inline">\(\sqrt{d_k}\)</span>：</p>
+<div class="math-display">\[
+\frac{QK^T}{\sqrt{d_k}}
+\]</div>
+<p>再经过 Softmax：</p>
+<div class="math-display">\[
+A = \text{softmax}\left(\frac{QK^T}{\sqrt{d_k}}\right)
+\]</div>
+<p>最后对 Value 加权求和：</p>
+<p><div class="math-display">\[
+H_1 = \text{LayerNorm}(X + \text{SelfAttention}(X))
+\]</div>0</p>
+<p>完整流程：</p>
+
+      <div class="code-shell">
+        <div class="code-toolbar">
+          <span>text</span>
+          <button class="quiet-button" type="button" data-copy-code>复制</button>
+        </div>
+        <pre><code class="language-text">Q、K、V
+  │
+  ├─ Q × Kᵀ
+  │
+  ├─ 除以 √dₖ
+  │
+  ├─ Softmax
+  │
+  └─ 乘以 V
+       │
+       ▼
+   注意力输出</code></pre>
+      </div><h3 id="section-7"><a class="heading-anchor" href="#section-7" aria-label="链接到本节">#</a>4.3 一个直观例子</h3><p>句子：</p>
+
+      <div class="code-shell">
+        <div class="code-toolbar">
+          <span>text</span>
+          <button class="quiet-button" type="button" data-copy-code>复制</button>
+        </div>
+        <pre><code class="language-text">小明 喜欢 吃 苹果</code></pre>
+      </div><p>计算“吃”的表示时，它可能得到如下注意力权重：</p>
+
+      <div class="code-shell">
+        <div class="code-toolbar">
+          <span>text</span>
+          <button class="quiet-button" type="button" data-copy-code>复制</button>
+        </div>
+        <pre><code class="language-text">小明    喜欢    吃    苹果
+ 0.10   0.25   0.15   0.50</code></pre>
+      </div><p>说明“吃”这个词最关注“苹果”。</p>
+<p>经过加权后：</p>
+
+      <div class="code-shell">
+        <div class="code-toolbar">
+          <span>text</span>
+          <button class="quiet-button" type="button" data-copy-code>复制</button>
+        </div>
+        <pre><code class="language-text">新的“吃”向量
+≈ 0.10 × 小明向量
++ 0.25 × 喜欢向量
++ 0.15 × 吃向量
++ 0.50 × 苹果向量</code></pre>
+      </div><p>所以，Transformer 中每个词都会不断吸收上下文信息。</p>
+<hr>
+<h2 id="section-8"><a class="heading-anchor" href="#section-8" aria-label="链接到本节">#</a>5. 为什么要 Multi-Head Attention？</h2><p>单个注意力头只能学习一种关系。</p>
+<p>多个注意力头可以分别学习：</p>
+<ul>
+<li>主语和谓语关系</li>
+<li>指代关系</li>
+<li>近距离词语关系</li>
+<li>长距离依赖关系</li>
+<li>语法关系</li>
+<li>语义关系</li>
+</ul>
+
+        <figure class="diagram-shell" data-diagram>
+          <div class="diagram-toolbar">
+            <span class="diagram-kicker"><span class="status-dot"></span>结构图</span>
+            <span class="diagram-actions">
+              <button class="quiet-button" type="button" data-copy-diagram>复制源码</button>
+              <button class="quiet-button" type="button" data-zoom-diagram>放大</button>
+            </span>
+          </div>
+          <pre class="mermaid">flowchart LR
+    A[输入 X] --&gt; B[Head 1]
+    A --&gt; C[Head 2]
+    A --&gt; D[Head 3]
+    A --&gt; E[...]
+    A --&gt; F[Head h]
+
+    B --&gt; G[Concat 拼接]
+    C --&gt; G
+    D --&gt; G
+    E --&gt; G
+    F --&gt; G
+
+    G --&gt; H[线性变换 W_O]
+    H --&gt; I[多头注意力输出]</pre>
+          <details class="diagram-source">
+            <summary>查看 Mermaid 源码</summary>
+            <pre><code class="language-mermaid">flowchart LR
+    A[输入 X] --&gt; B[Head 1]
+    A --&gt; C[Head 2]
+    A --&gt; D[Head 3]
+    A --&gt; E[...]
+    A --&gt; F[Head h]
+
+    B --&gt; G[Concat 拼接]
+    C --&gt; G
+    D --&gt; G
+    E --&gt; G
+    F --&gt; G
+
+    G --&gt; H[线性变换 W_O]
+    H --&gt; I[多头注意力输出]</code></pre>
+          </details>
+          <figcaption class="diagram-caption">结构图</figcaption>
+        </figure><p>每个 Head 都有自己的一组参数：</p>
+<p><div class="math-display">\[
+H_1 = \text{LayerNorm}(X + \text{SelfAttention}(X))
+\]</div>1</p>
+<p><div class="math-display">\[
+H_1 = \text{LayerNorm}(X + \text{SelfAttention}(X))
+\]</div>2</p>
+<p><div class="math-display">\[
+H_1 = \text{LayerNorm}(X + \text{SelfAttention}(X))
+\]</div>3</p>
+<p>每个头分别计算注意力：</p>
+<p><div class="math-display">\[
+H_1 = \text{LayerNorm}(X + \text{SelfAttention}(X))
+\]</div>4</p>
+<p>然后拼接：</p>
+<p><div class="math-display">\[
+H_1 = \text{LayerNorm}(X + \text{SelfAttention}(X))
+\]</div>5</p>
+<p>例如：</p>
+
+      <div class="code-shell">
+        <div class="code-toolbar">
+          <span>text</span>
+          <button class="quiet-button" type="button" data-copy-code>复制</button>
+        </div>
+        <pre><code class="language-text">d_model = 512
+head 数 = 8
+
+每个 head 的维度：
+d_k = 512 / 8 = 64</code></pre>
+      </div><p>每个头只在 64 维空间中工作，但 8 个头合起来仍然得到 512 维信息。</p>
+<hr>
+<h2 id="section-9"><a class="heading-anchor" href="#section-9" aria-label="链接到本节">#</a>6. 为什么需要缩放因子 <span class="math-inline">\(\sqrt{d_k}\)</span>？</h2><p>如果直接计算：</p>
+<p><div class="math-display">\[
+H_1 = \text{LayerNorm}(X + \text{SelfAttention}(X))
+\]</div>6</p>
+<p>当 <span class="math-inline">\(d_k\)</span> 很大时，点积结果可能数值很大。</p>
+<p>进入 Softmax 后，容易出现：</p>
+
+      <div class="code-shell">
+        <div class="code-toolbar">
+          <span>text</span>
+          <button class="quiet-button" type="button" data-copy-code>复制</button>
+        </div>
+        <pre><code class="language-text">[非常大, 非常小, 非常小, ...]</code></pre>
+      </div><p>Softmax 变得过于尖锐，梯度接近 0，训练不稳定。</p>
+<p>所以使用：</p>
+<p><div class="math-display">\[
+H_1 = \text{LayerNorm}(X + \text{SelfAttention}(X))
+\]</div>7</p>
+<p>把数值控制在更合适的范围。</p>
+<hr>
+<h2 id="section-10"><a class="heading-anchor" href="#section-10" aria-label="链接到本节">#</a>7. 位置编码：Transformer 如何知道顺序？</h2><p>Self-Attention 本身没有顺序概念。</p>
+<p>对于它来说：</p>
+
+      <div class="code-shell">
+        <div class="code-toolbar">
+          <span>text</span>
+          <button class="quiet-button" type="button" data-copy-code>复制</button>
+        </div>
+        <pre><code class="language-text">我 喜欢 你</code></pre>
+      </div><p>和：</p>
+
+      <div class="code-shell">
+        <div class="code-toolbar">
+          <span>text</span>
+          <button class="quiet-button" type="button" data-copy-code>复制</button>
+        </div>
+        <pre><code class="language-text">你 喜欢 我</code></pre>
+      </div><p>如果只看词向量集合，可能很相似。</p>
+<p>因此必须注入位置信息。</p>
+<h3 id="section-11"><a class="heading-anchor" href="#section-11" aria-label="链接到本节">#</a>7.1 原始 Transformer 的正弦位置编码</h3><p>原始论文使用：</p>
+<p><div class="math-display">\[
+H_1 = \text{LayerNorm}(X + \text{SelfAttention}(X))
+\]</div>8</p>
+<p><div class="math-display">\[
+H_1 = \text{LayerNorm}(X + \text{SelfAttention}(X))
+\]</div>9</p>
+<p>最终：</p>
+<p><div class="math-display">\[
+H_2 = \text{LayerNorm}(H_1 + \text{FFN}(H_1))
+\]</div>0</p>
+
+        <figure class="diagram-shell" data-diagram>
+          <div class="diagram-toolbar">
+            <span class="diagram-kicker"><span class="status-dot"></span>结构图</span>
+            <span class="diagram-actions">
+              <button class="quiet-button" type="button" data-copy-diagram>复制源码</button>
+              <button class="quiet-button" type="button" data-zoom-diagram>放大</button>
+            </span>
+          </div>
+          <pre class="mermaid">flowchart LR
+    A[Token Embedding] --&gt; C[逐元素相加]
+    B[Position Encoding] --&gt; C
+    C --&gt; D[带有词义和位置信息的向量]</pre>
+          <details class="diagram-source">
+            <summary>查看 Mermaid 源码</summary>
+            <pre><code class="language-mermaid">flowchart LR
+    A[Token Embedding] --&gt; C[逐元素相加]
+    B[Position Encoding] --&gt; C
+    C --&gt; D[带有词义和位置信息的向量]</code></pre>
+          </details>
+          <figcaption class="diagram-caption">结构图</figcaption>
+        </figure><h3 id="section-12"><a class="heading-anchor" href="#section-12" aria-label="链接到本节">#</a>7.2 现代模型中的位置编码</h3><p>现代 Transformer 常见：</p>
+<ul>
+<li>Learned Positional Embedding</li>
+<li>RoPE：旋转位置编码</li>
+<li>ALiBi</li>
+<li>相对位置编码</li>
+</ul>
+<p>例如很多 Decoder-only 大模型使用 RoPE。</p>
+<p>核心思想仍然是：</p>
+<blockquote><p>让模型能够区分“第几个词”，并理解词语之间的相对距离。</p>
+</blockquote><hr>
+<h2 id="section-13"><a class="heading-anchor" href="#section-13" aria-label="链接到本节">#</a>8. Feed Forward Network 做什么？</h2><p>注意力模块负责：</p>
+<blockquote><p>不同 token 之间的信息交流。</p>
+</blockquote><p>Feed Forward Network 负责：</p>
+<blockquote><p>对每个 token 自己的表示进行更深层的非线性变换。</p>
+</blockquote><p>最经典的形式：</p>
+<p><div class="math-display">\[
+H_2 = \text{LayerNorm}(H_1 + \text{FFN}(H_1))
+\]</div>1</p>
+<p>原始论文中常用 ReLU：</p>
+<p><div class="math-display">\[
+H_2 = \text{LayerNorm}(H_1 + \text{FFN}(H_1))
+\]</div>2</p>
+<p>典型维度：</p>
+
+      <div class="code-shell">
+        <div class="code-toolbar">
+          <span>text</span>
+          <button class="quiet-button" type="button" data-copy-code>复制</button>
+        </div>
+        <pre><code class="language-text">输入维度：  512
+中间维度： 2048
+输出维度：  512</code></pre>
+      </div>
+        <figure class="diagram-shell" data-diagram>
+          <div class="diagram-toolbar">
+            <span class="diagram-kicker"><span class="status-dot"></span>结构图</span>
+            <span class="diagram-actions">
+              <button class="quiet-button" type="button" data-copy-diagram>复制源码</button>
+              <button class="quiet-button" type="button" data-zoom-diagram>放大</button>
+            </span>
+          </div>
+          <pre class="mermaid">flowchart LR
+    A[一个 token 的向量&lt;br/&gt;d_model] --&gt; B[Linear]
+    B --&gt; C[扩展到更高维&lt;br/&gt;d_ff]
+    C --&gt; D[GELU / ReLU]
+    D --&gt; E[Linear]
+    E --&gt; F[还原到 d_model]</pre>
+          <details class="diagram-source">
+            <summary>查看 Mermaid 源码</summary>
+            <pre><code class="language-mermaid">flowchart LR
+    A[一个 token 的向量&lt;br/&gt;d_model] --&gt; B[Linear]
+    B --&gt; C[扩展到更高维&lt;br/&gt;d_ff]
+    C --&gt; D[GELU / ReLU]
+    D --&gt; E[Linear]
+    E --&gt; F[还原到 d_model]</code></pre>
+          </details>
+          <figcaption class="diagram-caption">结构图</figcaption>
+        </figure><p>注意：</p>
+<ul>
+<li>Self-Attention 在 token 之间通信</li>
+<li>FFN 通常对每个 token 独立处理</li>
+</ul>
+<p>可以把 Transformer Layer 理解为：</p>
+
+      <div class="code-shell">
+        <div class="code-toolbar">
+          <span>text</span>
+          <button class="quiet-button" type="button" data-copy-code>复制</button>
+        </div>
+        <pre><code class="language-text">先让词语互相交流
+再让每个词独立思考</code></pre>
+      </div><hr>
+<h2 id="section-14"><a class="heading-anchor" href="#section-14" aria-label="链接到本节">#</a>9. 残差连接为什么重要？</h2><p>如果网络层数很深，直接把信息一层层传递，可能出现：</p>
+<ul>
+<li>梯度消失</li>
+<li>梯度爆炸</li>
+<li>原始信息丢失</li>
+<li>深层网络难以训练</li>
+</ul>
+<p>残差连接让输入可以直接绕过某个模块：</p>
+<p><div class="math-display">\[
+H_2 = \text{LayerNorm}(H_1 + \text{FFN}(H_1))
+\]</div>3</p>
+
+        <figure class="diagram-shell" data-diagram>
+          <div class="diagram-toolbar">
+            <span class="diagram-kicker"><span class="status-dot"></span>结构图</span>
+            <span class="diagram-actions">
+              <button class="quiet-button" type="button" data-copy-diagram>复制源码</button>
+              <button class="quiet-button" type="button" data-zoom-diagram>放大</button>
+            </span>
+          </div>
+          <pre class="mermaid">flowchart LR
+    A[输入 x] --&gt; B[&quot;变换层 F(x)&quot;]
+    A --&gt; C[跳跃连接]
+    B --&gt; D[相加]
+    C --&gt; D
+    D --&gt; E[&quot;输出 x + F(x)&quot;]</pre>
+          <details class="diagram-source">
+            <summary>查看 Mermaid 源码</summary>
+            <pre><code class="language-mermaid">flowchart LR
+    A[输入 x] --&gt; B[&quot;变换层 F(x)&quot;]
+    A --&gt; C[跳跃连接]
+    B --&gt; D[相加]
+    C --&gt; D
+    D --&gt; E[&quot;输出 x + F(x)&quot;]</code></pre>
+          </details>
+          <figcaption class="diagram-caption">结构图</figcaption>
+        </figure><p>这样，如果某一层暂时没有学到有用变化，也至少可以保留原始信息。</p>
+<hr>
+<h2 id="section-15"><a class="heading-anchor" href="#section-15" aria-label="链接到本节">#</a>10. LayerNorm 做什么？</h2><p>LayerNorm 会对每个 token 的隐藏维度进行归一化，使数值分布更加稳定。</p>
+<p>简化表示：</p>
+<p><div class="math-display">\[
+H_2 = \text{LayerNorm}(H_1 + \text{FFN}(H_1))
+\]</div>4</p>
+<p>其中：</p>
+<ul>
+<li><span class="math-inline">\(\mu\)</span>：均值</li>
+<li><span class="math-inline">\(\sigma^2\)</span>：方差</li>
+<li><span class="math-inline">\(\gamma,\beta\)</span>：可学习参数</li>
+<li><span class="math-inline">\(\epsilon\)</span>：防止除零的小数</li>
+</ul>
+<p>它的作用是让每一层接收到更加稳定的输入。</p>
+<hr>
+<h2 id="section-16"><a class="heading-anchor" href="#section-16" aria-label="链接到本节">#</a>11. Decoder 的结构</h2><p>原始 Transformer 的 Decoder 比 Encoder 多一个模块：</p>
+<ol>
+<li>Masked Self-Attention</li>
+<li>Cross-Attention</li>
+<li>Feed Forward Network</li>
+</ol>
+
+        <figure class="diagram-shell" data-diagram>
+          <div class="diagram-toolbar">
+            <span class="diagram-kicker"><span class="status-dot"></span>结构图</span>
+            <span class="diagram-actions">
+              <button class="quiet-button" type="button" data-copy-diagram>复制源码</button>
+              <button class="quiet-button" type="button" data-zoom-diagram>放大</button>
+            </span>
+          </div>
+          <pre class="mermaid">flowchart TD
+    A[Decoder 输入] --&gt; B[Masked Self-Attention]
+    B --&gt; C[Add &amp; LayerNorm]
+
+    C --&gt; D[Cross-Attention]
+    E[Encoder 输出] --&gt; D
+    D --&gt; F[Add &amp; LayerNorm]
+
+    F --&gt; G[Feed Forward Network]
+    G --&gt; H[Add &amp; LayerNorm]
+    H --&gt; I[Decoder 输出]</pre>
+          <details class="diagram-source">
+            <summary>查看 Mermaid 源码</summary>
+            <pre><code class="language-mermaid">flowchart TD
+    A[Decoder 输入] --&gt; B[Masked Self-Attention]
+    B --&gt; C[Add &amp; LayerNorm]
+
+    C --&gt; D[Cross-Attention]
+    E[Encoder 输出] --&gt; D
+    D --&gt; F[Add &amp; LayerNorm]
+
+    F --&gt; G[Feed Forward Network]
+    G --&gt; H[Add &amp; LayerNorm]
+    H --&gt; I[Decoder 输出]</code></pre>
+          </details>
+          <figcaption class="diagram-caption">结构图</figcaption>
+        </figure><h3 id="section-17"><a class="heading-anchor" href="#section-17" aria-label="链接到本节">#</a>11.1 Masked Self-Attention</h3><p>Decoder 生成文本时，不能偷看未来答案。</p>
+<p>例如生成：</p>
+
+      <div class="code-shell">
+        <div class="code-toolbar">
+          <span>text</span>
+          <button class="quiet-button" type="button" data-copy-code>复制</button>
+        </div>
+        <pre><code class="language-text">我 爱 人工智能</code></pre>
+      </div><p>当模型生成“爱”时，只能看到：</p>
+
+      <div class="code-shell">
+        <div class="code-toolbar">
+          <span>text</span>
+          <button class="quiet-button" type="button" data-copy-code>复制</button>
+        </div>
+        <pre><code class="language-text">&lt;开始&gt; 我</code></pre>
+      </div><p>不能看到：</p>
+
+      <div class="code-shell">
+        <div class="code-toolbar">
+          <span>text</span>
+          <button class="quiet-button" type="button" data-copy-code>复制</button>
+        </div>
+        <pre><code class="language-text">人工智能</code></pre>
+      </div><p>因此使用上三角遮罩：</p>
+
+      <div class="code-shell">
+        <div class="code-toolbar">
+          <span>text</span>
+          <button class="quiet-button" type="button" data-copy-code>复制</button>
+        </div>
+        <pre><code class="language-text">位置       1    2    3    4
+位置 1    可见  不可见 不可见 不可见
+位置 2    可见  可见   不可见 不可见
+位置 3    可见  可见   可见   不可见
+位置 4    可见  可见   可见   可见</code></pre>
+      </div><p>通常使用一个因果 Mask：</p>
+<p><div class="math-display">\[
+H_2 = \text{LayerNorm}(H_1 + \text{FFN}(H_1))
+\]</div>5</p>
+<p>然后：</p>
+<p><div class="math-display">\[
+H_2 = \text{LayerNorm}(H_1 + \text{FFN}(H_1))
+\]</div>6</p>
+<p>因为：</p>
+<p><div class="math-display">\[
+H_2 = \text{LayerNorm}(H_1 + \text{FFN}(H_1))
+\]</div>7</p>
+<p>所以未来 token 的注意力权重就会变成 0。</p>
+<h3 id="section-18"><a class="heading-anchor" href="#section-18" aria-label="链接到本节">#</a>11.2 Cross-Attention</h3><p>Cross-Attention 用于让 Decoder 读取 Encoder 的输出。</p>
+<p>这里：</p>
+<ul>
+<li>Query 来自 Decoder</li>
+<li>Key、Value 来自 Encoder</li>
+</ul>
+<p><div class="math-display">\[
+H_2 = \text{LayerNorm}(H_1 + \text{FFN}(H_1))
+\]</div>8</p>
+<p><div class="math-display">\[
+H_2 = \text{LayerNorm}(H_1 + \text{FFN}(H_1))
+\]</div>9</p>
+<p><div class="math-display">\[
+H_1 = X + \text{SelfAttention}(\text{LayerNorm}(X))
+\]</div>0</p>
+
+        <figure class="diagram-shell" data-diagram>
+          <div class="diagram-toolbar">
+            <span class="diagram-kicker"><span class="status-dot"></span>结构图</span>
+            <span class="diagram-actions">
+              <button class="quiet-button" type="button" data-copy-diagram>复制源码</button>
+              <button class="quiet-button" type="button" data-zoom-diagram>放大</button>
+            </span>
+          </div>
+          <pre class="mermaid">flowchart LR
+    A[Decoder 当前状态] --&gt; B[生成 Query Q]
+    C[Encoder 输出] --&gt; D[生成 Key K]
+    C --&gt; E[生成 Value V]
+
+    B --&gt; F[Q 与 K 匹配]
+    D --&gt; F
+    F --&gt; G[注意力权重]
+    G --&gt; H[读取 Encoder 信息]
+    E --&gt; H
+    H --&gt; I[Decoder 更新状态]</pre>
+          <details class="diagram-source">
+            <summary>查看 Mermaid 源码</summary>
+            <pre><code class="language-mermaid">flowchart LR
+    A[Decoder 当前状态] --&gt; B[生成 Query Q]
+    C[Encoder 输出] --&gt; D[生成 Key K]
+    C --&gt; E[生成 Value V]
+
+    B --&gt; F[Q 与 K 匹配]
+    D --&gt; F
+    F --&gt; G[注意力权重]
+    G --&gt; H[读取 Encoder 信息]
+    E --&gt; H
+    H --&gt; I[Decoder 更新状态]</code></pre>
+          </details>
+          <figcaption class="diagram-caption">结构图</figcaption>
+        </figure><p>在翻译任务中，Decoder 生成中文词时，会通过 Cross-Attention 关注对应的英文词。</p>
+<p>例如：</p>
+
+      <div class="code-shell">
+        <div class="code-toolbar">
+          <span>text</span>
+          <button class="quiet-button" type="button" data-copy-code>复制</button>
+        </div>
+        <pre><code class="language-text">英文：I love AI
+中文：我 爱 人工智能</code></pre>
+      </div><p>生成“人工智能”时，Decoder 可能主要关注：</p>
+
+      <div class="code-shell">
+        <div class="code-toolbar">
+          <span>text</span>
+          <button class="quiet-button" type="button" data-copy-code>复制</button>
+        </div>
+        <pre><code class="language-text">AI</code></pre>
+      </div><hr>
+<h2 id="section-19"><a class="heading-anchor" href="#section-19" aria-label="链接到本节">#</a>12. 训练过程</h2><p>Transformer 通常使用 Teacher Forcing 训练。</p>
+<p>假设目标句子是：</p>
+
+      <div class="code-shell">
+        <div class="code-toolbar">
+          <span>text</span>
+          <button class="quiet-button" type="button" data-copy-code>复制</button>
+        </div>
+        <pre><code class="language-text">我 爱 人工智能</code></pre>
+      </div><p>训练数据会被错开：</p>
+
+      <div class="code-shell">
+        <div class="code-toolbar">
+          <span>text</span>
+          <button class="quiet-button" type="button" data-copy-code>复制</button>
+        </div>
+        <pre><code class="language-text">Decoder 输入：&lt;开始&gt; 我   爱       人工智能
+正确标签：    我      爱   人工智能 &lt;结束&gt;</code></pre>
+      </div>
+        <figure class="diagram-shell" data-diagram>
+          <div class="diagram-toolbar">
+            <span class="diagram-kicker"><span class="status-dot"></span>结构图</span>
+            <span class="diagram-actions">
+              <button class="quiet-button" type="button" data-copy-diagram>复制源码</button>
+              <button class="quiet-button" type="button" data-zoom-diagram>放大</button>
+            </span>
+          </div>
+          <pre class="mermaid">flowchart LR
+    A[Encoder 输入] --&gt; B[Encoder]
+    B --&gt; C[Encoder 表示]
+
+    D[目标序列右移] --&gt; E[Masked Decoder]
+    C --&gt; E
+
+    E --&gt; F[每个位置的隐藏向量]
+    F --&gt; G[Linear 投影到词表]
+    G --&gt; H[Softmax 概率]
+    H --&gt; I[与真实标签计算交叉熵损失]</pre>
+          <details class="diagram-source">
+            <summary>查看 Mermaid 源码</summary>
+            <pre><code class="language-mermaid">flowchart LR
+    A[Encoder 输入] --&gt; B[Encoder]
+    B --&gt; C[Encoder 表示]
+
+    D[目标序列右移] --&gt; E[Masked Decoder]
+    C --&gt; E
+
+    E --&gt; F[每个位置的隐藏向量]
+    F --&gt; G[Linear 投影到词表]
+    G --&gt; H[Softmax 概率]
+    H --&gt; I[与真实标签计算交叉熵损失]</code></pre>
+          </details>
+          <figcaption class="diagram-caption">结构图</figcaption>
+        </figure><p>假设词表大小是 <span class="math-inline">\(V\)</span>，Decoder 输出：</p>
+<p><div class="math-display">\[
+H_1 = X + \text{SelfAttention}(\text{LayerNorm}(X))
+\]</div>1</p>
+<p>每个位置都有一个词表概率分布：</p>
+
+      <div class="code-shell">
+        <div class="code-toolbar">
+          <span>text</span>
+          <button class="quiet-button" type="button" data-copy-code>复制</button>
+        </div>
+        <pre><code class="language-text">位置 1：我 0.70，爱 0.02，人工智能 0.01，...
+位置 2：我 0.03，爱 0.80，人工智能 0.04，...
+位置 3：我 0.01，爱 0.02，人工智能 0.75，...</code></pre>
+      </div><p>损失通常是交叉熵：</p>
+<p><div class="math-display">\[
+H_1 = X + \text{SelfAttention}(\text{LayerNorm}(X))
+\]</div>2</p>
+<p>训练时的一个重要特点：</p>
+<blockquote><p>虽然生成逻辑是从左到右，但因为真实的前缀已经提供给模型，所以所有位置可以并行计算。</p>
+</blockquote><p>这使 Transformer 比传统 RNN 更容易并行训练。</p>
+<hr>
+<h2 id="section-20"><a class="heading-anchor" href="#section-20" aria-label="链接到本节">#</a>13. 推理过程：如何生成文本？</h2><p>推理时没有真实答案，因此模型只能一个词一个词地生成。</p>
+
+        <figure class="diagram-shell" data-diagram>
+          <div class="diagram-toolbar">
+            <span class="diagram-kicker"><span class="status-dot"></span>结构图</span>
+            <span class="diagram-actions">
+              <button class="quiet-button" type="button" data-copy-diagram>复制源码</button>
+              <button class="quiet-button" type="button" data-zoom-diagram>放大</button>
+            </span>
+          </div>
+          <pre class="mermaid">flowchart TD
+    A[输入提示词] --&gt; B[计算隐藏状态]
+    B --&gt; C[预测下一个 token]
+    C --&gt; D[把 token 接回输入]
+    D --&gt; E{是否遇到结束符?}
+    E -- 否 --&gt; B
+    E -- 是 --&gt; F[输出完整结果]</pre>
+          <details class="diagram-source">
+            <summary>查看 Mermaid 源码</summary>
+            <pre><code class="language-mermaid">flowchart TD
+    A[输入提示词] --&gt; B[计算隐藏状态]
+    B --&gt; C[预测下一个 token]
+    C --&gt; D[把 token 接回输入]
+    D --&gt; E{是否遇到结束符?}
+    E -- 否 --&gt; B
+    E -- 是 --&gt; F[输出完整结果]</code></pre>
+          </details>
+          <figcaption class="diagram-caption">结构图</figcaption>
+        </figure><p>例如：</p>
+
+      <div class="code-shell">
+        <div class="code-toolbar">
+          <span>text</span>
+          <button class="quiet-button" type="button" data-copy-code>复制</button>
+        </div>
+        <pre><code class="language-text">输入：今天天气
+第 1 次预测：很好
+第 2 次预测：，
+第 3 次预测：适合
+第 4 次预测：出去
+第 5 次预测：散步
+第 6 次预测：&lt;结束&gt;</code></pre>
+      </div><p>数学上：</p>
+<p><div class="math-display">\[
+H_1 = X + \text{SelfAttention}(\text{LayerNorm}(X))
+\]</div>3</p>
+<p>也就是把完整序列的概率分解成每一步的条件概率。</p>
+<hr>
+<h2 id="section-21"><a class="heading-anchor" href="#section-21" aria-label="链接到本节">#</a>14. 生成下一个词时，如何选择？</h2><p>模型会输出整个词表的概率：</p>
+
+      <div class="code-shell">
+        <div class="code-toolbar">
+          <span>text</span>
+          <button class="quiet-button" type="button" data-copy-code>复制</button>
+        </div>
+        <pre><code class="language-text">今天天气 -&gt;
+
+很好：0.42
+不错：0.25
+晴朗：0.12
+适合：0.08
+...</code></pre>
+      </div><p>常见策略包括：</p>
+<h3 id="section-22"><a class="heading-anchor" href="#section-22" aria-label="链接到本节">#</a>Greedy Decoding</h3><p>每次选择概率最大的词。</p>
+
+      <div class="code-shell">
+        <div class="code-toolbar">
+          <span>text</span>
+          <button class="quiet-button" type="button" data-copy-code>复制</button>
+        </div>
+        <pre><code class="language-text">优点：简单
+缺点：容易过早选择局部最优</code></pre>
+      </div><h3 id="section-23"><a class="heading-anchor" href="#section-23" aria-label="链接到本节">#</a>Sampling</h3><p>按照概率随机采样。</p>
+
+      <div class="code-shell">
+        <div class="code-toolbar">
+          <span>text</span>
+          <button class="quiet-button" type="button" data-copy-code>复制</button>
+        </div>
+        <pre><code class="language-text">优点：结果更多样
+缺点：可能生成不稳定内容</code></pre>
+      </div><h3 id="section-24"><a class="heading-anchor" href="#section-24" aria-label="链接到本节">#</a>Temperature</h3><p>调整概率分布的尖锐程度：</p>
+<p><div class="math-display">\[
+H_1 = X + \text{SelfAttention}(\text{LayerNorm}(X))
+\]</div>4</p>
+<ul>
+<li><span class="math-inline">\(T &lt; 1\)</span>：更确定</li>
+<li><span class="math-inline">\(T &gt; 1\)</span>：更多样</li>
+</ul>
+<h3 id="section-25"><a class="heading-anchor" href="#section-25" aria-label="链接到本节">#</a>Top-k</h3><p>只在概率最高的 k 个词中采样。</p>
+<h3 id="section-26"><a class="heading-anchor" href="#section-26" aria-label="链接到本节">#</a>Top-p</h3><p>只在累计概率达到 p 的候选集合中采样。</p>
+<hr>
+<h2 id="section-27"><a class="heading-anchor" href="#section-27" aria-label="链接到本节">#</a>15. KV Cache：为什么大模型推理可以加速？</h2><p>生成第 <span class="math-inline">\(t\)</span> 个 token 时，历史 token 的 Key 和 Value 通常不需要重新计算。</p>
+<p>因此可以缓存：</p>
+
+      <div class="code-shell">
+        <div class="code-toolbar">
+          <span>text</span>
+          <button class="quiet-button" type="button" data-copy-code>复制</button>
+        </div>
+        <pre><code class="language-text">历史 token 的 K
+历史 token 的 V</code></pre>
+      </div><p>下一步只计算新 token 的 Query、Key、Value，然后复用旧的 K、V。</p>
+
+        <figure class="diagram-shell" data-diagram>
+          <div class="diagram-toolbar">
+            <span class="diagram-kicker"><span class="status-dot"></span>结构图</span>
+            <span class="diagram-actions">
+              <button class="quiet-button" type="button" data-copy-diagram>复制源码</button>
+              <button class="quiet-button" type="button" data-zoom-diagram>放大</button>
+            </span>
+          </div>
+          <pre class="mermaid">flowchart LR
+    A[历史 token] --&gt; B[缓存 K、V]
+    C[新 token] --&gt; D[计算 Q、K、V]
+
+    B --&gt; E[拼接历史 K、V]
+    D --&gt; E
+    E --&gt; F[Attention]
+    F --&gt; G[预测下一个 token]</pre>
+          <details class="diagram-source">
+            <summary>查看 Mermaid 源码</summary>
+            <pre><code class="language-mermaid">flowchart LR
+    A[历史 token] --&gt; B[缓存 K、V]
+    C[新 token] --&gt; D[计算 Q、K、V]
+
+    B --&gt; E[拼接历史 K、V]
+    D --&gt; E
+    E --&gt; F[Attention]
+    F --&gt; G[预测下一个 token]</code></pre>
+          </details>
+          <figcaption class="diagram-caption">结构图</figcaption>
+        </figure><p>没有 KV Cache：</p>
+
+      <div class="code-shell">
+        <div class="code-toolbar">
+          <span>text</span>
+          <button class="quiet-button" type="button" data-copy-code>复制</button>
+        </div>
+        <pre><code class="language-text">每一步重复计算整个上下文</code></pre>
+      </div><p>有 KV Cache：</p>
+
+      <div class="code-shell">
+        <div class="code-toolbar">
+          <span>text</span>
+          <button class="quiet-button" type="button" data-copy-code>复制</button>
+        </div>
+        <pre><code class="language-text">历史 K、V 复用，只处理新增 token</code></pre>
+      </div><p>代价是需要更多显存来保存缓存。</p>
+<hr>
+<h2 id="section-28"><a class="heading-anchor" href="#section-28" aria-label="链接到本节">#</a>16. Encoder-only、Decoder-only、Encoder-Decoder</h2><p>现代模型不一定都使用完整的 Encoder-Decoder。</p>
+<h3 id="section-29"><a class="heading-anchor" href="#section-29" aria-label="链接到本节">#</a>Encoder-only</h3><p>代表：BERT</p>
+
+        <figure class="diagram-shell" data-diagram>
+          <div class="diagram-toolbar">
+            <span class="diagram-kicker"><span class="status-dot"></span>结构图</span>
+            <span class="diagram-actions">
+              <button class="quiet-button" type="button" data-copy-diagram>复制源码</button>
+              <button class="quiet-button" type="button" data-zoom-diagram>放大</button>
+            </span>
+          </div>
+          <pre class="mermaid">flowchart LR
+    A[输入文本] --&gt; B[双向 Self-Attention]
+    B --&gt; C[上下文表示]
+    C --&gt; D[分类 / 抽取 / 匹配]</pre>
+          <details class="diagram-source">
+            <summary>查看 Mermaid 源码</summary>
+            <pre><code class="language-mermaid">flowchart LR
+    A[输入文本] --&gt; B[双向 Self-Attention]
+    B --&gt; C[上下文表示]
+    C --&gt; D[分类 / 抽取 / 匹配]</code></pre>
+          </details>
+          <figcaption class="diagram-caption">结构图</figcaption>
+        </figure><p>特点：</p>
+<ul>
+<li>可以同时看左边和右边</li>
+<li>擅长理解任务</li>
+<li>不适合直接自回归生成长文本</li>
+</ul>
+<p>应用：</p>
+<ul>
+<li>文本分类</li>
+<li>情感分析</li>
+<li>命名实体识别</li>
+<li>语义检索</li>
+</ul>
+<h3 id="section-30"><a class="heading-anchor" href="#section-30" aria-label="链接到本节">#</a>Decoder-only</h3><p>代表：GPT、Llama、Qwen 等</p>
+
+        <figure class="diagram-shell" data-diagram>
+          <div class="diagram-toolbar">
+            <span class="diagram-kicker"><span class="status-dot"></span>结构图</span>
+            <span class="diagram-actions">
+              <button class="quiet-button" type="button" data-copy-diagram>复制源码</button>
+              <button class="quiet-button" type="button" data-zoom-diagram>放大</button>
+            </span>
+          </div>
+          <pre class="mermaid">flowchart LR
+    A[输入前缀] --&gt; B[因果 Masked Self-Attention]
+    B --&gt; C[预测下一个 token]
+    C --&gt; D[循环生成]</pre>
+          <details class="diagram-source">
+            <summary>查看 Mermaid 源码</summary>
+            <pre><code class="language-mermaid">flowchart LR
+    A[输入前缀] --&gt; B[因果 Masked Self-Attention]
+    B --&gt; C[预测下一个 token]
+    C --&gt; D[循环生成]</code></pre>
+          </details>
+          <figcaption class="diagram-caption">结构图</figcaption>
+        </figure><p>特点：</p>
+<ul>
+<li>只能看当前 token 左侧的内容</li>
+<li>天然适合自回归生成</li>
+<li>训练和推理机制简单统一</li>
+</ul>
+<p>应用：</p>
+<ul>
+<li>对话</li>
+<li>写作</li>
+<li>代码生成</li>
+<li>长文本续写</li>
+</ul>
+<h3 id="section-31"><a class="heading-anchor" href="#section-31" aria-label="链接到本节">#</a>Encoder-Decoder</h3><p>代表：原始 Transformer、T5、部分翻译模型</p>
+
+        <figure class="diagram-shell" data-diagram>
+          <div class="diagram-toolbar">
+            <span class="diagram-kicker"><span class="status-dot"></span>结构图</span>
+            <span class="diagram-actions">
+              <button class="quiet-button" type="button" data-copy-diagram>复制源码</button>
+              <button class="quiet-button" type="button" data-zoom-diagram>放大</button>
+            </span>
+          </div>
+          <pre class="mermaid">flowchart LR
+    A[输入序列] --&gt; B[Encoder]
+    B --&gt; C[语义表示]
+    C --&gt; D[Decoder]
+    E[目标序列] --&gt; D
+    D --&gt; F[生成输出序列]</pre>
+          <details class="diagram-source">
+            <summary>查看 Mermaid 源码</summary>
+            <pre><code class="language-mermaid">flowchart LR
+    A[输入序列] --&gt; B[Encoder]
+    B --&gt; C[语义表示]
+    C --&gt; D[Decoder]
+    E[目标序列] --&gt; D
+    D --&gt; F[生成输出序列]</code></pre>
+          </details>
+          <figcaption class="diagram-caption">结构图</figcaption>
+        </figure><p>特点：</p>
+<ul>
+<li>Encoder 负责理解输入</li>
+<li>Decoder 负责生成输出</li>
+<li>适合输入和输出不同的转换任务</li>
+</ul>
+<p>应用：</p>
+<ul>
+<li>翻译</li>
+<li>摘要</li>
+<li>改写</li>
+<li>问答转换</li>
+</ul>
+<hr>
+<h2 id="section-32"><a class="heading-anchor" href="#section-32" aria-label="链接到本节">#</a>17. 一层 Transformer 到底做了什么？</h2><p>可以用下面这句话理解：</p>
+
+      <div class="code-shell">
+        <div class="code-toolbar">
+          <span>text</span>
+          <button class="quiet-button" type="button" data-copy-code>复制</button>
+        </div>
+        <pre><code class="language-text">输入 token 表示
+    ↓
+通过 Self-Attention 与其他 token 交换信息
+    ↓
+通过残差连接保留原始信息
+    ↓
+通过 LayerNorm 稳定数值
+    ↓
+通过 FFN 做非线性变换
+    ↓
+再次残差连接和归一化
+    ↓
+输出更丰富的上下文表示</code></pre>
+      </div><p>用伪代码表示：</p>
+
+      <div class="code-shell">
+        <div class="code-toolbar">
+          <span>python</span>
+          <button class="quiet-button" type="button" data-copy-code>复制</button>
+        </div>
+        <pre><code class="language-python">def transformer_layer(x):
+    # token 之间交流
+    x = x + self_attention(layer_norm(x))
+
+    # 每个 token 独立进行非线性变换
+    x = x + feed_forward(layer_norm(x))
+
+    return x</code></pre>
+      </div><p>重复很多层之后：</p>
+
+      <div class="code-shell">
+        <div class="code-toolbar">
+          <span>text</span>
+          <button class="quiet-button" type="button" data-copy-code>复制</button>
+        </div>
+        <pre><code class="language-text">浅层：词法和局部关系
+中层：句法和语义关系
+深层：上下文、任务和抽象概念</code></pre>
+      </div><p>这不是严格固定的分工，但可以作为直观理解。</p>
+<hr>
+<h2 id="section-33"><a class="heading-anchor" href="#section-33" aria-label="链接到本节">#</a>18. 一个完整的 Decoder-only 大模型流程</h2><p>以 GPT 类模型为例：</p>
+
+        <figure class="diagram-shell" data-diagram>
+          <div class="diagram-toolbar">
+            <span class="diagram-kicker"><span class="status-dot"></span>结构图</span>
+            <span class="diagram-actions">
+              <button class="quiet-button" type="button" data-copy-diagram>复制源码</button>
+              <button class="quiet-button" type="button" data-zoom-diagram>放大</button>
+            </span>
+          </div>
+          <pre class="mermaid">flowchart TD
+    A[用户输入文本] --&gt; B[Tokenizer]
+    B --&gt; C[Token IDs]
+    C --&gt; D[Token Embedding]
+    D --&gt; E[位置编码 RoPE 等]
+
+    E --&gt; F[Transformer Block 1]
+    F --&gt; G[Transformer Block 2]
+    G --&gt; H[...]
+    H --&gt; I[Transformer Block N]
+
+    I --&gt; J[Final LayerNorm]
+    J --&gt; K[Linear LM Head]
+    K --&gt; L[Logits]
+    L --&gt; M[Softmax]
+    M --&gt; N[选择下一个 token]
+
+    N --&gt; O{是否继续生成?}
+    O -- 是 --&gt; P[加入上下文]
+    P --&gt; F
+    O -- 否 --&gt; Q[返回文本]</pre>
+          <details class="diagram-source">
+            <summary>查看 Mermaid 源码</summary>
+            <pre><code class="language-mermaid">flowchart TD
+    A[用户输入文本] --&gt; B[Tokenizer]
+    B --&gt; C[Token IDs]
+    C --&gt; D[Token Embedding]
+    D --&gt; E[位置编码 RoPE 等]
+
+    E --&gt; F[Transformer Block 1]
+    F --&gt; G[Transformer Block 2]
+    G --&gt; H[...]
+    H --&gt; I[Transformer Block N]
+
+    I --&gt; J[Final LayerNorm]
+    J --&gt; K[Linear LM Head]
+    K --&gt; L[Logits]
+    L --&gt; M[Softmax]
+    M --&gt; N[选择下一个 token]
+
+    N --&gt; O{是否继续生成?}
+    O -- 是 --&gt; P[加入上下文]
+    P --&gt; F
+    O -- 否 --&gt; Q[返回文本]</code></pre>
+          </details>
+          <figcaption class="diagram-caption">结构图</figcaption>
+        </figure><p>每个 Decoder Block 内部：</p>
+
+        <figure class="diagram-shell" data-diagram>
+          <div class="diagram-toolbar">
+            <span class="diagram-kicker"><span class="status-dot"></span>结构图</span>
+            <span class="diagram-actions">
+              <button class="quiet-button" type="button" data-copy-diagram>复制源码</button>
+              <button class="quiet-button" type="button" data-zoom-diagram>放大</button>
+            </span>
+          </div>
+          <pre class="mermaid">flowchart TD
+    A[输入隐藏状态] --&gt; B[LayerNorm]
+    B --&gt; C[Causal Self-Attention]
+    C --&gt; D[残差相加]
+
+    D --&gt; E[LayerNorm]
+    E --&gt; F[MLP / FFN]
+    F --&gt; G[残差相加]
+
+    G --&gt; H[输出隐藏状态]</pre>
+          <details class="diagram-source">
+            <summary>查看 Mermaid 源码</summary>
+            <pre><code class="language-mermaid">flowchart TD
+    A[输入隐藏状态] --&gt; B[LayerNorm]
+    B --&gt; C[Causal Self-Attention]
+    C --&gt; D[残差相加]
+
+    D --&gt; E[LayerNorm]
+    E --&gt; F[MLP / FFN]
+    F --&gt; G[残差相加]
+
+    G --&gt; H[输出隐藏状态]</code></pre>
+          </details>
+          <figcaption class="diagram-caption">结构图</figcaption>
+        </figure><hr>
+<h2 id="section-34"><a class="heading-anchor" href="#section-34" aria-label="链接到本节">#</a>19. Transformer 的核心优势与代价</h2><h3 id="section-35"><a class="heading-anchor" href="#section-35" aria-label="链接到本节">#</a>优势</h3><h4>1. 能建模长距离关系</h4><p>RNN 需要一步一步传递信息，而 Self-Attention 可以直接连接任意两个 token。</p>
+
+      <div class="code-shell">
+        <div class="code-toolbar">
+          <span>text</span>
+          <button class="quiet-button" type="button" data-copy-code>复制</button>
+        </div>
+        <pre><code class="language-text">第 1 个词  &lt;----------------&gt;  第 100 个词</code></pre>
+      </div><h4>2. 训练可以高度并行</h4><p>同一个序列中的多个位置可以同时计算。</p>
+<h4>3. 多头注意力能学习多种关系</h4><p>不同 Head 可以关注不同类型的模式。</p>
+<h4>4. 扩展性强</h4><p>增加：</p>
+<ul>
+<li>层数</li>
+<li>隐藏维度</li>
+<li>注意力头数</li>
+<li>训练数据</li>
+<li>参数量</li>
+</ul>
+<p>通常可以提升模型能力。</p>
+<h3 id="section-36"><a class="heading-anchor" href="#section-36" aria-label="链接到本节">#</a>代价</h3><p>标准 Self-Attention 的计算复杂度大约是：</p>
+<p><div class="math-display">\[
+H_1 = X + \text{SelfAttention}(\text{LayerNorm}(X))
+\]</div>5</p>
+<p>其中 <span class="math-inline">\(L\)</span> 是序列长度。</p>
+<p>因为要计算：</p>
+<p><div class="math-display">\[
+H_1 = X + \text{SelfAttention}(\text{LayerNorm}(X))
+\]</div>6</p>
+<p>它的形状是：</p>
+<p><div class="math-display">\[
+H_1 = X + \text{SelfAttention}(\text{LayerNorm}(X))
+\]</div>7</p>
+<p>所以序列越长，注意力矩阵增长越快。</p>
+<hr>
+<h2 id="section-37"><a class="heading-anchor" href="#section-37" aria-label="链接到本节">#</a>20. 最后用一张图总结</h2>
+        <figure class="diagram-shell" data-diagram>
+          <div class="diagram-toolbar">
+            <span class="diagram-kicker"><span class="status-dot"></span>结构图</span>
+            <span class="diagram-actions">
+              <button class="quiet-button" type="button" data-copy-diagram>复制源码</button>
+              <button class="quiet-button" type="button" data-zoom-diagram>放大</button>
+            </span>
+          </div>
+          <pre class="mermaid">flowchart TD
+    A[文本] --&gt; B[Tokenizer]
+    B --&gt; C[Token Embedding]
+    C --&gt; D[位置编码]
+
+    D --&gt; E[Q K V 投影]
+    E --&gt; F[计算 QKᵀ]
+    F --&gt; G[缩放]
+    G --&gt; H[因果 Mask 或 Padding Mask]
+    H --&gt; I[Softmax]
+    I --&gt; J[加权求和 V]
+
+    J --&gt; K[多头拼接]
+    K --&gt; L[输出投影]
+    L --&gt; M[残差连接 + LayerNorm]
+
+    M --&gt; N[FFN / MLP]
+    N --&gt; O[残差连接 + LayerNorm]
+
+    O --&gt; P[重复 N 层]
+    P --&gt; Q[Linear 输出词表 Logits]
+    Q --&gt; R[Softmax 概率]
+    R --&gt; S[选择下一个 token]
+    S --&gt; T[循环生成文本]</pre>
+          <details class="diagram-source">
+            <summary>查看 Mermaid 源码</summary>
+            <pre><code class="language-mermaid">flowchart TD
+    A[文本] --&gt; B[Tokenizer]
+    B --&gt; C[Token Embedding]
+    C --&gt; D[位置编码]
+
+    D --&gt; E[Q K V 投影]
+    E --&gt; F[计算 QKᵀ]
+    F --&gt; G[缩放]
+    G --&gt; H[因果 Mask 或 Padding Mask]
+    H --&gt; I[Softmax]
+    I --&gt; J[加权求和 V]
+
+    J --&gt; K[多头拼接]
+    K --&gt; L[输出投影]
+    L --&gt; M[残差连接 + LayerNorm]
+
+    M --&gt; N[FFN / MLP]
+    N --&gt; O[残差连接 + LayerNorm]
+
+    O --&gt; P[重复 N 层]
+    P --&gt; Q[Linear 输出词表 Logits]
+    Q --&gt; R[Softmax 概率]
+    R --&gt; S[选择下一个 token]
+    S --&gt; T[循环生成文本]</code></pre>
+          </details>
+          <figcaption class="diagram-caption">结构图</figcaption>
+        </figure><h2 id="section-38"><a class="heading-anchor" href="#section-38" aria-label="链接到本节">#</a>最核心的记忆方式</h2>
+      <div class="code-shell">
+        <div class="code-toolbar">
+          <span>text</span>
+          <button class="quiet-button" type="button" data-copy-code>复制</button>
+        </div>
+        <pre><code class="language-text">Embedding：
+    把词变成向量
+
+Position：
+    告诉模型词的顺序
+
+Self-Attention：
+    让词与词之间交流
+
+Multi-Head：
+    同时学习多种关系
+
+FFN：
+    对每个词做非线性加工
+
+Residual：
+    保留原始信息，帮助训练深层网络
+
+LayerNorm：
+    稳定每层的数值分布
+
+Causal Mask：
+    防止生成时偷看未来
+
+Linear + Softmax：
+    把隐藏状态转换为下一个词的概率</code></pre>
+      </div><p>一句话概括：</p>
+<blockquote><p>Transformer 是一个由大量“信息交流层”和“非线性加工层”堆叠起来的神经网络；它通过注意力动态决定每个词应该从上下文中读取什么信息，最后把上下文表示转换成下一个 token 的概率。</p>
+</blockquote>
+        </div>
+
+        <footer class="article-footer">
+          <strong>Transformer 全流程图解</strong><br>
+          整理于 2026-10-16。适合作为 Transformer 架构、注意力机制与大模型推理流程的学习手册。
+        </footer>
+      </article>
+    </main>
+  </div>
+
+  <button class="back-to-top" type="button" id="backToTop" aria-label="回到页面顶部">↑</button>
+
+  <dialog class="diagram-dialog" id="diagramDialog">
+    <div class="dialog-toolbar">
+      <span id="dialogTitle">结构图</span>
+      <button class="quiet-button" type="button" id="closeDialog">关闭</button>
+    </div>
+    <div class="dialog-body" id="dialogBody"></div>
+  </dialog>
+
+  <script>
+    window.MathJax = {
+      tex: {
+        inlineMath: [["\\(", "\\)"]],
+        displayMath: [["\\[", "\\]"]],
+        processEscapes: true
+      },
+      options: {
+        skipHtmlTags: ["script", "noscript", "style", "textarea", "pre", "code"]
+      }
+    };
+  </script>
+  <script defer src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/@highlightjs/cdn-assets@11.11.1/highlight.min.js"></script>
+  <script>
+    (() => {
+      const sidebar = document.getElementById("sidebar");
+      const scrim = document.getElementById("sidebarScrim");
+      const navToggle = document.getElementById("navToggle");
+      const progress = document.getElementById("readingProgress");
+      const backToTop = document.getElementById("backToTop");
+      const printButton = document.getElementById("printButton");
+      const dialog = document.getElementById("diagramDialog");
+      const dialogBody = document.getElementById("dialogBody");
+      const dialogTitle = document.getElementById("dialogTitle");
+      const closeDialog = document.getElementById("closeDialog");
+      const tocLinks = [...document.querySelectorAll(".toc-link")];
+      const sections = [...document.querySelectorAll(".article-content h2[id], .article-content h3[id]")];
+      let activeId = "";
+      let ticking = false;
+
+      const closeSidebar = () => {
+        sidebar.classList.remove("is-open");
+        scrim.classList.remove("is-open");
+        navToggle.setAttribute("aria-expanded", "false");
+        document.body.style.overflow = "";
+      };
+
+      navToggle.addEventListener("click", () => {
+        const isOpen = !sidebar.classList.contains("is-open");
+        sidebar.classList.toggle("is-open", isOpen);
+        scrim.classList.toggle("is-open", isOpen);
+        navToggle.setAttribute("aria-expanded", String(isOpen));
+        document.body.style.overflow = isOpen ? "hidden" : "";
+      });
+
+      scrim.addEventListener("click", closeSidebar);
+
+      tocLinks.forEach((link) => {
+        link.addEventListener("click", () => {
+          if (window.matchMedia("(max-width: 980px)").matches) closeSidebar();
+        });
+      });
+
+      const setActiveLink = () => {
+        const offset = 150;
+        let current = sections[0];
+
+        for (const section of sections) {
+          if (section.getBoundingClientRect().top <= offset) current = section;
+          else break;
+        }
+
+        if (!current || current.id === activeId) return;
+        activeId = current.id;
+
+        tocLinks.forEach((link) => {
+          const isActive = link.getAttribute("href") === "#" + activeId;
+          link.classList.toggle("is-active", isActive);
+          if (isActive) link.setAttribute("aria-current", "location");
+          else link.removeAttribute("aria-current");
+        });
+      };
+
+      const updateScrollState = () => {
+        const scrollTop = window.scrollY;
+        const docHeight = document.documentElement.scrollHeight - window.innerHeight;
+        progress.style.width = (docHeight > 0 ? Math.min(100, (scrollTop / docHeight) * 100) : 0) + "%";
+        backToTop.classList.toggle("is-visible", scrollTop > 700);
+        setActiveLink();
+        ticking = false;
+      };
+
+      window.addEventListener("scroll", () => {
+        if (!ticking) {
+          requestAnimationFrame(updateScrollState);
+          ticking = true;
+        }
+      }, { passive: true });
+
+      window.addEventListener("resize", updateScrollState);
+      updateScrollState();
+
+      backToTop.addEventListener("click", () => {
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      });
+
+      printButton.addEventListener("click", () => window.print());
+
+      const copyText = async (text, button) => {
+        try {
+          await navigator.clipboard.writeText(text);
+        } catch {
+          const textarea = document.createElement("textarea");
+          textarea.value = text;
+          textarea.setAttribute("readonly", "");
+          textarea.style.position = "fixed";
+          textarea.style.opacity = "0";
+          document.body.appendChild(textarea);
+          textarea.select();
+          document.execCommand("copy");
+          textarea.remove();
+        }
+
+        const original = button.textContent;
+        button.textContent = "已复制";
+        window.setTimeout(() => {
+          button.textContent = original;
+        }, 1400);
+      };
+
+      document.querySelectorAll("[data-copy-code]").forEach((button) => {
+        button.addEventListener("click", () => {
+          const code = button.closest(".code-shell").querySelector("code").textContent;
+          copyText(code, button);
+        });
+      });
+
+      document.querySelectorAll("[data-copy-diagram]").forEach((button) => {
+        button.addEventListener("click", () => {
+          const code = button.closest(".diagram-shell").querySelector(".mermaid").textContent;
+          copyText(code, button);
+        });
+      });
+
+      const closeModal = () => {
+        dialogBody.innerHTML = "";
+        if (dialog.open) dialog.close();
+      };
+
+      closeDialog.addEventListener("click", closeModal);
+      dialog.addEventListener("click", (event) => {
+        if (event.target === dialog) closeModal();
+      });
+
+      document.querySelectorAll("[data-zoom-diagram]").forEach((button) => {
+        button.addEventListener("click", () => {
+          const figure = button.closest(".diagram-shell");
+          const svg = figure.querySelector(".mermaid svg");
+          if (!svg) return;
+          dialogTitle.textContent = figure.querySelector(".diagram-caption").textContent;
+          dialogBody.innerHTML = svg.outerHTML;
+          dialog.showModal();
+        });
+      });
+
+      const waitFor = (getter, timeout = 5000) =>
+        new Promise((resolve) => {
+          const started = Date.now();
+          const check = () => {
+            const value = getter();
+            if (value || Date.now() - started > timeout) resolve(value);
+            else window.setTimeout(check, 80);
+          };
+          check();
+        });
+
+      window.addEventListener("DOMContentLoaded", async () => {
+        const figures = [...document.querySelectorAll("[data-diagram]")];
+        figures.forEach((figure, index) => {
+          const number = String(index + 1).padStart(2, "0");
+          figure.querySelector(".diagram-caption").textContent = "结构图 " + number;
+        });
+
+        const mermaidApi = await waitFor(() => window.mermaid, 6000);
+        if (mermaidApi) {
+          const dark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+          mermaidApi.initialize({
+            startOnLoad: false,
+            securityLevel: "loose",
+            theme: "base",
+            fontFamily: '"PingFang SC", "Microsoft YaHei", sans-serif',
+            themeVariables: dark
+              ? {
+                  background: "#1a2420",
+                  primaryColor: "#244239",
+                  primaryTextColor: "#edf4f0",
+                  primaryBorderColor: "#6fb69d",
+                  secondaryColor: "#35291f",
+                  secondaryTextColor: "#f1e7df",
+                  secondaryBorderColor: "#d18b67",
+                  tertiaryColor: "#202d28",
+                  tertiaryTextColor: "#dfe8e3",
+                  lineColor: "#8fa69c",
+                  textColor: "#e7efeb",
+                  clusterBkg: "#18211d",
+                  clusterBorder: "#43544c",
+                  edgeLabelBackground: "#1a2420"
+                }
+              : {
+                  background: "#ffffff",
+                  primaryColor: "#e7f0eb",
+                  primaryTextColor: "#17201c",
+                  primaryBorderColor: "#3c806c",
+                  secondaryColor: "#f7e9e1",
+                  secondaryTextColor: "#17201c",
+                  secondaryBorderColor: "#bd603b",
+                  tertiaryColor: "#f7faf8",
+                  tertiaryTextColor: "#17201c",
+                  lineColor: "#6f857b",
+                  textColor: "#17201c",
+                  clusterBkg: "#fbfcfa",
+                  clusterBorder: "#c9d3cd",
+                  edgeLabelBackground: "#ffffff"
+                },
+            flowchart: {
+              htmlLabels: true,
+              useMaxWidth: true,
+              curve: "basis",
+              padding: 14
+            }
+          });
+
+          for (const node of document.querySelectorAll(".mermaid")) {
+            try {
+              await mermaidApi.run({ nodes: [node] });
+            } catch (error) {
+              node.classList.add("mermaid-error");
+              console.error("Mermaid render failed:", error);
+            }
+          }
+        }
+
+        const hljs = await waitFor(() => window.hljs, 4000);
+        if (hljs) {
+          document.querySelectorAll("pre code").forEach((block) => {
+            if (!block.classList.contains("language-mermaid")) hljs.highlightElement(block);
+          });
+        }
+      });
+    })();
+  </script>
+</body>
+</html>

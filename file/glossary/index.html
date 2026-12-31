@@ -1,0 +1,748 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="AI 大模型全生命周期技术名词全解（通俗对照版）：覆盖 00–12 全部 13 个分支、132 个主题组的核心术语解释与横向对比，支持实时搜索。" />
+    <title>AI 大模型技术名词全解（通俗词典） | AI 大模型与 Infra 手册</title>
+    <link rel="stylesheet" href="../../static/handbook.css" />
+    <style>
+      .glossary-search-bar {
+        display: flex;
+        gap: 10px;
+        align-items: center;
+        flex-wrap: wrap;
+        margin-top: 18px;
+        padding: 12px 14px;
+        border-radius: var(--radius);
+        background: var(--surface-soft);
+        border: 1px solid var(--line);
+      }
+      .glossary-search-bar input {
+        flex: 1;
+        min-width: 220px;
+        padding: 9px 14px;
+        border-radius: var(--radius-sm);
+        border: 1px solid var(--line-strong);
+        background: var(--surface);
+        font-size: 14.5px;
+      }
+      .glossary-search-bar input:focus {
+        border-color: var(--accent);
+        outline: none;
+      }
+      .search-status {
+        font-size: 13px;
+        color: var(--muted);
+        white-space: nowrap;
+      }
+      .glossary-row.is-hidden {
+        display: none;
+      }
+      .glossary-section.is-empty {
+        display: none;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="reading-progress" aria-hidden="true"><div class="reading-progress-bar" id="reading-progress-bar"></div></div>
+
+    <div class="mobile-bar">
+      <button class="btn-ghost" id="mobile-menu-btn" type="button">☰ 目录</button>
+      <strong>AI 技术名词全解</strong>
+      <a class="btn-ghost" href="../index.html">总目录</a>
+    </div>
+
+    <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+
+    <div class="doc-shell">
+      <aside class="sidebar" id="sidebar" aria-label="分支目录">
+        <div class="sidebar-head">
+          <span class="chapter-badge">GLOSSARY · 00–12</span>
+          <h2 class="sidebar-title">技术名词全解</h2>
+          <p class="sidebar-sub">通俗解释 · 横向对比 · 实时词典检索</p>
+        </div>
+        <div class="sidebar-search">
+          <input id="toc-filter" type="search" placeholder="筛选左侧分支..." aria-label="筛选左侧分支" />
+        </div>
+        <nav class="toc-nav">
+          <div class="toc-group">
+            <a class="toc-link active" href="#sec-00">
+              <span class="toc-num">00</span>
+              <span>Transformer 原理</span>
+            </a>
+          </div>
+          <div class="toc-group">
+            <a class="toc-link " href="#sec-01">
+              <span class="toc-num">01</span>
+              <span>基础与训练范式</span>
+            </a>
+          </div>
+          <div class="toc-group">
+            <a class="toc-link " href="#sec-02">
+              <span class="toc-num">02</span>
+              <span>数据工程与治理</span>
+            </a>
+          </div>
+          <div class="toc-group">
+            <a class="toc-link " href="#sec-03">
+              <span class="toc-num">03</span>
+              <span>分词、表示与上下文</span>
+            </a>
+          </div>
+          <div class="toc-group">
+            <a class="toc-link " href="#sec-04">
+              <span class="toc-num">04</span>
+              <span>模型架构</span>
+            </a>
+          </div>
+          <div class="toc-group">
+            <a class="toc-link " href="#sec-05">
+              <span class="toc-num">05</span>
+              <span>预训练与训练系统</span>
+            </a>
+          </div>
+          <div class="toc-group">
+            <a class="toc-link " href="#sec-06">
+              <span class="toc-num">06</span>
+              <span>监督微调与适配（SFT &amp; PEFT）</span>
+            </a>
+          </div>
+          <div class="toc-group">
+            <a class="toc-link " href="#sec-07">
+              <span class="toc-num">07</span>
+              <span>对齐、偏好与强化学习</span>
+            </a>
+          </div>
+          <div class="toc-group">
+            <a class="toc-link " href="#sec-08">
+              <span class="toc-num">08</span>
+              <span>推理、RAG 与 Agent</span>
+            </a>
+          </div>
+          <div class="toc-group">
+            <a class="toc-link " href="#sec-09">
+              <span class="toc-num">09</span>
+              <span>评测、安全与治理</span>
+            </a>
+          </div>
+          <div class="toc-group">
+            <a class="toc-link " href="#sec-10">
+              <span class="toc-num">10</span>
+              <span>压缩、加速与推理优化</span>
+            </a>
+          </div>
+          <div class="toc-group">
+            <a class="toc-link " href="#sec-11">
+              <span class="toc-num">11</span>
+              <span>部署、服务与 LLMOps</span>
+            </a>
+          </div>
+          <div class="toc-group">
+            <a class="toc-link " href="#sec-12">
+              <span class="toc-num">12</span>
+              <span>应用形态与前沿演进</span>
+            </a>
+          </div>
+        </nav>
+        <div class="sidebar-foot">
+          <a class="btn-ghost" href="../index.html">← 总目录</a>
+          <a class="btn-ghost" href="../../llm-lifecycle-mindmap.html">知识图谱</a>
+          <button class="btn-ghost" id="theme-toggle" type="button">☾ 深色模式</button>
+        </div>
+      </aside>
+
+      <main class="main-wrap">
+        <article class="doc-article">
+          <header class="hero-card">
+            <div class="hero-meta">
+              <span class="pill pill-accent">技术词典 · Glossary</span>
+              <span class="pill">13 个分支 · 166 条精编词条/对比</span>
+              <span class="pill">同步自 Markdown 源文档</span>
+            </div>
+            <h1>AI 大模型全生命周期技术名词全解</h1>
+            <p class="hero-lead">
+              基于 <code>AI大模型全生命周期知识图谱</code> 提炼整理：先用大白话讲清每个术语在干什么，再通过横向对比表厘清易混概念（如 MHA/GQA/MLA、PPO/DPO/GRPO、DDP/ZeRO/TP/PP、GPTQ/AWQ/FP8、vLLM/SGLang 等）。支持下方实时关键词检索。
+            </p>
+            <div class="glossary-search-bar">
+              <input id="glossary-query" type="search" placeholder="输入关键词实时搜索（如：RoPE、GRPO、PagedAttention、LoRA、NCCL、AWQ）..." aria-label="搜索技术名词" />
+              <span class="search-status" id="glossary-status">共 166 条词条</span>
+              <button class="btn-ghost" id="glossary-clear" type="button">清空</button>
+            </div>
+          </header>
+
+          
+          <section class="chapter-section glossary-section" id="sec-00">
+            <div class="section-header" style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;">
+              <div>
+                <div class="section-kicker">Branch 00</div>
+                <h2>00 · Transformer 原理</h2>
+                <p class="section-desc">一句话总览：Transformer 抛弃了“一个词接一个词排队算”的 RNN，靠 <strong>Self-Attention（自注意力）</strong> 让句子里任意两个词一步直连、全序列并行计算。</p>
+              </div>
+              <a class="btn-ghost" href="../00-transformer/index.html" style="white-space:nowrap;">阅读详细章节 →</a>
+            </div>
+            <div class="topic-block"><h3>核心原理与 Self-Attention 细节</h3>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>技术名词</th><th>通俗解释与核心原理</th><th>对比 / 工程实战要点</th></tr></thead>
+                <tbody>
+                  <tr class="glossary-row"><td><strong>序列并行计算与 GPU 友好</strong></td><td>训练时把整句话拼成一个大矩阵一次性算完，而不是像 RNN 那样等第 1 个词算完才能算第 2 个词</td><td>完美契合 GPU Tensor Core 的海量矩阵乘加，是大模型能堆到万亿参数的根因</td></tr>
+                  <tr class="glossary-row"><td><strong>任意两词距离为 1（长程依赖）</strong></td><td>第 1 个词和第 1000 个词可以直接算内积交互，信息无需像 RNN 那样一步步传递衰减</td><td>代价是原生计算复杂度为 <code>O(T²)</code></td></tr>
+                  <tr class="glossary-row"><td><strong>Query / Key / Value (Q/K/V)</strong></td><td>类比图书馆查资料：<strong>Q</strong> 是“我要找什么”，<strong>K</strong> 是“每本书的检索标签”，<strong>V</strong> 是“书里的实际内容”</td><td>同一输入向量乘以 3 个不同权重矩阵 <code>W_Q, W_K, W_V</code> 分裂得到</td></tr>
+                  <tr class="glossary-row"><td><strong>缩放因子 <code>1/√d_k</code></strong></td><td>把 <code>Q·Kᵀ</code> 点积结果除以 <code>√d_k</code>，把方差拉回 1</td><td>不除以 <code>√d_k</code> 时点积数值过大，进入 Softmax 后概率极化（非 0 即 1），导致<strong>梯度消失</strong></td></tr>
+                  <tr class="glossary-row"><td><strong>Multi-Head 多头注意力</strong></td><td>把高维向量拆成 <code>h</code> 个小头并行算注意力，比如 1 号头看主谓、2 号头看指代、3 号头看时态</td><td>最后把 <code>h</code> 个头的输出拼接再过 <code>W_O</code> 投影回 <code>d_model</code></td></tr>
+                  <tr class="glossary-row"><td><strong>Causal Mask（因果掩码）</strong></td><td>在注意力分数矩阵右上角填 <code>-∞</code>，经 Softmax 后权重变 0，<strong>严禁当前词偷看未来的词</strong></td><td>Decoder-only 模型（GPT/LLaMA）的核心约束</td></tr>
+                  <tr class="glossary-row"><td><strong>Padding Mask（填充掩码）</strong></td><td>批处理中短句子末尾补的 <code>&lt;PAD&gt;</code> 占位符填 <code>-∞</code>，不让模型关注无意义空位</td><td>Sequence Packing 技术通过紧凑拼接减少 Padding 浪费</td></tr>
+                </tbody>
+              </table>
+            </div></div><div class="topic-block"><h3>矩阵 Shape 全链路与编码解码对比</h3>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>阶段 / 名词</th><th>矩阵维度变化 / 核心机制</th><th>关键说明</th></tr></thead>
+                <tbody>
+                  <tr class="glossary-row"><td><strong>输入 → Embedding</strong></td><td><code>[B, T]</code> → <code>[B, T, d]</code></td><td><code>B</code> 为批大小，<code>T</code> 为序列长度，<code>d</code> 为隐藏维度</td></tr>
+                  <tr class="glossary-row"><td><strong>拆多头 Reshape + Transpose</strong></td><td><code>[B, T, d]</code> → <code>[B, h, T, d_k]</code></td><td>其中 <code>d = h × d_k</code>，把头数 <code>h</code> 提前方便并行矩阵乘</td></tr>
+                  <tr class="glossary-row"><td><strong>注意力分数矩阵 <code>Q·Kᵀ</code></strong></td><td><code>[B, h, T, d_k] × [B, h, d_k, T]</code> → <code>[B, h, T, T]</code></td><td>序列越长，这个 <code>T×T</code> 矩阵显存消耗呈平方爆炸（FlashAttention 解决的就是它）</td></tr>
+                  <tr class="glossary-row"><td><strong>加权 V 与合并多头</strong></td><td><code>[B, h, T, T] × [B, h, T, d_k]</code> → <code>[B, T, d]</code></td><td>聚合上下文后的新向量</td></tr>
+                  <tr class="glossary-row"><td><strong>FFN 升维与降维</strong></td><td><code>[B, T, d]</code> → <code>[B, T, d_ff]</code> → <code>[B, T, d]</code></td><td>Attention 负责“词间交流”，FFN 负责“单向知识加工”</td></tr>
+                  <tr class="glossary-row"><td><strong>LM Head 词表投影</strong></td><td><code>[B, T, d]</code> → <code>[B, T, V]</code></td><td>映射到词表大小 <code>V</code>，经 Softmax 输出每个词的概率</td></tr>
+                  <tr class="glossary-row"><td><strong>Encoder vs Decoder</strong></td><td><strong>Encoder</strong> 双向可见、产出语义记忆 <code>Memory</code>；<strong>Decoder</strong> 单向因果、逐字生成</td><td>现代 LLM 去掉了 Encoder 和 Cross-Attention，统一为 <strong>Decoder-only</strong></td></tr>
+                  <tr class="glossary-row"><td><strong>Teacher Forcing（右移一位）</strong></td><td>训练时把标准答案右移一位一次性并行喂给 Decoder 算所有位置 Loss</td><td>推理时没有标准答案，只能自回归逐字循环直到 <code>&lt;EOS&gt;</code></td></tr>
+                  <tr class="glossary-row"><td><strong>Cross-Attention</strong></td><td><code>Q</code> 来自 Decoder，<code>K/V</code> 来自 Encoder，产出 <code>[B, h, T_tgt, T_src]</code></td><td>机器翻译、多模态视觉注入中负责“跨模态/跨语言对齐”</td></tr>
+                  <tr class="glossary-row"><td><strong>Pre-Norm vs Post-Norm</strong></td><td><strong>Pre-Norm</strong> 先归一化再进子层（现代标配）；<strong>Post-Norm</strong> 残差相加后再归一化</td><td>Pre-Norm 给梯度留出直通高速路，深层训练极稳</td></tr>
+                  <tr class="glossary-row"><td><strong>Decode KV Cache 瘦身</strong></td><td>推理生成阶段输入退化为 <code>[B, 1, d]</code>，矩阵乘从 <strong>GEMM</strong> 退化为 <strong>GEMV</strong></td><td>计算量极小但每步要搬运全部权重与 KV，导致 <strong>Memory-bound（显存带宽受限）</strong></td></tr>
+                </tbody>
+              </table>
+            </div></div>
+          </section>
+
+          <section class="chapter-section glossary-section" id="sec-01">
+            <div class="section-header" style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;">
+              <div>
+                <div class="section-kicker">Branch 01</div>
+                <h2>01 · 基础与训练范式</h2>
+                <p class="section-desc">一句话总览：建立对大模型“怎么学、学多好、花多少钱、边界在哪”的全局定量认知。</p>
+              </div>
+              <a class="btn-ghost" href="../01-foundation/index.html" style="white-space:nowrap;">阅读详细章节 →</a>
+            </div>
+            <div class="topic-block"><h3>核心概念与算力账本</h3>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>技术名词</th><th>通俗解释与核心原理</th><th>对比 / 工程实战要点</th></tr></thead>
+                <tbody>
+                  <tr class="glossary-row"><td><strong>Token 与词表（Vocabulary）</strong></td><td>文本切分后的最小积木编号（字、词根或字节）；词表是编号字典（通常 32K–152K）</td><td>词表越大单句 Token 越少（推理越快），但首尾 Embedding/LM Head 显存更大</td></tr>
+                  <tr class="glossary-row"><td><strong>Embedding 向量表示</strong></td><td>把离散 Token ID 查表映射为高维连续向量，语义相近的词空间距离更近</td><td>模型理解语义的“第一坐标系”</td></tr>
+                  <tr class="glossary-row"><td><strong>Next-token Prediction / 自回归</strong></td><td>永远只做一件事：根据前面所有词，猜下一个词的概率分布 `P(x_t</td><td>x_&lt;t)`</td><td>生成的词拼回末尾继续猜，形成自回归循环</td></tr>
+                  <tr class="glossary-row"><td><strong>上下文窗口（Context Window）</strong></td><td>模型单次最多能同时读写的 Token 总数（8K / 128K / 1M）</td><td>受限于 <code>O(T²)</code> 注意力算力与线性增长的 KV Cache 显存</td></tr>
+                  <tr class="glossary-row"><td><strong>总参数量 vs 激活参数量</strong></td><td><strong>总参数量</strong> = 权重总大小（决定显存能不能装下）；<strong>激活参数量</strong> = 单 Token 实际参与计算的参数（决定快不快）</td><td>Dense 模型两者相等；MoE 模型（如 671B-A37B）激活远小于总量</td></tr>
+                  <tr class="glossary-row"><td><strong>训练 FLOPs vs 推理 FLOPs</strong></td><td>训练 <code>≈ 6 × N × D</code>（前向 2N + 反向 4N）；推理 <code>≈ 2 × N_active × T</code></td><td>记住 <code>6ND</code> 和 <code>2N</code>，可秒算集群训练天数与推理算力</td></tr>
+                  <tr class="glossary-row"><td><strong>知识截止时间（Knowledge Cutoff）</strong></td><td>预训练语料收集的截止日期，之后的新事件模型参数里没有</td><td>工程上用 RAG、联网搜索或继续预训练（CPT）补齐</td></tr>
+                </tbody>
+              </table>
+            </div></div><div class="topic-block"><h3>训练阶段全链路对比</h3>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>阶段</th><th>一句话类比</th><th>算力/数据特征</th><th>产出模型状态</th></tr></thead>
+                <tbody>
+                  <tr class="glossary-row"><td><strong>Pretraining（预训练）</strong></td><td>通读人类万卷书</td><td>万亿级 Token、消耗 95%+ 算力</td><td>博学但只会续写的 <strong>Base 模型</strong></td></tr>
+                  <tr class="glossary-row"><td><strong>Continued Pretraining (CPT)</strong></td><td>考上大学后读专业书</td><td>百亿~千亿领域/长文 Token</td><td>具备医疗/代码/超长文专长的 Base 模型</td></tr>
+                  <tr class="glossary-row"><td><strong>Supervised Fine-tuning (SFT)</strong></td><td>刷标准问答卷学答题格式</td><td>万~十万级高质量问答对</td><td>听懂指令、会按格式对话的 <strong>Instruct 模型</strong></td></tr>
+                  <tr class="glossary-row"><td><strong>Preference Alignment（偏好对齐）</strong></td><td>老师对比两份答案讲“哪份更好”</td><td>成对偏好数据（DPO / RLHF）</td><td>回答更符合人类审美与安全规范</td></tr>
+                  <tr class="glossary-row"><td><strong>Reinforcement Learning (RL / RLVR)</strong></td><td>自己刷题、对答案、反思纠错</td><td>可验证数学/代码环境（GRPO）</td><td>涌现出慢思考、多步推演的 <strong>Reasoning 模型</strong></td></tr>
+                  <tr class="glossary-row"><td><strong>蒸馏、合并与后训练压缩</strong></td><td>名师带徒 + 轻装上阵</td><td>知识蒸馏、权重合并、FP8/INT4 量化</td><td>适合低成本高并发上线的生产模型</td></tr>
+                </tbody>
+              </table>
+            </div></div><div class="topic-block"><h3>训练目标对比</h3>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>训练目标</th><th>怎么考（掩码方式）</th><th>代表模型</th><th>适用场景</th></tr></thead>
+                <tbody>
+                  <tr class="glossary-row"><td><strong>Causal LM (CLM)</strong></td><td>从左到右猜下一个词</td><td>GPT / LLaMA / Qwen / DeepSeek</td><td>通用生成绝对主流，完美复用 KV Cache</td></tr>
+                  <tr class="glossary-row"><td><strong>Masked LM (MLM)</strong></td><td>句中随机挖空 15% 双向填空</td><td>BERT / RoBERTa</td><td>文本分类、语义理解与 Embedding</td></tr>
+                  <tr class="glossary-row"><td><strong>Span Corruption</strong></td><td>挖掉连续片段，Encoder 读、Decoder 还原</td><td>T5</td><td>翻译、摘要等序列到序列任务</td></tr>
+                  <tr class="glossary-row"><td><strong>Prefix LM</strong></td><td>前缀双向可见，生成部分单向因果</td><td>GLM-130B</td><td>兼顾输入理解与生成</td></tr>
+                  <tr class="glossary-row"><td><strong>Multi-token Prediction (MTP)</strong></td><td>同一位置同时预测未来 <code>n</code> 个词</td><td>DeepSeek-V3</td><td>迫使模型长远规划，推理时可直接当投机解码草稿头</td></tr>
+                  <tr class="glossary-row"><td><strong>Contrastive Objective</strong></td><td>正样本拉近、负样本推远（InfoNCE）</td><td>CLIP / BGE Embedding</td><td>向量检索与跨模态对齐</td></tr>
+                  <tr class="glossary-row"><td><strong>Verifier / Reward Objective</strong></td><td>对整段回答或单步推理打标量分</td><td>ORM / PRM 奖励模型</td><td>强化学习打分与 Test-time 重排</td></tr>
+                </tbody>
+              </table>
+            </div></div><div class="topic-block"><h3>规模化规律、能力限制与优化维度</h3>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>技术名词</th><th>通俗解释与核心原理</th><th>对比 / 工程实战要点</th></tr></thead>
+                <tbody>
+                  <tr class="glossary-row"><td><strong>Kaplan vs Chinchilla Scaling Laws</strong></td><td>两者都揭示 Loss 随算力幂律下降；Kaplan 主张“优先做大模型”，<strong>Chinchilla</strong> 修正为“参数与数据等比例放大，计算最优约 <code>D ≈ 20N</code>”</td><td>现代小模型为省推理费往往走 <strong>Data-optimal（过训练）</strong>，训到 <code>200N–2000N</code></td></tr>
+                  <tr class="glossary-row"><td><strong>muP（Maximal Update Parametrization）</strong></td><td>一套数学缩放规则：在 100M 小模型上调好最优学习率，零样本迁移到 70B 大模型依然最优</td><td>避免千亿模型盲目试错烧钱</td></tr>
+                  <tr class="glossary-row"><td><strong>Emergent Abilities（涌现能力）争议</strong></td><td>大模型在特定规模后突然学会某些复杂任务；争议点在于这可能只是离散评测指标（全对才给分）造成的视觉跳变</td><td>换用连续指标时能力提升往往是平滑的</td></tr>
+                  <tr class="glossary-row"><td><strong>Test-time Compute Scaling</strong></td><td>不把模型训更大，而是让模型推理时“多想一会儿”（长 CoT、多路采样验证）换取更高智商</td><td>导致 Decode 步数与 KV Cache 暴增，直接推高推理成本</td></tr>
+                  <tr class="glossary-row"><td><strong>幻觉、校准与上下文污染</strong></td><td><strong>幻觉</strong>：一本正经胡说；<strong>校准</strong>：模型自信度是否匹配真实准确率；<strong>上下文污染</strong>：多轮/RAG 混入噪声或冲突指令干扰判断</td><td>必须配合 RAG 溯源、拒答训练与安全护栏治理</td></tr>
+                  <tr class="glossary-row"><td><strong>7 大工程优化维度</strong></td><td>数据效率、参数/激活效率、显存带宽效率、通信效率、算力利用率（MFU）、推理吞吐/延迟、能效与单位 Token 成本</td><td>大模型工程永远是“算法 × 数据 × 硬件”的联合最优</td></tr>
+                </tbody>
+              </table>
+            </div></div>
+          </section>
+
+          <section class="chapter-section glossary-section" id="sec-02">
+            <div class="section-header" style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;">
+              <div>
+                <div class="section-kicker">Branch 02</div>
+                <h2>02 · 数据工程与治理</h2>
+                <p class="section-desc">一句话总览：Garbage In, Garbage Out。把 100TB 杂乱网页提纯成 10TB 高密度、合法、无污染的训练 Token，是决定模型上限的第一工程。</p>
+              </div>
+              <a class="btn-ghost" href="../02-data/index.html" style="white-space:nowrap;">阅读详细章节 →</a>
+            </div>
+            <div class="topic-block"><h3>采集、合规、解析与清洗</h3>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>主题组</th><th>核心技术名词</th><th>通俗解释与工程要点</th></tr></thead>
+                <tbody>
+                  <tr class="glossary-row"><td><strong>采集与合规</strong></td><td><strong>Web Crawl / 仓库级代码 / 合成数据</strong>；<strong>robots.txt / 版权 / Data Lineage（血缘） / Data Card</strong></td><td>网页给广度、书籍给深度、代码给逻辑；每一批入训 Token 必须可追溯来源与许可，支持撤回与审计</td></tr>
+                  <tr class="glossary-row"><td><strong>解析与结构化</strong></td><td><strong>HTML 正文抽取 / PDF 版面与公式解析 / OCR / 表格结构化 / 音视频时间对齐</strong></td><td>PDF 是画在纸上的坐标，直接抽纯文本会串行丢公式；需用版面分析还原双栏、表格与 LaTeX</td></tr>
+                  <tr class="glossary-row"><td><strong>清洗与规范化</strong></td><td><strong>Unicode NFC/NFKC / 语言识别 / 广告模板去除 / NSFW 与恶意代码过滤 / 代码块修复</strong></td><td>既要清掉乱码和 SEO 垃圾，又不能误伤代码缩进、数学符号和低资源小语种</td></tr>
+                </tbody>
+              </table>
+            </div></div><div class="topic-block"><h3>质量筛选、去重去污染与隐私安全</h3>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>技术名词</th><th>通俗解释与核心原理</th><th>对比 / 工程实战要点</th></tr></thead>
+                <tbody>
+                  <tr class="glossary-row"><td><strong>启发式规则 vs 分类器打分 vs LLM-as-a-Judge</strong></td><td>规则查标点/词长（极快粗筛）；小分类器（FastText/BERT）模仿百科/教材打分；强 LLM 给种子打分后蒸馏给小分类器跑全量</td><td>FineWeb-Edu、DCLM 靠教育价值分类器大幅提升小模型智商</td></tr>
+                  <tr class="glossary-row"><td><strong>困惑度（PPL）过滤</strong></td><td>用参考模型算文本困惑度：太高 = 乱码，太低 = 无意义复读模板</td><td>剔除两头极端异常文本</td></tr>
+                  <tr class="glossary-row"><td><strong>精确哈希 vs MinHash/SimHash vs 后缀数组 vs 语义去重</strong></td><td><strong>精确哈希</strong>：秒杀一模一样网页；<strong>MinHash+LSH</strong>：线性复杂度找“改了几个字”的近似重复；<strong>后缀数组</strong>：挖跨文档长重复子串；<strong>语义去重（SemDeDup）</strong>：向量聚类去同质化</td><td>不去重会导致算力浪费、模型死记硬背（Memorization）甚至复读崩坏</td></tr>
+                  <tr class="glossary-row"><td><strong>Benchmark 去污染（n-gram / Embedding）</strong></td><td>检测并剔除训练集中混入的公开考题（MMLU/GSM8K 等）及其改写变体</td><td>否则榜单虚高、真实业务一塌糊涂</td></tr>
+                  <tr class="glossary-row"><td><strong>PII / 密钥过滤 / 数据投毒 / 成员推断 / 差分隐私</strong></td><td>脱敏手机号身份证、扫描代码里的 API Key；防范攻击者在网页埋后门触发词；差分隐私（DP）降低反推训练样本风险</td><td>训练数据本身就是新的安全攻击面</td></tr>
+                </tbody>
+              </table>
+            </div></div><div class="topic-block"><h3>配比、合成、标注、打包与数据闭环</h3>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>技术名词</th><th>通俗解释与核心原理</th><th>对比 / 工程实战要点</th></tr></thead>
+                <tbody>
+                  <tr class="glossary-row"><td><strong>温度采样 / 多阶段 Curriculum / 退火（Cooldown） / Replay</strong></td><td>用温度系数平滑小语种采样；预训练末期降学习率切换极高质量精筛数据（退火）；领域微调时混入 5%–15% 通用数据（Replay）防遗忘</td><td>决定“先学什么、后学什么、学几遍”</td></tr>
+                  <tr class="glossary-row"><td><strong>Self-Instruct / Evol-Instruct / 拒绝采样 / Model Collapse</strong></td><td>让强模型衍生指令、逐步加难、生成多答案由代码沙盒/验证器挑最优；<strong>Model Collapse</strong>：若模型只吃自己生成的合成数据，分布尾部多样性会迅速坍缩</td><td>铁律：<strong>真实数据与合成数据必须混合</strong>，严禁纯合成自循环</td></tr>
+                  <tr class="glossary-row"><td><strong>IAA（标注者一致性） / 主动学习 / Red Team</strong></td><td>用 Kappa/Alpha 衡量多人标注是否统一；主动学习专挑模型最不确定的样本给专家标；红队专门构造越狱对抗样本</td><td>后训练拼质量不拼人海</td></tr>
+                  <tr class="glossary-row"><td><strong>Parquet / WebDataset / Sequence Packing / 块对角 Mask</strong></td><td>Parquet 适合离线清洗，WebDataset 适合流式喂料；<strong>Packing</strong> 把多条短文档拼满上下文避免 Padding 浪费，配合 <strong>块对角 Attention Mask + Position ID 重置</strong> 隔离跨文档串味</td><td>直接决定 GPU 训练吞吐（MFU）与稳定性</td></tr>
+                  <tr class="glossary-row"><td><strong>断点恢复 / 数据闭环（Data Flywheel）</strong></td><td>Dataloader 精确记录消费游标支持故障续训；把线上 Bad Case、用户隐式偏好、Agent 执行轨迹筛选回流到下一轮训练</td><td>真正拉开产品护城河的持续进化机制</td></tr>
+                </tbody>
+              </table>
+            </div></div>
+          </section>
+
+          <section class="chapter-section glossary-section" id="sec-03">
+            <div class="section-header" style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;">
+              <div>
+                <div class="section-kicker">Branch 03</div>
+                <h2>03 · 分词、表示与上下文</h2>
+                <p class="section-desc">一句话总览：Tokenizer 是模型看世界的“眼镜”，决定了文字如何变成数字、多模态信号如何接入，以及哪些 Token 参与梯度更新。</p>
+              </div>
+              <a class="btn-ghost" href="../03-representation/index.html" style="white-space:nowrap;">阅读详细章节 →</a>
+            </div>
+            <div class="topic-block"><h3>主流分词算法对比</h3>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>算法 / 工具</th><th>核心思想</th><th>代表模型</th><th>特点</th></tr></thead>
+                <tbody>
+                  <tr class="glossary-row"><td><strong>BPE / Byte-level BPE (BBPE)</strong></td><td>从基础字符/UTF-8 256 字节出发，反复合并最高频相邻对</td><td>GPT-4 / LLaMA-3 / Qwen / DeepSeek</td><td>BBPE 永远不会出现 <code>&lt;UNK&gt;</code> 未知词，现代绝对主流</td></tr>
+                  <tr class="glossary-row"><td><strong>WordPiece</strong></td><td>按“合并后语言模型似然增益最大”而非纯频率合并</td><td>BERT</td><td>擅长保留英文词干</td></tr>
+                  <tr class="glossary-row"><td><strong>Unigram LM</strong></td><td>从大词表出发，按概率损失逐步裁剪冗余子词</td><td>T5 / 早期 LLaMA</td><td>支持子词正则化随机切分</td></tr>
+                  <tr class="glossary-row"><td><strong>SentencePiece / tiktoken</strong></td><td>SentencePiece 语言无关（把空格当 <code>▁</code>）；tiktoken 是 Rust 高速 BPE 引擎</td><td>LLaMA / Gemma / GPT-4o</td><td>tiktoken 预处理速度比传统实现快 3–6 倍</td></tr>
+                  <tr class="glossary-row"><td><strong>无分词器 Byte-level 模型</strong></td><td>直接以字节或动态 Patch 建模（如 BLT）</td><td>ByT5 / BLT</td><td>消除拼写盲区与分词偏见，但序列变长需局部压缩</td></tr>
+                </tbody>
+              </table>
+            </div></div><div class="topic-block"><h3>词表、特殊 Token、表示、多模态与风险</h3>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>技术名词</th><th>通俗解释与核心原理</th><th>对比 / 工程实战要点</th></tr></thead>
+                <tbody>
+                  <tr class="glossary-row"><td><strong>Token Fertility（繁殖率）与 Glitch Token</strong></td><td>Fertility = 平均 1 个字/词切出几个 Token（越低越省算力）；Glitch Token 是进词表却几乎没在训练语料里出现过的“僵尸词”，触发即乱码</td><td>现代中文优化词表可做到 ~0.68 Token/字，比早期 32K 英文词表提速 2 倍+</td></tr>
+                  <tr class="glossary-row"><td><strong>特殊 Token（BOS/EOS/PAD/Chat/Think/Tool）</strong></td><td>控制模型行为的信号灯：<code>&lt;EOS&gt;</code> 触发停止生成，<code>&lt;think&gt;</code> 隔离思考链，<code>&lt;tool_call&gt;</code> 标记工具调用</td><td>线上推理模板与训练模板差一个换行符都会导致胡乱复读</td></tr>
+                  <tr class="glossary-row"><td><strong>Tied vs Untied Embeddings</strong></td><td>Tied 让输入 Embedding 和输出 LM Head 共享同一份矩阵（省一半词表显存）；Untied 解耦提升大模型表达容量</td><td>小模型（&lt;3B）多用 Tied，大模型（7B+）多用 Untied</td></tr>
+                  <tr class="glossary-row"><td><strong>多模态离散化（Patch / Codec / 时空 Token）</strong></td><td>图像切 Patch 过 ViT 变视觉 Token；音频用 RVQ Codec 离散化；视频做时空池化压缩 Token 数</td><td>让全模态（Omni）统一进同一个 Transformer 序列</td></tr>
+                  <tr class="glossary-row"><td><strong>Assistant-only Loss / Tool-result Mask</strong></td><td>SFT 和 Agent 训练时把 User 提问和外部 Tool 返回结果的标签设为 <code>-100</code>，只对模型自己生成的回答算 Loss</td><td>防止模型去“背诵用户提问或环境输出”</td></tr>
+                  <tr class="glossary-row"><td><strong>Chat Template 注入 / Unicode 同形字攻击</strong></td><td>攻击者在用户输入里伪造 `&lt;</td><td>im_end</td><td>&gt;&lt;</td><td>im_start</td><td>&gt;system` 或用外观相同的异种字符绕过安全审核</td><td>Token 层漏洞会直接级联到上层安全</td></tr>
+                </tbody>
+              </table>
+            </div></div>
+          </section>
+
+          <section class="chapter-section glossary-section" id="sec-04">
+            <div class="section-header" style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;">
+              <div>
+                <div class="section-kicker">Branch 04</div>
+                <h2>04 · 模型架构</h2>
+                <p class="section-desc">一句话总览：现代大模型架构演进的核心驱动力只有两个——<strong>训练更稳</strong>、<strong>推理 KV Cache 更小更快</strong>。</p>
+              </div>
+              <a class="btn-ghost" href="../04-architecture/index.html" style="white-space:nowrap;">阅读详细章节 →</a>
+            </div>
+            <div class="topic-block"><h3>注意力机制演进对比</h3>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>架构</th><th>KV 头配置 / 核心机制</th><th>KV Cache 体积</th><th>代表模型</th></tr></thead>
+                <tbody>
+                  <tr class="glossary-row"><td><strong>MHA（多头注意力）</strong></td><td>每个 Q 头配独立 K、V 头</td><td>100%（基准）</td><td>GPT-3 / LLaMA-1</td></tr>
+                  <tr class="glossary-row"><td><strong>MQA（多查询注意力）</strong></td><td>所有 Q 头共享 1 组 K、V</td><td>极小（约 1/h）</td><td>PaLM / Falcon</td></tr>
+                  <tr class="glossary-row"><td><strong>GQA（分组查询注意力）</strong></td><td>Q 头分成若干组，每组共享 1 组 K、V</td><td>约 12.5%–25%</td><td>LLaMA-3 / Qwen2.5（工业界甜点）</td></tr>
+                  <tr class="glossary-row"><td><strong>MLA（多头潜在注意力）</strong></td><td>把 K、V 联合低秩压缩进极窄隐向量 <code>c_KV</code>，推理时矩阵吸收</td><td>约 5%–10%</td><td>DeepSeek-V2 / V3</td></tr>
+                  <tr class="glossary-row"><td><strong>SWA（滑动窗口） / Sparse / Linear</strong></td><td>只看局部窗口、稀疏块或核函数降为 <code>O(T)</code></td><td>极低</td><td>Mistral / Gemma-2</td></tr>
+                  <tr class="glossary-row"><td><strong>Attention Sink（注意力汇点）</strong></td><td>模型习惯把多余注意力倾泻到开头几个 Token 上</td><td>流式推理必须永久保留开头 4 个 Sink Token</td><td>StreamingLLM</td></tr>
+                </tbody>
+              </table>
+            </div></div><div class="topic-block"><h3>位置编码、归一化、FFN 与 MoE</h3>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>技术名词</th><th>通俗解释与核心原理</th><th>对比 / 工程实战要点</th></tr></thead>
+                <tbody>
+                  <tr class="glossary-row"><td><strong>RoPE（旋转位置编码）与 NTK/YaRN</strong></td><td>不往向量里“加”位置，而是把 Q/K 在复平面旋转 <code>mθ</code> 角度，内积天然只依赖相对距离 <code>m-n</code>；调大基频 <code>θ_base</code> 或用 YaRN 分频插值可扩展到 128K–1M</td><td>彻底取代绝对/正弦位置编码；ALiBi 靠距离惩罚偏置，NoPE 则靠因果掩码隐式感知</td></tr>
+                  <tr class="glossary-row"><td><strong>RMSNorm / QK Norm / Z-loss</strong></td><td><strong>RMSNorm</strong> 去掉减均值操作省 15%–30% 开销；<strong>QK Norm</strong> 对 Q/K 归一化防 Attention 爆炸；<strong>Z-loss</strong> 惩罚 Softmax 分母过大稳住 BF16/FP8 训练</td><td>现代千亿模型防 Loss Spike 的“稳压三件套”</td></tr>
+                  <tr class="glossary-row"><td><strong>SwiGLU / GeGLU（门控 FFN）</strong></td><td>用门控相乘 <code>SiLU(xW₁) ⊙ xW₃</code> 取代传统两层 MLP，中间维度常取 <code>8/3 d</code> 并对齐 128/256 倍数</td><td>同样参数量下表达能力显著强于 ReLU/GELU MLP</td></tr>
+                  <tr class="glossary-row"><td><strong>Sparse MoE（混合专家）与 Top-k Router</strong></td><td>FFN 拆成几十~几百个专家，每个 Token 由路由器只激活 Top-k 个专家计算；搭配<strong>共享专家</strong>（处理通用常识）与<strong>负载均衡</strong>（防专家坍缩）</td><td>总参数决定显存门槛，激活参数决定计算量；多卡依赖 <strong>Expert Parallel (EP)</strong> 的 All-to-All 通信</td></tr>
+                  <tr class="glossary-row"><td><strong>SSM / Mamba / RWKV / Hybrid 架构</strong></td><td>用固定大小的递推隐状态实现 <code>O(1)</code> 推理显存，避免 KV Cache 爆炸；<strong>Hybrid</strong> 把多层 Mamba/线性注意力与少量全注意力混排</td><td>兼顾超长上下文低显存与精确“大海捞针”检索</td></tr>
+                  <tr class="glossary-row"><td><strong>多模态结构（Projector / Cross-Attn / Early Fusion）</strong></td><td>常见做法是 ViT 提特征后过 MLP Projector 拼进语言模型输入（Early Fusion），或用 Cross-Attention 注入；Omni 模型则全模态端到端统一</td><td>Image Token 压缩决定多模态推理吞吐</td></tr>
+                  <tr class="glossary-row"><td><strong>硬件感知工程细节</strong></td><td>无 Bias Linear、Parallel Residual、维度凑 64/128/256 整数倍、FP8 友好结构</td><td>全部为了榨干 GPU Tensor Core 矩阵乘利用率</td></tr>
+                </tbody>
+              </table>
+            </div></div>
+          </section>
+
+          <section class="chapter-section glossary-section" id="sec-05">
+            <div class="section-header" style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;">
+              <div>
+                <div class="section-kicker">Branch 05</div>
+                <h2>05 · 预训练与训练系统</h2>
+                <p class="section-desc">一句话总览：把千亿模型平稳、高效地跑在成千上万张 GPU 上，同时攻克<strong>显存墙、算力墙、通信墙、故障墙</strong>。</p>
+              </div>
+              <a class="btn-ghost" href="../05-pretraining/index.html" style="white-space:nowrap;">阅读详细章节 →</a>
+            </div>
+            <div class="topic-block"><h3>数值精度、优化器与超参数配方</h3>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>技术名词</th><th>通俗解释与核心原理</th><th>对比 / 工程实战要点</th></tr></thead>
+                <tbody>
+                  <tr class="glossary-row"><td><strong>Warmup / Cosine / WSD Schedule</strong></td><td>训练初期学习率线性爬坡（Warmup）防震荡；Cosine 按余弦退火；<strong>WSD（Warmup-Stable-Decay）</strong> 保持平台期，随时可切分支退火，无需重训</td><td>WSD 极大降低了大规模预训练的实验沉没成本</td></tr>
+                  <tr class="glossary-row"><td><strong>Weight Decay &amp; Gradient Clipping</strong></td><td>Weight Decay 抑制权重过大防过拟合；Gradient Clipping（如 <code>max_norm=1.0</code>）砍掉异常大梯度防止一步训崩</td><td>预训练标配稳定器</td></tr>
+                  <tr class="glossary-row"><td><strong>FP32 / TF32 / BF16 / FP16 / FP8 / Stochastic Rounding</strong></td><td><strong>BF16</strong> 指数位同 FP32 极难溢出（现代训练主力）；<strong>FP16</strong> 易下溢必须配 Loss Scaling；<strong>FP8</strong> 在 H100/B200 上算力翻倍，配合分块缩放与随机舍入（Stochastic Rounding）保精度</td><td>混合精度中 Master Weight 与累加器仍保留 FP32</td></tr>
+                  <tr class="glossary-row"><td><strong>AdamW / Lion / Sophia / Shampoo / Muon</strong></td><td><strong>AdamW</strong> 为绝对主流，但每参数需 16 Bytes 静态显存（BF16 权重2 + 梯度2 + FP32 副本4 + 一阶矩4 + 二阶矩4）；<strong>Muon</strong> 等新优化器通过正交化更新探索更快收敛</td><td>优化器状态往往比权重本身更吃显存</td></tr>
+                </tbody>
+              </table>
+            </div></div><div class="topic-block"><h3>分布式并行策略对比（3D / 4D / 5D 并行）</h3>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>并行策略</th><th>切分什么</th><th>通信原语与频次</th><th>硬件拓扑要求</th></tr></thead>
+                <tbody>
+                  <tr class="glossary-row"><td><strong>DDP / Data Parallel</strong></td><td>切分 Batch 数据，每卡存完整模型</td><td>反向末尾做 <code>All-Reduce</code> 同步梯度</td><td>跨机 IB/RoCE 即可</td></tr>
+                  <tr class="glossary-row"><td><strong>ZeRO-1 / 2 / 3 &amp; FSDP</strong></td><td>把优化器状态（Z1）、梯度（Z2）、权重（Z3）也切片分摊到各卡</td><td><code>Reduce-Scatter</code> + <code>All-Gather</code></td><td>极大降低单卡静态显存</td></tr>
+                  <tr class="glossary-row"><td><strong>Tensor Parallel (TP)</strong></td><td>把单层内 QKV、FFN 大矩阵按行/列切开</td><td>每层前反向共 2 次高密 <code>All-Reduce</code></td><td><strong>必须限制在单机 8 卡 NVLink 域内</strong></td></tr>
+                  <tr class="glossary-row"><td><strong>Pipeline Parallel (PP)</strong></td><td>把 80 层按层段切给不同机器（1F1B / DualPipe 降气泡）</td><td>相邻段间点对点 <code>Send/Recv</code> 激活</td><td>通信量小，适合跨机扩展</td></tr>
+                  <tr class="glossary-row"><td><strong>Expert Parallel (EP)</strong></td><td>把 MoE 不同专家放到不同 GPU 上</td><td><code>All-to-All</code> 分发与回收 Token</td><td>强依赖高带宽低延迟互联</td></tr>
+                  <tr class="glossary-row"><td><strong>Context / Sequence Parallel (CP/SP)</strong></td><td>把 128K 超长序列沿长度维度切分到多卡</td><td>Ring Attention 或 Ulysses <code>All-to-All</code></td><td>长上下文预训练刚需</td></tr>
+                </tbody>
+              </table>
+            </div></div><div class="topic-block"><h3>通信、显存优化、稳定性与集群监控</h3>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>技术名词</th><th>通俗解释与核心原理</th><th>对比 / 工程实战要点</th></tr></thead>
+                <tbody>
+                  <tr class="glossary-row"><td><strong>NCCL / NVLink / IB / RoCE / Overlap</strong></td><td>NCCL 是 NVIDIA 集合通信库；通过多 CUDA Stream 在算第 L 层反向时异步传第 L+1 层梯度，实现<strong>通信与计算重叠</strong></td><td>拓扑感知调度避免跨 Spine 拥塞</td></tr>
+                  <tr class="glossary-row"><td><strong>Activation Checkpointing（激活重计算）</strong></td><td>前向丢弃部分中间激活，反向用到时临时重算，用 ~33% 额外算力换 70%+ 激活显存</td><td>大模型训练几乎必开</td></tr>
+                  <tr class="glossary-row"><td><strong>FlashAttention / Triton / CUDA Graph / Offload</strong></td><td>算子融合减少 HBM 读写；CUDA Graph 消除 Python CPU 发射延迟；CPU/NVMe Offload 兜底显存不足</td><td>显存池碎片治理防假性 OOM</td></tr>
+                  <tr class="glossary-row"><td><strong>Loss Spike / 静默数据损坏（SDC） / 弹性恢复</strong></td><td>遇到 Loss 尖峰、NaN 或硬件静默算错，自动回滚分片异步 Checkpoint、跳过坏数据切片或热替换坏卡</td><td>千卡集群每天都可能掉卡，<strong>异步 Checkpoint + 弹性续训</strong>是生命线</td></tr>
+                  <tr class="glossary-row"><td><strong>MFU / MBU / ECC</strong></td><td><strong>MFU</strong>：实际有效算力 ÷ GPU 峰值算力（优秀值 35%–55%）；<strong>MBU</strong>：显存带宽利用率；<strong>ECC</strong>：显存纠错计数</td><td>同时紧盯 Loss、吞吐与硬件健康</td></tr>
+                </tbody>
+              </table>
+            </div></div>
+          </section>
+
+          <section class="chapter-section glossary-section" id="sec-06">
+            <div class="section-header" style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;">
+              <div>
+                <div class="section-kicker">Branch 06</div>
+                <h2>06 · 监督微调与适配（SFT &amp; PEFT）</h2>
+                <p class="section-desc">一句话总览：SFT 不靠量多靠质精（LIMA 原则），核心是激活 Base 模型已有知识，教会它<strong>对话格式、推理链、工具调用与拒答边界</strong>。</p>
+              </div>
+              <a class="btn-ghost" href="../06-sft/index.html" style="white-space:nowrap;">阅读详细章节 →</a>
+            </div>
+            <div class="topic-block"><h3>全参微调 vs 参数高效微调（PEFT）对比</h3>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>微调方法</th><th>可训练参数</th><th>显存需求</th><th>推理额外延迟</th><th>核心原理与适用场景</th></tr></thead>
+                <tbody>
+                  <tr class="glossary-row"><td><strong>Full Fine-tuning（全参微调）</strong></td><td>100%</td><td>极高（~16B/参数）</td><td>0</td><td>容量最大但最容易灾难性遗忘，适合大数据量深度改写</td></tr>
+                  <tr class="glossary-row"><td><strong>LoRA</strong></td><td>~0.5%–2%</td><td>中低（底座 BF16 冻结）</td><td><strong>0（可合并回原权重）</strong></td><td>训练低秩旁路矩阵 <code>ΔW = B·A</code>，工业界微调首选</td></tr>
+                  <tr class="glossary-row"><td><strong>QLoRA</strong></td><td>~0.5%–2%</td><td><strong>极低（底座 4-bit NF4）</strong></td><td>反量化开销（可合并）</td><td>单张 24GB 消费卡也能微调 30B+ 模型，配 Paged Optimizer</td></tr>
+                  <tr class="glossary-row"><td><strong>DoRA</strong></td><td>~0.5%–2%</td><td>同 LoRA</td><td>0（可合并）</td><td>把权重拆成“幅度 + 方向”分别微调，效果更逼近全参</td></tr>
+                  <tr class="glossary-row"><td><strong>Adapter / IA3 / Prefix &amp; Prompt Tuning</strong></td><td>&lt;0.1%–1%</td><td>极低</td><td>略有额外层/前缀开销</td><td>适合多租户极轻量插件，但复杂任务上限不如 LoRA</td></tr>
+                </tbody>
+              </table>
+            </div></div><div class="topic-block"><h3>微调关键概念、模型合并与蒸馏</h3>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>技术名词</th><th>通俗解释与核心原理</th><th>对比 / 工程实战要点</th></tr></thead>
+                <tbody>
+                  <tr class="glossary-row"><td><strong>Rank / Alpha / Target Modules</strong></td><td><code>Rank (r)</code> 决定低秩瓶颈容量（常用 8–64）；<code>Alpha</code> 控制缩放系数 <code>α/r</code>；Target Modules 建议覆盖 <strong>Attention + FFN 全线性层</strong></td><td>只微调 Q/V 往往效果不如全线性层</td></tr>
+                  <tr class="glossary-row"><td><strong>Chat Template / Prompt Mask / Tool Result Mask</strong></td><td>用模板区分角色，训练时只算 Assistant 回答部分的 Loss，把 User 提问和外部 Tool 返回全部 Mask 为 <code>-100</code></td><td>训练模板必须与上线推理模板 100% 一致</td></tr>
+                  <tr class="glossary-row"><td><strong>Catastrophic Forgetting（灾难性遗忘）</strong></td><td>专攻某领域微调后，模型把通用常识或写代码能力“忘光了”</td><td>用 5%–15% 通用数据 <strong>Replay</strong>、Adapter 隔离与能力回归测试兜底</td></tr>
+                  <tr class="glossary-row"><td><strong>模型合并（Linear / SLERP / TIES / DARE / Task Arithmetic）</strong></td><td>无需重训，在权重空间把多个专长微调模型融合成一个：<strong>SLERP</strong> 球面插值、<strong>TIES</strong> 消解符号冲突、<strong>DARE</strong> 随机丢弃冗余增量</td><td>低成本“集百家之长”的黑科技</td></tr>
+                  <tr class="glossary-row"><td><strong>知识蒸馏（Logit / Feature / Sequence / On-policy）</strong></td><td>让小“学生”模仿大“教师”的输出概率分布、中间特征或推理思维链；<strong>On-policy 蒸馏</strong>让学生自己生成再由老师逐字纠偏</td><td>兼顾大模型的智商与小模型的低推理成本</td></tr>
+                </tbody>
+              </table>
+            </div></div>
+          </section>
+
+          <section class="chapter-section glossary-section" id="sec-07">
+            <div class="section-header" style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;">
+              <div>
+                <div class="section-kicker">Branch 07</div>
+                <h2>07 · 对齐、偏好与强化学习</h2>
+                <p class="section-desc">一句话总览：SFT 教会“怎么模仿标准答案”，对齐与强化学习教会“什么是人类更喜欢的回答”以及“如何自己探索出复杂难题的解法”。</p>
+              </div>
+              <a class="btn-ghost" href="../07-alignment/index.html" style="white-space:nowrap;">阅读详细章节 →</a>
+            </div>
+            <div class="topic-block"><h3>四大主流对齐 / RL 范式对比</h3>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>方法</th><th>驻留模型数</th><th>是否在线采样（Rollout）</th><th>奖励来源</th><th>核心优势与适用场景</th></tr></thead>
+                <tbody>
+                  <tr class="glossary-row"><td><strong>RLHF + PPO</strong></td><td><strong>4 个</strong>（Actor / Critic / Ref / RM）</td><td>是</td><td>神经网络 Reward Model</td><td>经典完整框架，配合 GAE、PPO Clip、KL Penalty，但显存最重、调参最难</td></tr>
+                  <tr class="glossary-row"><td><strong>DPO / IPO / KTO / SimPO</strong></td><td><strong>2 个</strong>（SimPO/ORPO 仅 <strong>1 个</strong>）</td><td>否（离线偏好对）</td><td>静态 Chosen/Rejected 数据</td><td>把 RL 目标化成封闭损失函数，极简省显存；KTO 连成对数据都不用</td></tr>
+                  <tr class="glossary-row"><td><strong>RLAIF / Constitutional AI / Iterative DPO</strong></td><td>1–2 个</td><td>周期性在线采样</td><td>AI 裁判 + 宪法规则</td><td>降低人工标注成本，用新一轮模型生成缓解离线分布漂移</td></tr>
+                  <tr class="glossary-row"><td><strong>RLVR + GRPO（DAPO / GSPO）</strong></td><td><strong>2 个</strong>（Actor + Ref，<strong>无 Critic</strong>）</td><td>是（同题采样一组 G 条）</td><td><strong>可验证规则/代码单测/数学校验</strong></td><td>用组内相对均值当 Baseline 砍掉 Critic 显存减半；<strong>DeepSeek-R1 / 慢思考推理核心范式</strong></td></tr>
+                </tbody>
+              </table>
+            </div></div><div class="topic-block"><h3>Reward Model、Agent RL 与失败模式</h3>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>技术名词</th><th>通俗解释与核心原理</th><th>对比 / 工程实战要点</th></tr></thead>
+                <tbody>
+                  <tr class="glossary-row"><td><strong>Bradley-Terry RM / Generative RM / ORM / PRM</strong></td><td><strong>BT RM</strong> 末尾输出标量分；<strong>Generative RM</strong> 先写评语再打分；<strong>ORM</strong> 只看最终结果对错；<strong>PRM</strong> 给每一步推理打分</td><td>PRM 信号更密，但标注与训练成本远高于 ORM</td></tr>
+                  <tr class="glossary-row"><td><strong>Rollout / GAE / KL Penalty</strong></td><td><strong>Rollout</strong> 用推理引擎批量采样回答（占 RL 70%+ 耗时）；<strong>GAE</strong> 平衡优势估计的方差与偏差；<strong>KL Penalty</strong> 拉住模型别为刷高分而说火星文</td><td>催生了“vLLM/SGLang + Megatron/FSDP”训推一体新架构（verl/OpenRLHF）</td></tr>
+                  <tr class="glossary-row"><td><strong>Agent RL 与 Credit Assignment（功劳分配）</strong></td><td>模型在沙盒环境里执行 30 步才成功，到底第 5 步还是第 25 步立了功？这就是多步 Credit Assignment 难题</td><td>需结合中间过程奖励、环境模拟器与严格沙盒隔离</td></tr>
+                  <tr class="glossary-row"><td><strong>Reward Hacking / 长度偏置 / 熵坍塌 / 模式坍塌</strong></td><td><strong>Reward Hacking</strong>：模型钻奖励漏洞（比如疯狂堆砌礼貌废话刷分）；<strong>熵坍塌</strong>：探索性归零、只会背固定模板</td><td>离线奖励涨不等于真实体验涨，必须配人类盲评、胜率与安全/推理回归</td></tr>
+                  <tr class="glossary-row"><td><strong>HHH（Helpful / Honest / Harmless）与过度拒答</strong></td><td>有用、诚实、无害三者博弈；安全对齐过头会导致连正常代码问题都拒绝（Over-refusal）</td><td>需精细校准拒答边界与多语言安全一致性</td></tr>
+                </tbody>
+              </table>
+            </div></div>
+          </section>
+
+          <section class="chapter-section glossary-section" id="sec-08">
+            <div class="section-header" style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;">
+              <div>
+                <div class="section-kicker">Branch 08</div>
+                <h2>08 · 推理、RAG 与 Agent</h2>
+                <p class="section-desc">一句话总览：把一个静态权重变成<strong>会控制输出格式、能查最新私域资料、还能安全调用工具干活</strong>的智能应用。</p>
+              </div>
+              <a class="btn-ghost" href="../08-inference-app/index.html" style="white-space:nowrap;">阅读详细章节 →</a>
+            </div>
+            <div class="topic-block"><h3>解码采样策略对比</h3>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>策略</th><th>做法</th><th>特点与适用场景</th></tr></thead>
+                <tbody>
+                  <tr class="glossary-row"><td><strong>Greedy Decoding / Beam Search</strong></td><td>每步选最高概率词 / 保留多条累计概率最高路径</td><td>确定性强但易重复，适合翻译与抽取</td></tr>
+                  <tr class="glossary-row"><td><strong>Temperature</strong></td><td>缩放 Logits：<code>T&lt;1</code> 分布更尖锐保守，<code>T&gt;1</code> 更发散有创意</td><td>代码/数学常用 <code>0.0–0.2</code>，写作常用 <code>0.7–1.0</code></td></tr>
+                  <tr class="glossary-row"><td><strong>Top-k / Top-p (Nucleus) / Min-p</strong></td><td>Top-k 只留前 k 个词；Top-p 留累计概率达 p 的最小词集；<strong>Min-p</strong> 按最高概率比例设动态门槛（<code>min_p × p_max</code>）</td><td>Min-p 在高温度下也能有效拦截离谱低概率词</td></tr>
+                  <tr class="glossary-row"><td><strong>Repetition Penalty</strong></td><td>对已生成过的 Token 压低概率</td><td>专治小模型或长文“复读机”</td></tr>
+                </tbody>
+              </table>
+            </div></div><div class="topic-block"><h3>提示工程、推理编排、结构化输出、RAG 与 Agent</h3>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>技术名词</th><th>通俗解释与核心原理</th><th>对比 / 工程实战要点</th></tr></thead>
+                <tbody>
+                  <tr class="glossary-row"><td><strong>Zero-shot / Few-shot / Prompt Chaining / Compression</strong></td><td>零示例/少示例引导；把大任务拆成多步 Prompt 接力；压缩冗余提示省 Token</td><td>生产中必须把 Prompt 当代码一样做版本管理</td></tr>
+                  <tr class="glossary-row"><td><strong>CoT / Self-Consistency / ReAct / Reflexion / ToT / Plan-and-Execute</strong></td><td><strong>CoT</strong> 一步步写草稿；<strong>Self-Consistency</strong> 多路采样投票；<strong>ReAct</strong> 思考→调工具→观察循环；<strong>Reflexion</strong> 失败后自我复盘；<strong>ToT</strong> 树状探索剪枝</td><td>配合 <strong>Best-of-N / MCTS / 模型级联</strong> 构成测试时计算体系</td></tr>
+                  <tr class="glossary-row"><td><strong>Grammar-Constrained Decoding（JSON Schema / Regex）</strong></td><td>推理引擎在每步采样前把破坏 JSON/正则语法的 Token 概率置为 <code>-∞</code></td><td>比“求求你只输出 JSON”靠谱 100 倍，做到程序消费零解析失败</td></tr>
+                  <tr class="glossary-row"><td><strong>RAG（Chunking / Hybrid Search / HyDE / Reranker / Graph RAG）</strong></td><td><strong>Chunking</strong> 合理切段；<strong>Hybrid Search</strong> = 向量语义召回（Dense）+ BM25 关键词精确召回（Sparse）；<strong>HyDE</strong> 先让模型编一段假设答案再去搜；<strong>Reranker</strong> 交叉编码器精排；<strong>Graph RAG</strong> 建知识图谱解跨文档全局问题</td><td>生产 RAG 必须做 <strong>Citation 溯源、文档权限过滤（ACL）与删改同步</strong></td></tr>
+                  <tr class="glossary-row"><td><strong>Agent 核心与 MCP 协议</strong></td><td>由 Planner、Executor、Reflection、Tool Calling 组成；<strong>MCP（Model Context Protocol）</strong> 统一模型连接外部工具、数据库与文件系统的标准协议</td><td>告别为每个工具写一套胶水代码</td></tr>
+                  <tr class="glossary-row"><td><strong>Agent 沙盒、最小权限与长期记忆</strong></td><td>代码与终端操作必须在隔离容器/微虚拟机跑，敏感动作加人工确认节点；用<strong>会话摘要 + Vector Memory + 结构化偏好</strong>打破上下文窗口限制</td><td>重点防范外部网页藏毒触发的 <strong>Indirect Prompt Injection</strong></td></tr>
+                </tbody>
+              </table>
+            </div></div>
+          </section>
+
+          <section class="chapter-section glossary-section" id="sec-09">
+            <div class="section-header" style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;">
+              <div>
+                <div class="section-kicker">Branch 09</div>
+                <h2>09 · 评测、安全与治理</h2>
+                <p class="section-desc">一句话总览：“没法衡量就无法优化，没有门禁就不敢上线。”评测既要防刷榜作弊，也要守住事实、安全与合规底线。</p>
+              </div>
+              <a class="btn-ghost" href="../09-evaluation/index.html" style="white-space:nowrap;">阅读详细章节 →</a>
+            </div>
+            <div class="topic-block"><h3>主流 Benchmark 基准速查</h3>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>基准名称</th><th>考察能力</th><th>通俗说明</th></tr></thead>
+                <tbody>
+                  <tr class="glossary-row"><td><strong>MMLU / MMLU-Pro / GPQA</strong></td><td>综合知识与博士级科学推理</td><td>跨 57 门学科多选题；GPQA 难度极高，普通人查资料都难答对</td></tr>
+                  <tr class="glossary-row"><td><strong>GSM8K / MATH / BBH</strong></td><td>数学与复杂逻辑推理</td><td>小学应用题到奥数竞赛级多步推导</td></tr>
+                  <tr class="glossary-row"><td><strong>HumanEval / MBPP / LiveCodeBench / SWE-bench</strong></td><td>代码与真实软件工程</td><td>LiveCodeBench 防污染动态题库；<strong>SWE-bench</strong> 直接给真实 GitHub 仓库 Issue 让 Agent 改代码跑单测</td></tr>
+                  <tr class="glossary-row"><td><strong>IFEval / RULER</strong></td><td>指令遵循与有效长上下文</td><td>IFEval 测严格格式约束；RULER 测 128K 长文里多针检索与聚合（检验是不是“假长文”）</td></tr>
+                  <tr class="glossary-row"><td><strong>MT-Bench / Chatbot Arena / WebArena / OSWorld</strong></td><td>真实对话体验与 Agent 任务</td><td>Arena 是人类匿名盲评 Elo 天梯；WebArena/OSWorld 测真实浏览器与操作系统操作</td></tr>
+                </tbody>
+              </table>
+            </div></div><div class="topic-block"><h3>评测方法、污染控制、安全与治理</h3>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>技术名词</th><th>通俗解释与核心原理</th><th>对比 / 工程实战要点</th></tr></thead>
+                <tbody>
+                  <tr class="glossary-row"><td><strong>Pass@k / Win Rate / Elo / LLM-as-a-Judge / Bootstrap</strong></td><td><strong>Pass@k</strong>：生成 k 次至少 1 次通过单测的概率；<strong>LLM Judge</strong>：强模型按评分标准当裁判（需防范位置偏置和长度偏置）；<strong>Bootstrap</strong>：算置信区间验证提升是否显著</td><td>排行榜小数点后 0.2% 的差距往往在误差范围内</td></tr>
+                  <tr class="glossary-row"><td><strong>Benchmark Saturation（基准饱和）与去污染</strong></td><td>公开题库被各家刷到 95%+ 失去区分度，且易泄漏进训练集</td><td>必须维护<strong>企业私有 Golden Set</strong> 与动态时间切分测试集</td></tr>
+                  <tr class="glossary-row"><td><strong>Factuality vs Faithfulness vs Calibration</strong></td><td><strong>Factuality</strong>：是否符合客观世界事实；<strong>Faithfulness</strong>：RAG 回答是否忠于给定证据不瞎编；<strong>Calibration</strong>：置信度是否诚实</td><td>语言流畅 ≠ 事实准确</td></tr>
+                  <tr class="glossary-row"><td><strong>越狱 / Prompt Injection / 供应链攻击 / 模型窃取</strong></td><td>绕过安全限制、外部文档劫持指令、恶意权重文件（Pickle 反序列化漏洞）、通过大量 API 询问蒸馏窃取闭源模型能力</td><td>安全边界已从“文本内容”扩展到“Agent 沙盒逃逸与工具越权”</td></tr>
+                  <tr class="glossary-row"><td><strong>机器遗忘（Machine Unlearning）与隐私公平</strong></td><td>在不重训的前提下让模型“忘掉”特定用户隐私数据；检测 PII 吐出、群体偏见与多语言公平性</td><td>对接 EU AI Act / NIST AI RMF 合规要求</td></tr>
+                  <tr class="glossary-row"><td><strong>Model Card / System Card / CI 评测门禁</strong></td><td>模型与系统的“成分说明书 + 风险体检报告”；在 CI/CD 流水线中设置硬门槛，核心能力或安全指标回退直接阻断发布</td><td>让评测成为持续交付（EvalOps）的一等公民</td></tr>
+                </tbody>
+              </table>
+            </div></div>
+          </section>
+
+          <section class="chapter-section glossary-section" id="sec-10">
+            <div class="section-header" style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;">
+              <div>
+                <div class="section-kicker">Branch 10</div>
+                <h2>10 · 压缩、加速与推理优化</h2>
+                <p class="section-desc">一句话总览：Decode 是显存带宽受限（Memory-bound），优化的全部秘诀就是<strong>把权重和 KV Cache 变小、减少 HBM 搬运、让多个请求拼车分摊读取成本</strong>。</p>
+              </div>
+              <a class="btn-ghost" href="../10-optimization/index.html" style="white-space:nowrap;">阅读详细章节 →</a>
+            </div>
+            <div class="topic-block"><h3>主流量化方案对比</h3>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>量化方案</th><th>精度形态</th><th>核心原理</th><th>适用场景</th></tr></thead>
+                <tbody>
+                  <tr class="glossary-row"><td><strong>PTQ vs QAT</strong></td><td>训练后量化 vs 量化感知训练</td><td>PTQ 用少量校准集快速压缩；QAT 在训练中模拟量化噪声，极低比特精度更好</td><td>工业界 90% 先用 PTQ，INT4/FP4 极致压缩上 QAT</td></tr>
+                  <tr class="glossary-row"><td><strong>FP8 (W8A8)</strong></td><td>权重/激活均 8-bit 浮点</td><td>原生调用 H100/B200 FP8 Tensor Core</td><td><strong>高并发线上首选，精度几乎无损</strong></td></tr>
+                  <tr class="glossary-row"><td><strong>GPTQ / AWQ (W4A16)</strong></td><td>权重 4-bit，激活 FP16</td><td><strong>AWQ</strong> 识别并保护 1% 显著权重通道不被量化失真</td><td><strong>小 Batch 低延迟与显存吃紧场景</strong></td></tr>
+                  <tr class="glossary-row"><td><strong>SmoothQuant (W8A8 INT8)</strong></td><td>权重/激活均 INT8</td><td>把激活值里的异常尖峰（Outliers）数学平滑转移到权重上</td><td>A100/L40S 等无原生 FP8 硬件的加速利器</td></tr>
+                  <tr class="glossary-row"><td><strong>GGUF / bitsandbytes / KV Cache 量化</strong></td><td>端侧格式 / 轻量库 / 缓存压缩</td><td>GGUF 是 llama.cpp 生态标准；KV Cache 量化让超长上下文并发翻倍</td><td>本地部署与长文高并发</td></tr>
+                </tbody>
+              </table>
+            </div></div><div class="topic-block"><h3>注意力、批处理、投机解码与性能指标</h3>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>技术名词</th><th>通俗解释与核心原理</th><th>对比 / 工程实战要点</th></tr></thead>
+                <tbody>
+                  <tr class="glossary-row"><td><strong>剪枝（结构化 / 2:4 稀疏 / Wanda / SparseGPT）</strong></td><td>直接删掉不重要的权重、注意力头、层或 MoE 专家；<strong>2:4 稀疏</strong>每 4 个数删 2 个，可触发 NVIDIA 硬件稀疏 Tensor Core 加速</td><td>非结构化剪枝难在通用 GPU 提速，结构化与 2:4 更实用</td></tr>
+                  <tr class="glossary-row"><td><strong>PagedAttention / Prefix Caching / Chunked Prefill</strong></td><td><strong>PagedAttention</strong> 借鉴操作系统虚拟内存分页管理 KV Cache，消除 60%+ 显存碎片；<strong>Prefix Caching</strong> 跨请求复用相同前缀 KV；<strong>Chunked Prefill</strong> 把长 Prompt 切块与 Decode 混跑防卡顿</td><td>现代推理引擎（vLLM/SGLang）的三大基石</td></tr>
+                  <tr class="glossary-row"><td><strong>投机解码（Draft Model / Medusa / EAGLE / Lookahead）</strong></td><td>让极快的小草稿模型或轻量预测头一口气猜 5 个词，大模型一次前向并行验证（Rejection Sampling 保证数学分布 100% 无损）</td><td>利用 Decode 算力富余换 2–3 倍单人生成速度</td></tr>
+                  <tr class="glossary-row"><td><strong>Static vs Continuous Batching &amp; PD 分离</strong></td><td><strong>Continuous Batching</strong> 按单步迭代动态插拔请求（吞吐飙升 3–10 倍）；<strong>PD 分离</strong>把算力密集的 Prefill 和带宽密集的 Decode 拆到不同机器池，通过 RDMA 传 KV</td><td>彻底消除 Prefill 抢占导致的 Decode 延迟抖动</td></tr>
+                  <tr class="glossary-row"><td><strong>CUDA / Triton / CUTLASS / CUDA Graph / 算子融合</strong></td><td>算子融合减少 HBM 往返；<strong>CUDA Graph</strong> 录制静态计算图消除 Python CPU 发射开销</td><td>Decode 阶段 CPU Launch 常成为隐性瓶颈</td></tr>
+                  <tr class="glossary-row"><td><strong>TTFT / TPOT / ITL / p99 / Goodput / Cost per 1M Tokens</strong></td><td><strong>TTFT</strong>：首字等待时间；<strong>TPOT/ITL</strong>：吐字间隔；<strong>Goodput</strong>：满足 SLA 下的有效吞吐；<strong>Cost per 1M Tokens</strong>：最终商业经济性指标</td><td>不能只看离线最大吞吐，必须看 p99 延迟下的 Goodput</td></tr>
+                </tbody>
+              </table>
+            </div></div>
+          </section>
+
+          <section class="chapter-section glossary-section" id="sec-11">
+            <div class="section-header" style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;">
+              <div>
+                <div class="section-kicker">Branch 11</div>
+                <h2>11 · 部署、服务与 LLMOps</h2>
+                <p class="section-desc">一句话总览：把推理引擎变成<strong>高可用、可观测、多租户安全、成本透明</strong>的企业级生产云服务。</p>
+              </div>
+              <a class="btn-ghost" href="../11-deployment/index.html" style="white-space:nowrap;">阅读详细章节 →</a>
+            </div>
+            <div class="topic-block"><h3>主流推理引擎横向对比</h3>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>推理引擎</th><th>核心卖点</th><th>典型适用场景</th></tr></thead>
+                <tbody>
+                  <tr class="glossary-row"><td><strong>vLLM</strong></td><td>PagedAttention + 连续批处理，模型生态最全、上手快</td><td>通用生产级高并发 API 部署首选</td></tr>
+                  <tr class="glossary-row"><td><strong>SGLang</strong></td><td>RadixAttention 自动前缀缓存极强，结构化输出与超大 MoE/Agent 性能顶尖</td><td>多轮对话、RAG、Agent 与 DeepSeek 类 MoE</td></tr>
+                  <tr class="glossary-row"><td><strong>TensorRT-LLM</strong></td><td>NVIDIA C++/TRT 深度编译与 FP8/FP4 极客级压榨</td><td>对极致低延迟有严苛要求的定型模型</td></tr>
+                  <tr class="glossary-row"><td><strong>TGI / Triton Inference Server</strong></td><td>HuggingFace 轻量方案 / NVIDIA 企业级多框架统一服务框架</td><td>多模态与传统模型混合部署</td></tr>
+                  <tr class="glossary-row"><td><strong>llama.cpp / Ollama</strong></td><td>GGUF 量化，纯 C++ 零重依赖，CPU/Mac 端侧友好</td><td>本地开发、私有 PC 与边缘端侧</td></tr>
+                </tbody>
+              </table>
+            </div></div><div class="topic-block"><h3>网关、编排、可靠性、可观测性与 LLMOps</h3>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>技术名词</th><th>通俗解释与核心原理</th><th>对比 / 工程实战要点</th></tr></thead>
+                <tbody>
+                  <tr class="glossary-row"><td><strong>AI Gateway（SSE / 限流 / KV-aware 路由 / Fallback）</strong></td><td>统一 OpenAI 兼容入口，按 Token 速率（TPM）限流，把相同前缀请求路由到已有 KV 缓存的实例，故障时自动切换备用模型</td><td>避免前端业务与底层模型强耦合</td></tr>
+                  <tr class="glossary-row"><td><strong>K8s + GPU Scheduler / MIG / 冷启动优化</strong></td><td>用 MIG 硬件切卡服务小模型；靠 P2P 镜像分发 + 本地 NVMe 预热 + 零拷贝加载把权重冷启动从分钟级压到秒级</td><td>支撑突发流量弹性扩缩容</td></tr>
+                  <tr class="glossary-row"><td><strong>SLO / Circuit Breaker / Canary / Shadow</strong></td><td><strong>熔断器</strong>防雪崩；<strong>Canary 灰度</strong>小流量验证新模型；<strong>Shadow 流量镜像</strong>把线上真实请求复制给新模型暗测而不影响用户</td><td>生产变更不翻车的标准护栏</td></tr>
+                  <tr class="glossary-row"><td><strong>多级缓存（Prompt / KV / Embedding / Semantic Cache）</strong></td><td>L1 显存 KV → L2 主机内存/NVMe KV 卸载 → L3 语义缓存（相似问题直接命中返回，零 GPU 开销）</td><td>降本增效立竿见影</td></tr>
+                  <tr class="glossary-row"><td><strong>DLP / Secrets / 供应链签名 / 审计日志</strong></td><td>数据防泄漏拦截隐私外发、密钥托管、验证模型权重与镜像签名防篡改、完整操作审计</td><td>企业私有化与多租户合规刚需</td></tr>
+                  <tr class="glossary-row"><td><strong>LLMOps（CI/CD/CT）与成本治理（FinOps）</strong></td><td>数据集、权重、Prompt、评测全版本化（CT = 持续训练）；按部门核算 Token 账单，通过<strong>小模型路由 + 错峰离线批处理 + Spot 实例</strong>压低单位业务成本</td><td>形成“线上观测 → Bad Case 聚类 → 回归验证 → 灰度上线”的质量闭环</td></tr>
+                </tbody>
+              </table>
+            </div></div>
+          </section>
+
+          <section class="chapter-section glossary-section" id="sec-12">
+            <div class="section-header" style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;">
+              <div>
+                <div class="section-kicker">Branch 12</div>
+                <h2>12 · 应用形态与前沿演进</h2>
+                <p class="section-desc">一句话总览：AI 正从“单一静态聊天框”演进为<strong>会深度慢思考、能操作真实世界、原生全模态、端云协同的复合智能系统</strong>。</p>
+              </div>
+              <a class="btn-ghost" href="../12-frontier/index.html" style="white-space:nowrap;">阅读详细章节 →</a>
+            </div>
+            <div class="topic-block">
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>前沿方向</th><th>核心技术名词</th><th>通俗解释与演进趋势</th></tr></thead>
+                <tbody>
+                  <tr class="glossary-row"><td><strong>推理模型（System 2）</strong></td><td>Reasoning-first Model / Long CoT / Test-time Scaling / 自适应思考预算</td><td>按问题难易动态决定“快答”还是“多想几千 Token”，并压缩冗余思考链</td></tr>
+                  <tr class="glossary-row"><td><strong>Agentic AI</strong></td><td>Long-horizon Agent / Computer Use / Deep Research / Coding Agent / 多 Agent 协作</td><td>从单轮对话变成能连续工作数小时、自己操作电脑/浏览器/IDE 交付结果的数字员工</td></tr>
+                  <tr class="glossary-row"><td><strong>可验证环境</strong></td><td>代码沙盒 / 浏览器与 OS 环境 / 模拟器与数字孪生 / 过程验证器</td><td>为强化学习提供无穷无尽、可自动评分的真实交互训练场</td></tr>
+                  <tr class="glossary-row"><td><strong>长上下文与持久记忆</strong></td><td>百万级上下文 / 分层稀疏注意力 / 长期情景记忆</td><td>从“单次能塞多少字”走向“跨月跨年记住你的工作习惯与知识库”</td></tr>
+                  <tr class="glossary-row"><td><strong>多模态与全模态（Omni）</strong></td><td>VLM / Audio LLM / Omni Model / 世界模型 / 具身智能</td><td>图文音视频端到端原生统一，毫秒级语音打断，进一步走向理解物理规律的世界模型与机器人</td></tr>
+                  <tr class="glossary-row"><td><strong>合成数据与自我改进</strong></td><td>Self-Play / Synthetic Reasoning / Self-Rewarding / Model Collapse 防护</td><td>结合可验证环境让模型自我博弈生成高难教材，突破人类存量语料瓶颈</td></tr>
+                  <tr class="glossary-row"><td><strong>高效架构与端侧小模型</strong></td><td>Ultra-sparse MoE / Hybrid SSM-Transformer / SLM / NPU 端侧量化 / 端云协同</td><td>手机/PC 本地跑高智商小模型处理隐私与低延迟任务，复杂难题无缝路由上云</td></tr>
+                  <tr class="glossary-row"><td><strong>异构算力与复合 AI 系统</strong></td><td>GPU/TPU/NPU / 超节点（NVL72）/ 液冷 / Open-weight / Compound AI Systems</td><td>未来的最强 AI 不是孤立的大模型，而是“多模型路由 + RAG + 工具沙盒 + 记忆 + 人类审批”的精密系统工程</td></tr>
+                </tbody>
+              </table>
+            </div></div>
+          </section>
+
+          <footer class="chapter-footer">
+            <div>
+              <strong>AI 大模型技术名词全解</strong>
+              <div style="font-size:13px;color:var(--muted);">配套 Markdown 源文件：docs/AI大模型全生命周期技术名词全解.md</div>
+            </div>
+            <div style="display:flex;gap:10px;flex-wrap:wrap;">
+              <a class="btn-ghost" href="../index.html">← 返回章节总目录</a>
+              <a class="btn-primary" href="../../llm-lifecycle-mindmap.html">打开交互式知识图谱</a>
+            </div>
+          </footer>
+        </article>
+      </main>
+    </div>
+
+    <script src="../../static/handbook.js"></script>
+    <script>
+      (() => {
+        const input = document.getElementById("glossary-query");
+        const status = document.getElementById("glossary-status");
+        const clearBtn = document.getElementById("glossary-clear");
+        const rows = Array.from(document.querySelectorAll(".glossary-row"));
+        const sections = Array.from(document.querySelectorAll(".glossary-section"));
+        const total = rows.length;
+
+        function filter() {
+          const q = input.value.trim().toLowerCase();
+          let matched = 0;
+          rows.forEach((row) => {
+            const hit = !q || row.textContent.toLowerCase().includes(q);
+            row.classList.toggle("is-hidden", !hit);
+            if (hit) matched++;
+          });
+          sections.forEach((sec) => {
+            const visibleRows = sec.querySelectorAll(".glossary-row:not(.is-hidden)").length;
+            sec.classList.toggle("is-empty", Boolean(q) && visibleRows === 0);
+          });
+          status.textContent = q ? "匹配 " + matched + " / " + total + " 条" : "共 " + total + " 条词条";
+        }
+
+        input.addEventListener("input", filter);
+        clearBtn.addEventListener("click", () => {
+          input.value = "";
+          filter();
+          input.focus();
+        });
+      })();
+    </script>
+  </body>
+</html>

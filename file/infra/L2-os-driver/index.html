@@ -1,0 +1,296 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="L2 操作系统与驱动：NVIDIA 驱动栈、CUDA 版本兼容、Linux 内核调优、NUMA 亲和、容器 GPU 透传、RDMA 与 GPUDirect、MIG/MPS/vGPU 虚拟化、Xid 与 ECC 故障诊断。" />
+    <title>L2 操作系统与驱动 | AI Infra 分层技术栈</title>
+    <link rel="stylesheet" href="../../../static/handbook.css" />
+    <style>
+      pre.cmd { background: var(--code-bg); color: var(--code-ink); border-radius: var(--radius-sm); padding: 14px 16px; overflow-x: auto; font-family: var(--mono); font-size: 13px; line-height: 1.65; margin: 12px 0; }
+      pre.cmd .c { color: #7f9a8d; }
+    </style>
+  </head>
+  <body>
+    <div class="reading-progress" aria-hidden="true"><div class="reading-progress-bar" id="reading-progress-bar"></div></div>
+    <div class="mobile-bar">
+      <button class="btn-ghost" id="mobile-menu-btn" type="button">☰ 目录</button>
+      <strong>L2 · 操作系统与驱动</strong>
+      <a class="btn-ghost" href="../index.html">技术栈</a>
+    </div>
+    <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+
+    <div class="doc-shell">
+      <aside class="sidebar" id="sidebar" aria-label="章节目录">
+        <div class="sidebar-head">
+          <span class="chapter-badge">INFRA STACK · L2</span>
+          <h2 class="sidebar-title">操作系统与驱动</h2>
+          <p class="sidebar-sub">让软件安全、稳定、高效地用上硬件</p>
+        </div>
+        <div class="sidebar-search"><input id="toc-filter" type="search" placeholder="筛选本章节小节..." aria-label="筛选本章节小节" /></div>
+        <nav class="toc-nav">
+          <div class="toc-group"><a class="toc-link active" href="#driver-stack"><span class="toc-num">2.1</span><span>NVIDIA 驱动软件栈</span></a></div>
+          <div class="toc-group"><a class="toc-link" href="#cuda-compat"><span class="toc-num">2.2</span><span>驱动与 CUDA 版本兼容</span></a></div>
+          <div class="toc-group"><a class="toc-link" href="#kernel-tuning"><span class="toc-num">2.3</span><span>Linux 内核与 NUMA 调优</span></a></div>
+          <div class="toc-group"><a class="toc-link" href="#container"><span class="toc-num">2.4</span><span>容器中使用 GPU</span></a></div>
+          <div class="toc-group"><a class="toc-link" href="#rdma"><span class="toc-num">2.5</span><span>RDMA 驱动与 GPUDirect</span></a></div>
+          <div class="toc-group"><a class="toc-link" href="#virtualization"><span class="toc-num">2.6</span><span>GPU 共享与虚拟化</span></a></div>
+          <div class="toc-group"><a class="toc-link" href="#faults"><span class="toc-num">2.7</span><span>故障诊断：Xid 与 ECC</span></a></div>
+          <div class="toc-group"><a class="toc-link" href="#checklist"><span class="toc-num">2.8</span><span>节点上线检查清单</span></a></div>
+        </nav>
+        <div class="sidebar-foot">
+          <a class="btn-ghost" href="../index.html">← 技术栈</a>
+          <a class="btn-ghost" href="../../index.html">总目录</a>
+          <button class="btn-ghost" id="theme-toggle" type="button">☾ 深色模式</button>
+        </div>
+      </aside>
+
+      <main class="main-wrap">
+        <article class="doc-article">
+          <header class="hero-card">
+            <div class="hero-meta">
+              <span class="pill pill-accent">L2 · OS &amp; Driver</span>
+              <span class="pill">8 个模块 · 1 个交互工具</span>
+            </div>
+            <h1>L2 操作系统与驱动</h1>
+            <p class="hero-lead">
+              很多 AI Infra 工程师的第一份工作就是“把一台新 GPU 服务器调通”。这一层看起来琐碎，却最容易出“玄学问题”：
+              <strong>驱动和 CUDA 版本对不上、容器里看不到 GPU、RDMA 没走 GPUDirect、训练跑一半 Xid 79 掉卡……</strong>
+              本章把这些坑系统地梳理一遍。
+            </p>
+          </header>
+
+          <section class="chapter-section" id="driver-stack">
+            <div class="section-header">
+              <div class="section-kicker">Section 2.1 · Driver Stack</div>
+              <h2>NVIDIA 驱动软件栈：从内核模块到用户态库</h2>
+            </div>
+            <div class="diagram-card">
+              <svg viewBox="0 0 840 230" width="100%" role="img" aria-label="NVIDIA 驱动软件栈">
+                <g font-size="12" text-anchor="middle">
+                  <rect x="20" y="12" width="800" height="36" rx="8" fill="var(--accent-soft)" stroke="var(--accent)" />
+                  <text x="420" y="35" font-weight="700" fill="var(--accent-deep)">应用 / 框架：PyTorch · vLLM · Megatron（L4-L5）</text>
+                  <rect x="20" y="56" width="390" height="36" rx="8" fill="var(--surface)" stroke="var(--line-strong)" />
+                  <text x="215" y="79" fill="var(--ink)">CUDA Toolkit / Runtime（libcudart，随应用打包）</text>
+                  <rect x="430" y="56" width="390" height="36" rx="8" fill="var(--surface)" stroke="var(--line-strong)" />
+                  <text x="625" y="79" fill="var(--ink)">cuBLAS · cuDNN · NCCL（用户态库）</text>
+                  <rect x="20" y="100" width="800" height="36" rx="8" fill="var(--warm-soft)" stroke="var(--warm)" />
+                  <text x="420" y="123" font-weight="700" fill="var(--warm)">用户态驱动 libcuda.so（随驱动安装，决定支持的最高 CUDA 版本）</text>
+                  <rect x="20" y="144" width="250" height="36" rx="8" fill="var(--info-soft)" stroke="var(--info)" />
+                  <text x="145" y="167" fill="var(--info)">nvidia.ko 内核模块</text>
+                  <rect x="285" y="144" width="250" height="36" rx="8" fill="var(--info-soft)" stroke="var(--info)" />
+                  <text x="410" y="167" fill="var(--info)">nvidia-uvm / nvidia-peermem</text>
+                  <rect x="550" y="144" width="270" height="36" rx="8" fill="var(--info-soft)" stroke="var(--info)" />
+                  <text x="685" y="167" fill="var(--info)">Fabric Manager（NVSwitch 机型）</text>
+                  <rect x="20" y="188" width="800" height="32" rx="8" fill="var(--surface-soft)" stroke="var(--line-strong)" />
+                  <text x="420" y="209" fill="var(--muted)">硬件：GPU（含 GSP 固件）· NVSwitch · 网卡（L1）</text>
+                </g>
+              </svg>
+              <div class="diagram-caption">图 L2-1：NVIDIA GPU 软件栈分层</div>
+            </div>
+            <div class="topic-block">
+              <ul>
+                <li><strong>内核模块 <code>nvidia.ko</code></strong>：管理 GPU 设备、显存与中断；新驱动还会把大量逻辑卸载到 GPU 内置的 <strong>GSP 固件</strong>中运行。</li>
+                <li><strong><code>nvidia-uvm</code></strong>：统一虚拟内存（Unified Memory）支持；<strong><code>nvidia-peermem</code></strong>：让 RDMA 网卡可以直接访问 GPU 显存（GPUDirect RDMA 的关键）。</li>
+                <li><strong>Fabric Manager</strong>：HGX/DGX 等带 NVSwitch 的机型必须运行此服务，否则 NVLink 全互联无法建立，CUDA 程序会初始化失败。其版本必须与驱动版本<strong>严格一致</strong>。</li>
+                <li><strong>Persistence Mode</strong>：开启后驱动常驻，避免每次进程启动都重新初始化 GPU（可节省数秒）。服务器上建议通过 <code>nvidia-persistenced</code> 开启。</li>
+              </ul>
+            </div>
+          </section>
+
+          <section class="chapter-section" id="cuda-compat">
+            <div class="section-header">
+              <div class="section-kicker">Section 2.2 · CUDA Compatibility</div>
+              <h2>驱动与 CUDA 版本兼容：最常见的“环境坑”</h2>
+              <p class="section-desc"><code>nvidia-smi</code> 右上角显示的 “CUDA Version” 是<strong>驱动支持的最高版本</strong>，不是你装的 CUDA Toolkit 版本！</p>
+            </div>
+            <div class="topic-block">
+              <ul>
+                <li><strong>向后兼容</strong>：新驱动可以运行用旧 CUDA 编译的程序。例如驱动支持 CUDA 12.4，就能跑 CUDA 11.8 / 12.1 编译的 PyTorch。</li>
+                <li><strong>反之不行</strong>：驱动只支持 12.2，却去跑 CUDA 12.4 编译的程序，就会报 <code>CUDA driver version is insufficient</code>。</li>
+                <li><strong>小版本兼容</strong>：同一大版本内（如 12.x），满足最低驱动要求即可运行较新的小版本，但部分新特性可能不可用。</li>
+                <li><strong>容器化的意义</strong>：宿主机只装驱动，CUDA Toolkit / cuDNN / NCCL 全部打包在镜像里。这样不同业务可以用不同 CUDA 版本，互不干扰——前提是宿主机驱动足够新。</li>
+              </ul>
+              <div class="lab-card">
+                <div class="lab-head"><span class="lab-title">🧪 交互工具：驱动与 CUDA 兼容性检查</span><span class="lab-badge">简化规则</span></div>
+                <div class="lab-controls">
+                  <div class="control-item">
+                    <label><span>驱动支持的最高 CUDA（nvidia-smi 显示）</span></label>
+                    <select id="cc-driver">
+                      <option value="11.8">11.8</option><option value="12.2">12.2</option><option value="12.4" selected>12.4</option><option value="12.8">12.8</option><option value="13.0">13.0</option>
+                    </select>
+                  </div>
+                  <div class="control-item">
+                    <label><span>应用 / 镜像使用的 CUDA 版本</span></label>
+                    <select id="cc-app">
+                      <option value="11.8">11.8</option><option value="12.1">12.1</option><option value="12.4">12.4</option><option value="12.6" selected>12.6</option><option value="12.8">12.8</option><option value="13.0">13.0</option>
+                    </select>
+                  </div>
+                </div>
+                <div class="callout" id="cc-result" style="margin:0;"></div>
+              </div>
+            </div>
+          </section>
+
+          <section class="chapter-section" id="kernel-tuning">
+            <div class="section-header">
+              <div class="section-kicker">Section 2.3 · Linux Tuning</div>
+              <h2>Linux 内核与 NUMA 调优</h2>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>调优项</th><th>为什么</th><th>常见做法</th></tr></thead>
+                <tbody>
+                  <tr><td><strong>NUMA 亲和</strong></td><td>跨 NUMA 访问 GPU/网卡带宽下降</td><td>DataLoader 进程用 <code>numactl</code> / <code>taskset</code> 绑到 GPU 所在 NUMA 节点</td></tr>
+                  <tr><td><strong>大页内存 HugePages</strong></td><td>减少 TLB Miss，提升 Pinned Memory 与 RDMA 注册效率</td><td>配置透明大页或预留 1GB 大页</td></tr>
+                  <tr><td><strong>IOMMU / ACS</strong></td><td>开启后 PCIe P2P 流量会被迫绕经根复合体，GPUDirect 性能骤降</td><td>裸金属训练节点通常关闭 ACS 或设为直通模式</td></tr>
+                  <tr><td><strong>中断亲和 IRQ</strong></td><td>网卡中断集中在少数 CPU 核上形成热点</td><td>把网卡中断分散并绑定到本地 NUMA 的 CPU</td></tr>
+                  <tr><td><strong>文件句柄与锁内存</strong></td><td>大量 DataLoader Worker 与 RDMA 需要锁定内存</td><td>调大 <code>ulimit -n</code> 与 <code>ulimit -l unlimited</code></td></tr>
+                  <tr><td><strong>CPU 频率策略</strong></td><td>节能模式导致 Kernel Launch 抖动</td><td>设置 <code>performance</code> 调频策略</td></tr>
+                  <tr><td><strong>cgroups</strong></td><td>多任务共享节点时隔离 CPU/内存/设备</td><td>由 K8s / Slurm 自动配置（见共享平台）</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </section>
+
+          <section class="chapter-section" id="container">
+            <div class="section-header">
+              <div class="section-kicker">Section 2.4 · GPU in Containers</div>
+              <h2>容器中使用 GPU</h2>
+            </div>
+            <div class="topic-block">
+              <ul>
+                <li><strong>NVIDIA Container Toolkit</strong>：在容器启动时自动把宿主机的 GPU 设备文件（<code>/dev/nvidia*</code>）和驱动用户态库（<code>libcuda.so</code>）挂载进容器。这就是为什么镜像里<strong>不需要也不应该</strong>安装驱动。</li>
+                <li><strong>CDI（Container Device Interface）</strong>：新一代的标准化设备描述方式，containerd / CRI-O / Podman 都支持，K8s 中逐渐替代旧的 hook 方式。</li>
+                <li><strong>K8s 中的 GPU</strong>：通过 Device Plugin 上报 <code>nvidia.com/gpu</code> 资源，Pod 声明 <code>limits</code> 即可申请；<strong>GPU Operator</strong> 可以一键部署驱动、Toolkit、Device Plugin、DCGM Exporter、MIG Manager 等全套组件。</li>
+                <li><strong>RDMA 设备透传</strong>：训练容器还需要访问 <code>/dev/infiniband</code>，通常配合 RDMA Device Plugin 或 SR-IOV 实现。</li>
+              </ul>
+              <pre class="cmd"><span class="c"># 验证容器内是否能看到 GPU</span>
+docker run --rm --gpus all nvidia/cuda:12.4.1-base-ubuntu22.04 nvidia-smi
+
+<span class="c"># 只分配指定的 GPU</span>
+docker run --rm --gpus '"device=0,1"' my-train-image python train.py</pre>
+            </div>
+          </section>
+
+          <section class="chapter-section" id="rdma">
+            <div class="section-header">
+              <div class="section-kicker">Section 2.5 · RDMA &amp; GPUDirect</div>
+              <h2>RDMA 驱动与 GPUDirect</h2>
+            </div>
+            <div class="topic-block">
+              <ul>
+                <li><strong>DOCA-OFED / MLNX_OFED</strong>：Mellanox/NVIDIA 网卡的驱动与 RDMA 用户态库（<code>libibverbs</code>）。安装顺序上通常需在 GPU 驱动前后配合，以便 <code>nvidia-peermem</code> 正确编译加载。</li>
+                <li><strong>GPUDirect RDMA</strong>：数据路径 GPU 显存 → PCIe Switch → 网卡 → 网络，全程不经过 CPU 内存。验证方法：<code>lsmod | grep nvidia_peermem</code>，以及 NCCL 日志中出现 <code>GDRDMA</code> 字样。</li>
+                <li><strong>GPUDirect Storage (GDS)</strong>：NVMe / 并行文件系统直接 DMA 到 GPU 显存，加速数据加载与模型权重加载。</li>
+              </ul>
+              <pre class="cmd"><span class="c"># 查看 IB 网卡状态（State: Active, Rate: 400）</span>
+ibstat
+<span class="c"># 两台机器之间测 RDMA 带宽</span>
+ib_write_bw -d mlx5_0 --report_gbits          <span class="c"># server</span>
+ib_write_bw -d mlx5_0 --report_gbits &lt;server_ip&gt; <span class="c"># client</span>
+<span class="c"># 打开 NCCL 调试日志，确认走了 IB + GDRDMA</span>
+NCCL_DEBUG=INFO torchrun ... 2&gt;&amp;1 | grep -E "NET/IB|GDRDMA"</pre>
+            </div>
+          </section>
+
+          <section class="chapter-section" id="virtualization">
+            <div class="section-header">
+              <div class="section-kicker">Section 2.6 · GPU Sharing</div>
+              <h2>GPU 共享与虚拟化：一张卡给多个任务用</h2>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>方案</th><th>隔离级别</th><th>原理</th><th>适用场景</th></tr></thead>
+                <tbody>
+                  <tr><td><strong>MIG（多实例 GPU）</strong></td><td>硬件级：算力 + 显存 + 缓存隔离</td><td>A100/H100 可切成最多 7 个独立实例</td><td>小模型推理、开发调试、多租户</td></tr>
+                  <tr><td><strong>MPS（多进程服务）</strong></td><td>弱隔离：共享上下文</td><td>多个进程的 Kernel 可在同一 GPU 上并发执行</td><td>多个小推理服务提升利用率</td></tr>
+                  <tr><td><strong>Time-Slicing 时间片</strong></td><td>无显存隔离</td><td>多个进程轮流使用 GPU</td><td>低负载开发环境、Notebook</td></tr>
+                  <tr><td><strong>vGPU</strong></td><td>虚拟机级</td><td>Hypervisor 将 GPU 分给多台虚拟机</td><td>VDI、公有云虚拟机</td></tr>
+                  <tr><td><strong>整卡直通</strong></td><td>完全独占</td><td>PCIe Passthrough / 裸金属</td><td>大模型训练（追求极致性能）</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </section>
+
+          <section class="chapter-section" id="faults">
+            <div class="section-header">
+              <div class="section-kicker">Section 2.7 · Xid &amp; ECC</div>
+              <h2>故障诊断：读懂 Xid 与 ECC</h2>
+              <p class="section-desc">GPU 出错时，驱动会在内核日志打印 <code>NVRM: Xid (PCI:0000:xx:00): 79, ...</code>。Xid 编号就是故障类型的“病历号”。</p>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>Xid</th><th>含义</th><th>常见原因</th><th>处理建议</th></tr></thead>
+                <tbody>
+                  <tr><td><strong>13 / 31 / 43</strong></td><td>图形引擎异常 / 显存访问越界 / 应用停止</td><td>多数为<strong>用户程序 Bug</strong>（越界访问）</td><td>先查应用代码，通常不需换卡</td></tr>
+                  <tr><td><strong>48</strong></td><td>不可纠正的双比特 ECC 错误</td><td>显存硬件错误</td><td>重置 GPU；反复出现则报修</td></tr>
+                  <tr><td><strong>63 / 64</strong></td><td>显存行重映射（Row Remapping）事件</td><td>显存出现坏行，驱动将其映射到备用行</td><td>需重启/重置生效；备用行耗尽需换卡</td></tr>
+                  <tr><td><strong>74</strong></td><td>NVLink 错误</td><td>NVLink 链路或 NVSwitch 异常</td><td>检查 Fabric Manager 与链路状态</td></tr>
+                  <tr><td><strong>79</strong></td><td>GPU 从总线上掉了（Fallen off the bus）</td><td>供电、过热、PCIe 链路或硬件故障</td><td>节点隔离、下线报修，最典型的“掉卡”</td></tr>
+                  <tr><td><strong>94 / 95</strong></td><td>可隔离 / 不可隔离的 ECC 错误</td><td>显存错误影响范围不同</td><td>95 需重置 GPU，影响该卡所有进程</td></tr>
+                </tbody>
+              </table>
+            </div>
+            <pre class="cmd"><span class="c"># 查看 Xid 日志</span>
+dmesg -T | grep -i xid
+<span class="c"># 查看 ECC 与行重映射状态</span>
+nvidia-smi -q -d ECC,ROW_REMAPPER
+<span class="c"># DCGM 快速诊断（level 1~4，越高越全面、越耗时）</span>
+dcgmi diag -r 2</pre>
+          </section>
+
+          <section class="chapter-section" id="checklist">
+            <div class="section-header">
+              <div class="section-kicker">Section 2.8 · Node Bring-up Checklist</div>
+              <h2>节点上线检查清单</h2>
+              <p class="section-desc">新节点加入训练集群前，务必跑完这套“体检”，否则一台坏机器能拖垮整个千卡作业。</p>
+            </div>
+            <div class="topic-block">
+              <ol>
+                <li><strong>驱动一致</strong>：全集群驱动、Fabric Manager、OFED、固件版本统一。</li>
+                <li><strong>GPU 健康</strong>：<code>nvidia-smi</code> 识别全部 8 卡，无 ECC 错误，<code>dcgmi diag -r 3</code> 通过。</li>
+                <li><strong>拓扑正确</strong>：<code>nvidia-smi topo -m</code> 显示 NVLink 全互联，GPU-网卡亲和符合预期。</li>
+                <li><strong>机内带宽</strong>：<code>nccl-tests</code> 的 <code>all_reduce_perf</code> 单机 8 卡 busbw 达到预期值。</li>
+                <li><strong>网络连通</strong>：<code>ibstat</code> 全部端口 Active，<code>ib_write_bw</code> 达到线速。</li>
+                <li><strong>跨机带宽</strong>：与相邻节点跑多机 <code>all_reduce_perf</code>，排除慢节点。</li>
+                <li><strong>存储挂载</strong>：共享文件系统读写带宽正常，本地 NVMe 健康。</li>
+                <li><strong>烤机</strong>：满载运行数小时，观察温度、功耗、时钟频率是否稳定，无降频。</li>
+              </ol>
+            </div>
+          </section>
+
+          <footer class="chapter-footer">
+            <div><strong>L2 完 · 操作系统与驱动</strong><div style="font-size:13px;color:var(--muted);">下一层：真正在 GPU 上执行的代码</div></div>
+            <div style="display:flex;gap:10px;flex-wrap:wrap;">
+              <a class="btn-ghost" href="../L1-hardware/index.html">← 上一层：L1 硬件</a>
+              <a class="btn-primary" href="../L3-kernel-runtime-comm/index.html">下一层：L3 算子、运行时与通信 →</a>
+            </div>
+          </footer>
+        </article>
+      </main>
+    </div>
+
+    <script src="../../../static/handbook.js"></script>
+    <script>
+      (() => {
+        const d = document.getElementById("cc-driver"), a = document.getElementById("cc-app"), r = document.getElementById("cc-result");
+        const major = (v) => parseInt(v.split(".")[0], 10), num = (v) => parseFloat(v);
+        function update() {
+          const dv = d.value, av = a.value;
+          r.className = "callout";
+          if (num(av) <= num(dv)) {
+            r.innerHTML = `<div class="callout-title">✅ 兼容</div><p>驱动支持到 CUDA ${dv}，应用使用 CUDA ${av}，可以直接运行（新驱动向后兼容旧 CUDA）。</p>`;
+          } else if (major(av) === major(dv)) {
+            r.classList.add("callout-warm");
+            r.innerHTML = `<div class="callout-title">⚠️ 有条件兼容</div><p>同为 CUDA ${major(dv)}.x，依赖“小版本兼容”通常可运行，但需满足该大版本的最低驱动要求，且部分新特性（如新版 PTX JIT）可能不可用。建议升级驱动到支持 ${av} 的版本。</p>`;
+          } else {
+            r.classList.add("callout-warm");
+            r.innerHTML = `<div class="callout-title">❌ 不兼容</div><p>应用使用 CUDA ${av}，跨越大版本超过驱动支持的 ${dv}，会报 <code>CUDA driver version is insufficient</code>。必须升级宿主机驱动，或改用 CUDA ${dv} 及以下的镜像。</p>`;
+          }
+        }
+        d.addEventListener("change", update); a.addEventListener("change", update); update();
+      })();
+    </script>
+  </body>
+</html>

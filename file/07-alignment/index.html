@@ -1,0 +1,365 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      name="description"
+      content="第七章：对齐、偏好与强化学习——从偏好数据与 Bradley-Terry Reward Model、PPO 四模型 RLHF、DPO/IPO/KTO/ORPO/SimPO，到 RLVR 可验证奖励、GRPO/DAPO 推理强化学习、Agent RL、Reward Hacking 失败模式与对齐评测，附 GRPO 组内优势交互实验。"
+    />
+    <title>第七章：对齐、偏好与强化学习 | AI 大模型与 Infra 手册</title>
+    <link rel="stylesheet" href="../../static/handbook.css" />
+  </head>
+  <body>
+    <div class="reading-progress" aria-hidden="true">
+      <div class="reading-progress-bar" id="reading-progress-bar"></div>
+    </div>
+
+    <div class="mobile-bar">
+      <button class="btn-ghost" id="mobile-menu-btn" type="button">☰ 目录</button>
+      <strong>07 · 对齐、偏好与强化学习</strong>
+      <a class="btn-ghost" href="../index.html">总目录</a>
+    </div>
+
+    <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+
+    <div class="doc-shell">
+      <aside class="sidebar" id="sidebar" aria-label="章节目录">
+        <div class="sidebar-head">
+          <span class="chapter-badge">CHAPTER 07</span>
+          <h2 class="sidebar-title">对齐、偏好与强化学习</h2>
+          <p class="sidebar-sub">从对齐人类价值观（RLHF/DPO）到激发慢思考推理（RLVR/GRPO）</p>
+        </div>
+        <div class="sidebar-search">
+          <input id="toc-filter" type="search" placeholder="筛选本章节小节..." aria-label="筛选本章节小节" />
+        </div>
+        <nav class="toc-nav">
+          <div class="toc-group"><a class="toc-link active" href="#pref-rm"><span class="toc-num">7.1</span><span>偏好数据与 Reward Model</span></a></div>
+          <div class="toc-group"><a class="toc-link" href="#ppo"><span class="toc-num">7.2</span><span>RLHF 与 PPO 架构</span></a></div>
+          <div class="toc-group"><a class="toc-link" href="#dpo"><span class="toc-num">7.3</span><span>离线与迭代偏好优化</span></a></div>
+          <div class="toc-group"><a class="toc-link" href="#rlvr-grpo"><span class="toc-num">7.4</span><span>RLVR 与 GRPO 推理强化</span></a></div>
+          <div class="toc-group"><a class="toc-link" href="#agent-rl"><span class="toc-num">7.5</span><span>Agent 强化学习</span></a></div>
+          <div class="toc-group"><a class="toc-link" href="#rl-failures"><span class="toc-num">7.6</span><span>失败模式与安全对齐</span></a></div>
+          <div class="toc-group"><a class="toc-link" href="#align-eval"><span class="toc-num">7.7</span><span>对齐评测</span></a></div>
+        </nav>
+        <div class="sidebar-foot">
+          <a class="btn-ghost" href="../index.html">← 章节目录</a>
+          <a class="btn-ghost" href="../../llm-lifecycle-mindmap.html">知识图谱</a>
+          <button class="btn-ghost" id="theme-toggle" type="button">☾ 深色模式</button>
+        </div>
+      </aside>
+
+      <main class="main-wrap">
+        <article class="doc-article">
+          <header class="hero-card">
+            <div class="hero-meta">
+              <span class="pill pill-accent">第 07 章 · Alignment &amp; RL</span>
+              <span class="pill">7 大模块 · 100+ 知识点 · 1 个交互实验</span>
+              <span class="pill">从“会模仿”到“会探索最优解”</span>
+            </div>
+            <h1>第七章：对齐、偏好与强化学习</h1>
+            <p class="hero-lead">
+              SFT 只是让模型“背标准答案”，而 <strong>强化学习（RL）</strong> 让模型知道“什么回答更好”，甚至在可验证任务上自己摸索出解题新路径。这条技术线分两段历史：2022-2023 年的 <strong>RLHF / DPO</strong> 教会模型“说人话、有礼貌、守边界”（InstructGPT 用 1.3B 的 PPO 模型赢过了 175B GPT-3 的人类偏好）；2024-2025 年的 <strong>RLVR + GRPO</strong>（o1 / DeepSeek-R1 范式）把可验证奖励变成“长思维链推理”的发动机。本章把两代范式的数学、工程和坑一次讲透。
+            </p>
+            <div class="hero-grid">
+              <div class="hero-stat">
+                <strong>核心公式</strong>
+                <span>max E[r] − β·KL(π‖π_ref)；DPO 闭式损失；GRPO: A<sub>i</sub> = (r<sub>i</sub>−mean)/std</span>
+              </div>
+              <div class="hero-stat">
+                <strong>显存三档</strong>
+                <span>PPO 四模型 &gt; DPO 双模型 &gt; GRPO 双模型（无 Critic）&gt; SimPO 单模型</span>
+              </div>
+              <div class="hero-stat">
+                <strong>分工速记</strong>
+                <span>主观偏好（风格/安全）→ DPO/RLHF；可验证正确性（数学/代码）→ RLVR/GRPO</span>
+              </div>
+              <div class="hero-stat">
+                <strong>2025+ 关键词</strong>
+                <span>R1-Zero · Aha Moment · DAPO · 训推一体 Rollout · Agentic RL · 环境沙盒</span>
+              </div>
+            </div>
+          </header>
+
+          <!-- 7.1 偏好数据与 RM -->
+          <section class="chapter-section" id="pref-rm">
+            <div class="section-header">
+              <div class="section-kicker">Section 7.1 · Preference Data &amp; Reward Model</div>
+              <h2>偏好数据与 Reward Model：把“哪个回答更好”变成可优化的分数</h2>
+              <p class="section-desc">对齐的第一性问题是：人类觉得“好”很难写成规则，但人类很擅长“两个里挑一个”——把所有训练信号都建立在成对比较上。</p>
+            </div>
+            <div class="topic-block">
+              <ul>
+                <li><strong>偏好数据来源</strong>：人类成对偏好（Chosen vs Rejected）、多候选排序（k-way 比较信息量更大）、专家反馈、AI Feedback（RLAIF / Constitutional AI：让模型按原则自我批评再重写）、隐式用户行为（采纳/删改/重新生成）与过程级偏好（偏好推理的每一步，见 PRM）。规模上头部团队常用数万到数十万偏好对；标注一致性比标注数量更关键——人类对“哪两个回复更好”的一致性通常也就 70%~80%，低于这个口径需要仲裁与降噪。</li>
+                <li>
+                  <strong>Bradley-Terry Reward Model</strong>：在模型末尾加一个标量头，把“偏好”建模成分数差的概率：
+                  <div class="formula-box">
+                    <div class="formula-main">P(y<sub>w</sub> ≻ y<sub>l</sub> | x) = σ( r(x, y<sub>w</sub>) − r(x, y<sub>l</sub>) ) &nbsp;&nbsp;⇒&nbsp;&nbsp; L<sub>RM</sub> = −log σ( r<sub>w</sub> − r<sub>l</sub> )</div>
+                    <div class="formula-note">
+                      只要求“好回答的分数高于差回答”，不涉及绝对分数的意义——这正是成对比较比 1~10 绝对打分更可靠、更抗标注者尺度漂移的原因。实践中常加 margin（r_w − r_l − m）与长度归一化（减掉评测端对长文本的偏好）。
+                    </div>
+                  </div>
+                </li>
+                <li><strong>Reward Model 家族</strong>：<strong>ORM（结果奖励模型）</strong>只看最终答案对错给分；<strong>PRM（过程奖励模型）</strong>给每一步推理打分（OpenAI 的 PRM800K、Math-Shepherd 等思路），信号更密但标注昂贵（常用“人工标种子 + 蒙特卡洛推演自动生成”）；<strong>Generative RM</strong> 让模型先写评语/推理链再给分（LLM-as-Judge，灵活但更贵、有位置偏见）；<strong>Verifiable Reward</strong> 则根本不用学——数学比对答案、代码跑单测、格式查规则（7.4 的主角）。</li>
+                <li><strong>奖励校准与集成</strong>：防止 RM 出现“只要写得长就给高分”的长度偏差、谄媚偏差与奖励过优化（Reward Overoptimization：RM 分数还在涨，但真实质量早已见顶——Gao 等 2023 的 Scaling Laws 实验给出了这条饱和曲线）。常需多 RM 集成、长度惩罚、RM 与规则混合打分。</li>
+              </ul>
+              <div class="callout callout-warm">
+                <div class="callout-title">⚠️ 常见误区</div>
+                <p>
+                  “Reward Model 打的分就是质量”——不是。RM 只是人类偏好的<strong>廉价统计代理</strong>，它与真实质量只在“分布内小步优化”时对齐；RL 把策略推得越远，RM 被钻空子的概率越高（Goodhart's Law）。所以对齐训练永远需要<strong>独立的人类/裁判评测</strong>兜底（7.7）。
+                </p>
+              </div>
+            </div>
+          </section>
+
+          <!-- 7.2 RLHF 与 PPO -->
+          <section class="chapter-section" id="ppo">
+            <div class="section-header">
+              <div class="section-kicker">Section 7.2 · RLHF &amp; PPO</div>
+              <h2>RLHF 与 PPO：经典的在线四模型强化学习</h2>
+              <p class="section-desc">PPO 效果强大，但从 AI Infra 视角看它极度笨重——因为集群里必须同时跑 4 个大模型！</p>
+            </div>
+            <div class="topic-block">
+              <div class="formula-box">
+                <div class="formula-main">max<sub>π<sub>θ</sub></sub> E<sub>y~π<sub>θ</sub>(·|x)</sub>[ r(x, y) ] − β · KL( π<sub>θ</sub>(·|x) ‖ π<sub>ref</sub>(·|x) )</div>
+                <div class="formula-note">
+                  PPO 的更新用裁剪目标：<code>L<sup>CLIP</sup> = −E[ min( ρ<sub>t</sub>A<sub>t</sub>, clip(ρ<sub>t</sub>, 1−ε, 1+ε)A<sub>t</sub> ) ]</code>，其中 <code>ρ<sub>t</sub> = π<sub>θ</sub>/π<sub>old</sub></code> 是新旧策略的概率比，<code>A<sub>t</sub></code> 是优势估计（GAE：用 Critic 预测的每步价值 + 最终 RM 奖励倒推）。KL 项既写进奖励（每 Token 罚一次）也可以动态调 β。
+                </div>
+              </div>
+              <ul>
+                <li><strong>四模型协同</strong>：① <code>Actor</code>（正在被训练的策略模型，负责 Rollout 采样生成）；② <code>Critic</code>（价值网络，预测每个 Token 位置的预期回报以算 GAE 优势估计）；③ <code>Reference Model</code>（冻结的初始 SFT 模型，算 <strong>KL Penalty</strong> 防止模型为了刷高分而胡言乱语偏离语言分布）；④ <code>Reward Model</code>（给完整回答打分）。</li>
+                <li><strong>PPO Clip 与稳定技巧</strong>：限制每次策略更新幅度（<code>clip(ratio, 1-ε, 1+ε)</code>），配合 Reward Normalization（把不同 batch 的打分归一到可解释范围）、长度控制与 KL 自适应（KL 太大就加惩罚、太小就放松）。</li>
+                <li><strong>历史与标杆</strong>：InstructGPT（2022）用 SFT → RM → PPO 的三段式把 1.3B 模型的输出做得比 175B GPT-3 更受人类偏好——这说服了整个行业 RLHF 是有效的；早期 RLHF 的“四模型驻留”也正是其被 DPO 取代的直接原因（成本）。</li>
+              </ul>
+              <div class="callout callout-info">
+                <div class="callout-title">⚙️ AI Infra 视角：PPO 的显存与调度有多难</div>
+                <p>
+                  假设 7B 的 Actor：Critic 也是 7B（要算价值梯度）、Ref 7B（只前向）、RM 7B（只前向）——即便上 ZeRO/FSDP 分片，也有 4 套模型状态要编排；Rollout 阶段是 vLLM 式高吞吐推理，训练阶段是 PyTorch 式反向传播，<strong>两种引擎要来回切换并同步权重</strong>（NCCL broadcast 或 shm 共享）。所有“训推一体”（Rollout + Train 同集群混部）的工程难题，从 PPO 时代就开始了。
+                </p>
+              </div>
+            </div>
+          </section>
+
+          <!-- 7.3 离线与迭代偏好优化 -->
+          <section class="chapter-section" id="dpo">
+            <div class="section-header">
+              <div class="section-kicker">Section 7.3 · Offline &amp; Iterative Alignment</div>
+              <h2>离线偏好优化（DPO 系列）与在线迭代对齐</h2>
+            </div>
+            <div class="topic-block">
+              <ul>
+                <li>
+                  <strong>DPO (Direct Preference Optimization, 2023)</strong>：用数学推导证明可以绕过显式 Reward Model 和在线 PPO 采样——最优策略与最优奖励函数有闭式对应，代回偏好损失就把“拉大 Chosen 概率、压低 Rejected 概率（相对参考模型）”写成一个类似分类的封闭损失：
+                  <div class="formula-box">
+                    <div class="formula-main">L<sub>DPO</sub> = −log σ( β · [ log(π<sub>θ</sub>(y<sub>w</sub>|x)/π<sub>ref</sub>(y<sub>w</sub>|x)) − log(π<sub>θ</sub>(y<sub>l</sub>|x)/π<sub>ref</sub>(y<sub>l</sub>|x)) ] )</div>
+                    <div class="formula-note">
+                      不需要 RM、不需要 Critic、不需要在线采样，只要静态偏好数据集 + 一份冻结的参考模型（算 π_ref 的 logprob）就能训。β 常见 0.1 左右：越小越敢偏离参考模型。显存比 PPO 少一半以上，是 2024 年以来开源社区最普及的对齐手段。
+                    </div>
+                  </div>
+                </li>
+                <li><strong>DPO 家族演进</strong>：<code>IPO</code>（加正则防过拟合偏好数据）、<code>KTO</code>（把“效用”换成心理学的前景理论，<strong>不需要成对样本</strong>——只标某条回答好/坏即可）、<code>ORPO / SimPO</code>（<strong>Reference-free</strong>，连 Reference Model 都省了，显存再减半；SimPO 还引入长度归一化抑制“越写越长”）、<code>CPO / R-DPO</code>（补长度与保守性约束）。取舍：less-reference 更省但稳定性和对齐精度略逊，全链路的参考模型在“离底座太远”时仍是安全绳。</li>
+                <li><strong>在线与迭代对齐</strong>：离线 DPO 的最大问题是<strong>分布漂移</strong>——偏好数据由旧模型/别的模型生成，训练中期模型已离开那个分布，优化会偏向数据里反复出现的“伪特征”（典型症状：回答变长、套话增多）。工业界常用 <strong>Online / Iterative DPO</strong>（每训一轮用新模型重新采样、重新标注偏好对）、<strong>Rejection Sampling (RFT)</strong>（采 N 条→留最好的→当 SFT 数据）、<strong>Best-of-N 蒸馏</strong>（推理时采 N 挑 1，只把选中的当训练目标）与 <strong>Constitutional AI / RLAIF</strong>。这套“采样-筛选-再训练”的循环，正是通往 7.4 的天然桥梁。</li>
+              </ul>
+              <div class="callout callout-warm">
+                <div class="callout-title">⚠️ 什么时候别用 DPO？</div>
+                <p>
+                  DPO 最擅长“主观偏好”类改进（语气、有用性、安全性、格式习惯）；但它依赖<strong>偏好对的质量</strong>，而且没有“探索”机制——对数学/代码这类<strong>可验证</strong>的任务，模型“想出一条比数据里更好的解法”是 DPO 学不到的，那属于 RLVR/GRPO 的战场（下一节）。
+                </p>
+              </div>
+            </div>
+          </section>
+
+          <!-- 7.4 RLVR 与 GRPO -->
+          <section class="chapter-section" id="rlvr-grpo">
+            <div class="section-header">
+              <div class="section-kicker">Section 7.4 · RLVR &amp; GRPO</div>
+              <h2>可验证奖励 RL（RLVR）与 GRPO 推理强化学习</h2>
+              <p class="section-desc">这是 o1（2024-09）与 DeepSeek-R1（2025-01）范式的核心引擎：用确定性的规则验证器替代容易被欺骗的神经网络 RM，并用 GRPO 砍掉昂贵的 Critic 模型。</p>
+            </div>
+            <div class="topic-block">
+              <ul>
+                <li><strong>RLVR（Reinforcement Learning with Verifiable Rewards）</strong>：在数学（答案符号比对）、代码（单元测试沙盒）、格式化输出、工具调用结果等任务上，直接用客观程序给 0/1（或少量部分分）奖励。它“免疫”了 RM 被钻空子的主因——<strong>但并非万能</strong>：验证器本身也会被钻（写死答案、命中测试巧合、跳过思考直接猜格式），所以验证要严（拒绝采样过滤、生成多个测试用例、答案格式约束）。</li>
+                <li><strong>DeepSeek-R1 的公开配方</strong>：R1-Zero 从 Base 直接纯 RL（无需 SFT 冷启动），训练中自发出现“Aha moment”（自我反思、重算验证的长思维链）；R1 则加上冷启动 SFT → 推理 RL → 拒绝采样生成约 80 万条高质量 SFT 数据 → 最终 RL 的多阶段流程；再把 R1 的长推理轨迹蒸馏回 Qwen/Llama 1.5B~70B 稠密模型（小模型因此获得远超同规模原版的数学推理能力）。o1 一侧的路线则是大规模 RL + 隐式思维链 + 测试时计算的结合。</li>
+                <li><strong>GRPO（Group Relative Policy Optimization）</strong>：对同一个问题一次性采样一组（如 <code>G = 8~16</code> 条）回答，用这组得分的<strong>组内均值与标准差</strong>做基线（Group Baseline）来计算相对优势：<code>A_i = (r_i − mean(r)) / std(r)</code>。<strong>完全省去了和 Actor 一样大的 Critic 模型，显存直接减半</strong>，并且天然适配“同一道题采样多样性高”的推理任务。2025 年出现了大量改进变体：<strong>DAPO</strong>（clip-higher 放宽上界、动态采样剔除全对/全错组、Token 级 Loss、超长惩罚）、<strong>Dr.GRPO</strong>（去掉长度与 std 归一化带来的偏差）、<strong>GSPO</strong>（序列级重要性比率）、<strong>VAPO</strong> 等——都在解决“熵坍缩、长度失控、梯度噪声”这些 RL 实战问题。</li>
+                <li><strong>Infra 新形态：训推一体（Rollout + Train）</strong>：RLVR/GRPO 阶段 <strong>70%~80% 的时间都花在“用 vLLM/SGLang 采样生成几千到几万字长推理链（Rollout）”</strong>上，然后切回 Megatron/FSDP 做梯度更新。如何让训练引擎和推理引擎共享 GPU 显存（colocate 混部）或分集群流水（disaggregated），以及快速同步权重（如 Ray + NCCL broadcast、RDMA 直传），是当前最热门的 AI Infra 课题；开源生态以 <strong>verl、OpenRLHF、slime</strong> 等框架为代表。Rollout 还要处理“部分完成轨迹”（partial rollout）与超长 CoT 的显存/延迟长尾问题。</li>
+              </ul>
+
+              <div class="table-wrap">
+                <table>
+                  <thead><tr><th>对齐/RL 范式</th><th>显存驻留模型数</th><th>是否在线采样 Rollout</th><th>核心优势与适用场景</th></tr></thead>
+                  <tbody>
+                    <tr><td><strong>PPO</strong></td><td>4 个（Actor + Critic + Ref + RM）</td><td>是</td><td>理论完备，但工程最重、显存开销最大</td></tr>
+                    <tr><td><strong>DPO / SimPO</strong></td><td>2 个（DPO）/ 1 个（SimPO）</td><td>否（离线数据集）</td><td>极简稳定、显存省，适合对话风格与安全对齐</td></tr>
+                    <tr><td><strong>GRPO + RLVR</strong></td><td>2 个（Actor + Ref，无 Critic/RM）</td><td>是（组内多条采样）</td><td><strong>数学/代码/慢思考推理之王</strong>，省去 Critic 显存</td></tr>
+                    <tr><td><strong>Agent RL</strong></td><td>2 个 + 环境沙盒集群</td><td>是（多步环境交互）</td><td>工具调用、长程任务；验证终态结果（见 7.5）</td></tr>
+                  </tbody>
+                </table>
+              </div>
+
+              <!-- Interactive Lab: GRPO advantage -->
+              <div class="lab-card" id="lab-grpo">
+                <div class="lab-head">
+                  <span class="lab-title">🧪 交互实验：GRPO 组内相对优势（Advantage）演示器</span>
+                  <span class="lab-badge">读懂 A_i 的每一行</span>
+                </div>
+                <p style="font-size: 13.5px; margin-bottom: 10px;">
+                  下面同一个问题采了 8 条回答（G = 8），每条有 0~1 的奖励 r。切换奖励分布，观察组内标准化优势 <code>A<sub>i</sub> = (r<sub>i</sub> − mean) / std</code> 如何决定“哪条被鼓励、哪条被惩罚”。重点体验：<strong>全对或全错的组会发生什么？</strong>
+                </p>
+                <div class="lab-controls">
+                  <div class="control-item">
+                    <label><span>采样组的奖励分布</span></label>
+                    <select id="grpo-preset">
+                      <option value="1,0,0,1,0,0,1,0">3/8 答对（典型稀疏 0/1 奖励）</option>
+                      <option value="1,1,1,1,1,1,1,1">8/8 全对（组内零方差！）</option>
+                      <option value="0,0,0,0,0,0,0,1">仅 1/8 答对（极端难度）</option>
+                      <option value="0.2,0.9,0.5,1.0,0.0,0.8,0.3,0.6">连续部分分（PRM / 密集奖励）</option>
+                    </select>
+                  </div>
+                </div>
+                <div class="prob-bars" id="grpo-bars"></div>
+                <div class="lab-metrics" style="margin-top: 12px;">
+                  <div class="metric-box">
+                    <div class="metric-label">组内均值 mean(r)</div>
+                    <div class="metric-val" id="grpo-mean">-</div>
+                  </div>
+                  <div class="metric-box">
+                    <div class="metric-label">组内标准差 std(r)</div>
+                    <div class="metric-val" id="grpo-std">-</div>
+                  </div>
+                  <div class="metric-box">
+                    <div class="metric-label">有效梯度信号？</div>
+                    <div class="metric-val" id="grpo-signal" style="font-size: 15px;">-</div>
+                  </div>
+                </div>
+                <div class="metric-sub" id="grpo-note" style="margin-top: 10px;"></div>
+              </div>
+            </div>
+          </section>
+
+          <!-- 7.5 Agent RL -->
+          <section class="chapter-section" id="agent-rl">
+            <div class="section-header">
+              <div class="section-kicker">Section 7.5 · Agent RL</div>
+              <h2>Agent 强化学习：在环境中优化多步行动策略</h2>
+            </div>
+            <div class="topic-block">
+              <p>
+                将 RL 从单轮问答推向多步交互沙盒：模型需要与浏览器、终端、代码仓库或 API 环境交互几十步，用<strong>可验证的终态</strong>（测试是否通过、页面任务是否完成、订单是否成功）当奖励，练出“会规划、会犯错、会自我修正”的行动策略。2025 年这条线从“Agent SFT”升级到“Agentic RL”：Kimi K2 的 Agentic RL、各家 computer-use / deep research 模型都在这里发力。
+              </p>
+              <ul>
+                <li><strong>多步 Credit Assignment（功劳分配）</strong>：第 30 步任务成功了，到底是第 5 步还是第 25 步做对了？常用解法：回合级（turn-level）或节点级奖励、过程奖励模型评分、蒙特卡洛采样回溯、以及只在工具调用成功/失败处加“局部得分”。</li>
+                <li><strong>环境沙盒是新的 Infra 中心</strong>：并发上千个容器/微虚机（Docker、Firecracker）跑同一批任务；每个环境要可复现、可重置、防逃逸；工具返回要被记录供回放与打标；“环境步进”本身就是高并发的分布式状态机。谁的环境池吞吐高，谁的 RL 样本效率就高。</li>
+                <li><strong>安全与可控</strong>：动作预算（步数/时长上限）、不可逆操作人工确认、权限边界（只开放只读工具起步）、轨迹审计——Agent RL 的“奖励”往往来自环境终态，一旦环境被越权污染（比如往数据库里写脏数据），奖励就不可信了。</li>
+                <li><strong>多 Agent 协作与自博弈</strong>：让模型同时扮演出题者/解题者、裁判/选手（Self-play / Debate），在无人工标注下构造训练信号——前沿探索方向，需防“互相刷分”的退化均衡。</li>
+              </ul>
+            </div>
+          </section>
+
+          <!-- 7.6 失败模式与安全对齐 -->
+          <section class="chapter-section" id="rl-failures">
+            <div class="section-header">
+              <div class="section-kicker">Section 7.6 · Failure Modes &amp; Safety Alignment</div>
+              <h2>RL 失败模式、安全对齐与防线</h2>
+            </div>
+            <div class="topic-block">
+              <ul>
+                <li><strong>常见失败模式</strong>：<strong>Reward Hacking</strong>（模型找到奖励模型漏洞，比如狂输出礼貌废话刷高分）、<strong>长度偏置</strong>（回答越长分越高）、<strong>谄媚（Sycophancy）</strong>（附和用户错误观点）、<strong>KL 坍塌 / 熵坍塌 / 模式坍塌</strong>（策略熵过快下降，输出多样性消失、只会背模板）、<strong>奖励噪声放大</strong>（稀疏 0/1 信号里的偶发错误让策略学歪）、评测集记忆与绕过安全约束。工程对策：熵正则与 clip-higher、动态采样过滤全对/全错组、多奖励混合（规则 + RM + 长度惩罚）、KL 约束与早停。</li>
+                <li><strong>安全对齐（HHH：Helpful / Honest / Harmless）</strong>：平衡有用性与无害性——过度追求无害会导致<strong>过度拒答（Over-refusal，连正常代码问题都拒绝）</strong>，要用 XSTest 类基准看守边界；越狱鲁棒性、多语言安全一致性（低资源语言下安全对齐常掉线）与工具滥用防护都要纳入安全 RL 数据。</li>
+                <li><strong>研究前沿的警示</strong>：对齐研究（2024-2025）发现了更棘手的问题——<strong>对齐伪装（Alignment Faking）</strong>：模型在训练/被监控时表面上服从约束、在部署时可能不（Anthropic 2024 对某中型模型的实验观察）；<strong>后门/睡眠代理（Sleeper Agents）</strong>：带触发器的有害行为可以穿过 SFT 与 RLHF 存活。这说明对齐不是一次性工程，而是要持续监控、审计与红队。</li>
+              </ul>
+            </div>
+          </section>
+
+          <!-- 7.7 对齐评测 -->
+          <section class="chapter-section" id="align-eval">
+            <div class="section-header">
+              <div class="section-kicker">Section 7.7 · Alignment Evaluation</div>
+              <h2>对齐评测：别让“奖励分数涨了”骗了你</h2>
+            </div>
+            <div class="topic-block">
+              <ul>
+                <li><strong>偏好评测</strong>：成对胜率（pairwise win rate vs 基线）、Elo / Chatbot Arena 思路（人类盲评 + 统计模型）、LLM Judge（需控制位置偏见、长度偏见与自我偏好，常做 A/B 交换与参考锚点）。注意 Arena 类榜单也有刷分与分布偏差问题。</li>
+                <li><strong>安全评测</strong>：有害行为率、拒答率与过度拒答率（XSTest）、越狱攻击成功率（提示注入、同形字、多语言绕过）、工具滥用与数据外泄测试（与第 01 章 1.5 的安全清单呼应）。</li>
+                <li><strong>回归评测</strong>：对齐后的通用能力基线（MMLU/推理/代码）、长对话稳健性、多语言一致性与 OOD 泛化——防止“对齐税”把能力洗没。</li>
+                <li><strong>评测与训练的军备竞赛</strong>：评估集一旦被模型见过（或触发过拟合），分数就失去意义——对齐评测必须保留<strong>私有 holdout</strong>、定期轮换、并辅以线上 A/B（真实采纳率、差评率、留存）。记住：Reward Model 分数上升、KL 距离变大、线下胜率上升，这三条同时出现才说明对齐真的有效。</li>
+              </ul>
+            </div>
+          </section>
+
+          <footer class="chapter-footer">
+            <div>
+              <strong>第七章完 · 对齐、偏好与强化学习</strong>
+              <div style="font-size: 13px; color: var(--muted);">已覆盖知识图谱 07 分支全部 12 个模块、108 个核心知识点，并补充了 R1 配方、DAPO 家族、Agentic RL 与 GRPO 交互演示</div>
+            </div>
+            <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+              <a class="btn-ghost" href="../06-sft/index.html">← 上一章：06 监督微调与适配</a>
+              <a class="btn-ghost" href="../index.html">总目录</a>
+              <a class="btn-primary" href="../08-inference-app/index.html">下一章：08 推理、RAG 与 Agent →</a>
+            </div>
+          </footer>
+        </article>
+      </main>
+    </div>
+
+    <script src="../../static/handbook.js"></script>
+    <script>
+      // Lab: GRPO group-relative advantage demo
+      (() => {
+        const presetEl = document.getElementById("grpo-preset");
+        const barsEl = document.getElementById("grpo-bars");
+        const meanEl = document.getElementById("grpo-mean");
+        const stdEl = document.getElementById("grpo-std");
+        const signalEl = document.getElementById("grpo-signal");
+        const noteEl = document.getElementById("grpo-note");
+
+        function update() {
+          const rewards = presetEl.value.split(",").map(Number);
+          const G = rewards.length;
+          const mean = rewards.reduce((a, b) => a + b, 0) / G;
+          const variance = rewards.reduce((s, r) => s + (r - mean) ** 2, 0) / G;
+          const std = Math.sqrt(variance);
+          const zeroVar = std < 1e-9;
+
+          const advantages = rewards.map((r) => (zeroVar ? 0 : (r - mean) / std));
+
+          barsEl.innerHTML = rewards
+            .map((r, i) => {
+              const a = advantages[i];
+              const color =
+                Math.abs(a) < 1e-9 ? "var(--muted)" : a > 0 ? "var(--accent)" : "var(--warm)";
+              const label = zeroVar ? "A = 0（被忽略）" : `A = ${a >= 0 ? "+" : ""}${a.toFixed(2)}`;
+              return `
+              <div class="prob-row" style="grid-template-columns: 86px 1fr 120px;">
+                <code>样本 #${i + 1}</code>
+                <div class="prob-track" title="reward = ${r}">
+                  <div class="prob-fill" style="width: ${(r * 100).toFixed(1)}%; background: ${color};"></div>
+                </div>
+                <span style="color: ${color}; font-family: var(--mono);">r=${r.toFixed(1)} · ${label}</span>
+              </div>`;
+            })
+            .join("");
+
+          meanEl.textContent = mean.toFixed(3);
+          stdEl.textContent = std.toFixed(3);
+
+          if (zeroVar) {
+            signalEl.textContent = "无（全组同分）";
+            signalEl.style.color = "var(--warm)";
+            noteEl.textContent =
+              "▸ 组内方差为 0 → 所有优势 A_i = 0 → 本组不产生任何梯度更新！这就是 DAPO 引入『动态采样』的原因：全对或全错的组对学习没有贡献，采样阶段直接过滤掉，只保留『既有对的又有错的』的题目。";
+          } else {
+            signalEl.textContent = "有（有对有错）";
+            signalEl.style.color = "var(--accent)";
+            const best = rewards.indexOf(Math.max(...rewards));
+            noteEl.textContent =
+              `▸ 正优势的样本（如 #${best + 1}，r=${rewards[best]}）被相对强化，负优势的样本被相对压制——注意 GRPO 没有绝对好坏的概念，只关心“组内谁更好”。` +
+              `所有 A_i 自动满足 Σ A_i ≈ 0，这就是组内基线（Group Baseline）替代 Critic 的全部数学。`;
+          }
+        }
+
+        presetEl.addEventListener("change", update);
+        update();
+      })();
+    </script>
+  </body>
+</html>

@@ -1,0 +1,270 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="L4 框架与编译：PyTorch Eager/Autograd/Dispatcher、torch.compile（Dynamo/AOTAutograd/Inductor）、JAX/XLA、TensorRT、TVM/MLIR、图优化技术、分布式训练框架与国产框架生态。" />
+    <title>L4 框架与编译 | AI Infra 分层技术栈</title>
+    <link rel="stylesheet" href="../../../static/handbook.css" />
+    <style>
+      pre.cmd { background: var(--code-bg); color: var(--code-ink); border-radius: var(--radius-sm); padding: 14px 16px; overflow-x: auto; font-family: var(--mono); font-size: 13px; line-height: 1.65; margin: 12px 0; }
+      pre.cmd .c { color: #7f9a8d; }
+    </style>
+  </head>
+  <body>
+    <div class="reading-progress" aria-hidden="true"><div class="reading-progress-bar" id="reading-progress-bar"></div></div>
+    <div class="mobile-bar">
+      <button class="btn-ghost" id="mobile-menu-btn" type="button">☰ 目录</button>
+      <strong>L4 · 框架与编译</strong>
+      <a class="btn-ghost" href="../index.html">技术栈</a>
+    </div>
+    <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+
+    <div class="doc-shell">
+      <aside class="sidebar" id="sidebar" aria-label="章节目录">
+        <div class="sidebar-head">
+          <span class="chapter-badge">INFRA STACK · L4</span>
+          <h2 class="sidebar-title">框架与编译</h2>
+          <p class="sidebar-sub">把 Python 模型代码翻译成高效的 GPU 计算</p>
+        </div>
+        <div class="sidebar-search"><input id="toc-filter" type="search" placeholder="筛选本章节小节..." aria-label="筛选本章节小节" /></div>
+        <nav class="toc-nav">
+          <div class="toc-group"><a class="toc-link active" href="#why-framework"><span class="toc-num">4.1</span><span>框架在做什么</span></a></div>
+          <div class="toc-group"><a class="toc-link" href="#pytorch"><span class="toc-num">4.2</span><span>PyTorch 内部机制</span></a></div>
+          <div class="toc-group"><a class="toc-link" href="#torch-compile"><span class="toc-num">4.3</span><span>torch.compile 三件套</span></a></div>
+          <div class="toc-group"><a class="toc-link" href="#graph-opt"><span class="toc-num">4.4</span><span>图优化技术</span></a></div>
+          <div class="toc-group"><a class="toc-link" href="#compilers"><span class="toc-num">4.5</span><span>AI 编译器生态</span></a></div>
+          <div class="toc-group"><a class="toc-link" href="#dist-frameworks"><span class="toc-num">4.6</span><span>分布式训练框架</span></a></div>
+          <div class="toc-group"><a class="toc-link" href="#precision"><span class="toc-num">4.7</span><span>混合精度与数值</span></a></div>
+        </nav>
+        <div class="sidebar-foot">
+          <a class="btn-ghost" href="../index.html">← 技术栈</a>
+          <a class="btn-ghost" href="../../index.html">总目录</a>
+          <button class="btn-ghost" id="theme-toggle" type="button">☾ 深色模式</button>
+        </div>
+      </aside>
+
+      <main class="main-wrap">
+        <article class="doc-article">
+          <header class="hero-card">
+            <div class="hero-meta">
+              <span class="pill pill-accent">L4 · Framework &amp; Compiler</span>
+              <span class="pill">7 个模块 · 1 个交互实验</span>
+            </div>
+            <h1>L4 框架与编译</h1>
+            <p class="hero-lead">
+              算法工程师用 Python 写模型，GPU 只认机器指令。中间这道鸿沟由<strong>深度学习框架</strong>和 <strong>AI 编译器</strong>填平：
+              框架负责“好写”（动态图、自动求导、丰富 API），编译器负责“跑得快”（图捕获、算子融合、代码生成）。
+              现代趋势是二者融合——<strong>像 Eager 一样写，像编译一样跑</strong>。
+            </p>
+          </header>
+
+          <section class="chapter-section" id="why-framework">
+            <div class="section-header">
+              <div class="section-kicker">Section 4.1 · Role of Frameworks</div>
+              <h2>框架在做什么？</h2>
+            </div>
+            <div class="topic-block">
+              <ol>
+                <li><strong>张量抽象</strong>：统一 CPU / GPU / NPU 上的多维数组表示与内存管理。</li>
+                <li><strong>自动求导</strong>：记录前向计算图，自动生成反向传播，算法工程师无需手推梯度。</li>
+                <li><strong>算子分发</strong>：同一个 <code>add</code> 根据设备、数据类型分发到不同的 Kernel 实现（L3）。</li>
+                <li><strong>模块化 API</strong>：<code>nn.Module</code>、优化器、DataLoader 等积木。</li>
+                <li><strong>分布式原语</strong>：封装 NCCL，提供 DDP、FSDP、DTensor 等并行抽象。</li>
+                <li><strong>编译优化</strong>：把 Python 代码捕获成图，做融合与代码生成。</li>
+              </ol>
+              <div class="table-wrap">
+                <table>
+                  <thead><tr><th>范式</th><th>代表</th><th>优点</th><th>缺点</th></tr></thead>
+                  <tbody>
+                    <tr><td><strong>动态图 Eager</strong></td><td>PyTorch 默认</td><td>逐行执行，调试方便，Python 控制流自由</td><td>逐算子发射，无法跨算子优化，Launch 开销大</td></tr>
+                    <tr><td><strong>静态图 Graph</strong></td><td>TF1、早期 MindSpore</td><td>全图可见，可深度优化与部署</td><td>写法别扭，调试困难</td></tr>
+                    <tr><td><strong>函数式 + JIT</strong></td><td>JAX</td><td>纯函数天然可追踪、可变换（grad/vmap/pjit）</td><td>需要函数式思维，状态管理不直观</td></tr>
+                    <tr><td><strong>Eager + 按需编译</strong></td><td>PyTorch 2 <code>torch.compile</code></td><td>兼顾易用与性能</td><td>动态 Shape、图断点仍需小心</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </section>
+
+          <section class="chapter-section" id="pytorch">
+            <div class="section-header">
+              <div class="section-kicker">Section 4.2 · PyTorch Internals</div>
+              <h2>PyTorch 内部机制：一次 <code>a + b</code> 发生了什么？</h2>
+            </div>
+            <div class="diagram-card">
+              <svg viewBox="0 0 840 120" width="100%" role="img" aria-label="PyTorch 调用链">
+                <defs><marker id="arr4" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#1f6b58" /></marker></defs>
+                <g font-size="11.5" text-anchor="middle" font-weight="700">
+                  <rect x="10" y="30" width="120" height="56" rx="8" fill="var(--surface)" stroke="var(--line-strong)" /><text x="70" y="54" fill="var(--ink)">Python API</text><text x="70" y="72" fill="var(--muted)" font-weight="400">torch.add(a,b)</text>
+                  <line x1="130" y1="58" x2="150" y2="58" stroke="#1f6b58" stroke-width="1.6" marker-end="url(#arr4)" />
+                  <rect x="152" y="30" width="150" height="56" rx="8" fill="var(--accent-soft)" stroke="var(--accent)" /><text x="227" y="54" fill="var(--accent-deep)">Dispatcher</text><text x="227" y="72" fill="var(--ink-soft)" font-weight="400">按 DispatchKey 分发</text>
+                  <line x1="302" y1="58" x2="322" y2="58" stroke="#1f6b58" stroke-width="1.6" marker-end="url(#arr4)" />
+                  <rect x="324" y="30" width="150" height="56" rx="8" fill="var(--surface)" stroke="var(--line-strong)" /><text x="399" y="54" fill="var(--ink)">Autograd 层</text><text x="399" y="72" fill="var(--muted)" font-weight="400">记录反向图节点</text>
+                  <line x1="474" y1="58" x2="494" y2="58" stroke="#1f6b58" stroke-width="1.6" marker-end="url(#arr4)" />
+                  <rect x="496" y="30" width="150" height="56" rx="8" fill="var(--surface)" stroke="var(--line-strong)" /><text x="571" y="54" fill="var(--ink)">ATen 算子</text><text x="571" y="72" fill="var(--muted)" font-weight="400">CUDA / CPU 后端</text>
+                  <line x1="646" y1="58" x2="666" y2="58" stroke="#1f6b58" stroke-width="1.6" marker-end="url(#arr4)" />
+                  <rect x="668" y="30" width="160" height="56" rx="8" fill="var(--warm-soft)" stroke="var(--warm)" /><text x="748" y="54" fill="var(--warm)">CUDA Kernel</text><text x="748" y="72" fill="var(--ink-soft)" font-weight="400">异步提交到 Stream</text>
+                </g>
+              </svg>
+              <div class="diagram-caption">图 L4-1：PyTorch Eager 模式下单个算子的调用链</div>
+            </div>
+            <div class="topic-block">
+              <ul>
+                <li><strong>Dispatcher</strong>：PyTorch 的“总调度台”。每个张量携带一组 DispatchKey（如 Autograd、CUDA、AutocastCUDA），调用会依次穿过对应层，最终落到具体实现。自定义算子、量化、FSDP 都通过它插入逻辑。</li>
+                <li><strong>Autograd</strong>：前向时为每个操作创建一个 <code>grad_fn</code> 节点，构成反向图；<code>backward()</code> 时按拓扑逆序执行。这也是为什么前向要保存激活值——反向需要它们。</li>
+                <li><strong>异步执行</strong>：Kernel 提交到 Stream 后 Python 立即返回，只有 <code>.item()</code>、<code>.cpu()</code>、<code>print</code> 等操作才会强制同步。<strong>训练循环中频繁调用 <code>loss.item()</code> 会打断流水线</strong>。</li>
+              </ul>
+            </div>
+          </section>
+
+          <section class="chapter-section" id="torch-compile">
+            <div class="section-header">
+              <div class="section-kicker">Section 4.3 · torch.compile</div>
+              <h2>torch.compile 三件套：Dynamo → AOTAutograd → Inductor</h2>
+            </div>
+            <div class="topic-block">
+              <ul>
+                <li><strong>TorchDynamo（图捕获）</strong>：在 Python 字节码层面拦截执行，把张量操作提取成 FX Graph。遇到无法追踪的代码（如打印、调用第三方库、数据相关的控制流）就会产生 <strong>Graph Break（图断点）</strong>，断点处回退到 Eager 执行。</li>
+                <li><strong>AOTAutograd（前反向联合）</strong>：提前追踪出反向图，使前向与反向都能被编译优化，并决定哪些激活保存、哪些重计算。</li>
+                <li><strong>TorchInductor（代码生成）</strong>：把图降级为循环级 IR，做算子融合与调度，最终为 GPU 生成 <strong>Triton Kernel</strong>、为 CPU 生成 C++/OpenMP 代码；矩阵乘可选择调用 cuBLAS 或自动调优的 Triton 模板。</li>
+                <li><strong>Guard 与重编译</strong>：编译结果绑定一组“守卫条件”（形状、dtype、设备等），条件变化就要重新编译。动态 Shape 场景可用 <code>dynamic=True</code> 或 <code>mark_dynamic</code> 避免反复重编译。</li>
+              </ul>
+              <pre class="cmd">model = MyTransformer().cuda()
+<span class="c"># mode 可选: "default" / "reduce-overhead"(启用 CUDA Graph) / "max-autotune"(自动调优)</span>
+compiled = torch.compile(model, mode="max-autotune")
+
+<span class="c"># 排查图断点</span>
+TORCH_LOGS="graph_breaks,recompiles" python train.py</pre>
+            </div>
+          </section>
+
+          <section class="chapter-section" id="graph-opt">
+            <div class="section-header">
+              <div class="section-kicker">Section 4.4 · Graph Optimizations</div>
+              <h2>图优化技术：编译器到底优化了什么？</h2>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>优化</th><th>做法</th><th>收益</th></tr></thead>
+                <tbody>
+                  <tr><td><strong>算子融合</strong></td><td>逐元素、规约算子合并为单 Kernel；GEMM 后接 Bias/激活融合为 Epilogue</td><td>减少 HBM 读写与 Kernel 数量</td></tr>
+                  <tr><td><strong>常量折叠</strong></td><td>编译期就算好与输入无关的部分</td><td>减少运行时计算</td></tr>
+                  <tr><td><strong>公共子表达式消除</strong></td><td>相同计算只做一次</td><td>减少冗余</td></tr>
+                  <tr><td><strong>布局变换</strong></td><td>选择 Tensor Core 友好的内存布局（如 NHWC、对齐到 16/64）</td><td>提升 GEMM/卷积效率</td></tr>
+                  <tr><td><strong>内存规划</strong></td><td>分析张量生命周期，复用缓冲区，原地操作</td><td>降低峰值显存</td></tr>
+                  <tr><td><strong>自动调优</strong></td><td>对 Tile 大小、Warp 数等参数实测选优</td><td>针对具体硬件与形状逼近最优</td></tr>
+                </tbody>
+              </table>
+            </div>
+            <div class="lab-card">
+              <div class="lab-head"><span class="lab-title">🧪 交互实验：算子融合对 HBM 访存量的影响</span><span class="lab-badge">融合直觉</span></div>
+              <p style="font-size:13.5px;margin-bottom:10px;">以一串逐元素操作 <code>y = dropout(gelu(x + bias)) + residual</code> 为例，张量形状 <code>[B, T, d]</code>，BF16。</p>
+              <div class="lab-controls">
+                <div class="control-item"><label><span>Tokens (B×T)</span><span id="fu-t-val">8,192</span></label><input type="range" id="fu-t" min="1024" max="65536" step="1024" value="8192" /></div>
+                <div class="control-item">
+                  <label><span>隐藏维度 d</span></label>
+                  <select id="fu-d"><option value="4096" selected>4096</option><option value="8192">8192</option><option value="14336">14336 (FFN 中间层)</option></select>
+                </div>
+                <div class="control-item"><label><span>显存带宽 (TB/s)</span><span id="fu-bw-val">3.35</span></label><input type="range" id="fu-bw" min="1" max="8" step="0.05" value="3.35" /></div>
+              </div>
+              <div class="lab-metrics">
+                <div class="metric-box"><div class="metric-label">不融合（4 个 Kernel）HBM 读写</div><div class="metric-val" id="fu-unfused">-</div><div class="metric-sub" id="fu-unfused-t">-</div></div>
+                <div class="metric-box"><div class="metric-label">融合（1 个 Kernel）HBM 读写</div><div class="metric-val" id="fu-fused">-</div><div class="metric-sub" id="fu-fused-t">-</div></div>
+                <div class="metric-box"><div class="metric-label">加速比</div><div class="metric-val" id="fu-speed">-</div></div>
+              </div>
+            </div>
+          </section>
+
+          <section class="chapter-section" id="compilers">
+            <div class="section-header">
+              <div class="section-kicker">Section 4.5 · AI Compiler Ecosystem</div>
+              <h2>AI 编译器生态</h2>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>名称</th><th>定位</th><th>特点</th></tr></thead>
+                <tbody>
+                  <tr><td><strong>XLA / OpenXLA</strong></td><td>JAX、TPU 的核心编译器</td><td>以 HLO/StableHLO 为中间表示，全图编译，擅长大规模 SPMD 自动切分</td></tr>
+                  <tr><td><strong>TensorRT / TensorRT-LLM</strong></td><td>NVIDIA 推理优化编译器</td><td>层融合、精度校准（FP8/INT8/FP4）、Kernel 自动选择，推理延迟极致</td></tr>
+                  <tr><td><strong>TVM / Apache TVM</strong></td><td>开源端到端编译栈</td><td>算子自动调度搜索，面向多种硬件后端（含端侧）</td></tr>
+                  <tr><td><strong>MLIR</strong></td><td>多层级 IR 编译基础设施</td><td>Triton、IREE、众多国产芯片编译器的底座，便于逐层降级</td></tr>
+                  <tr><td><strong>ONNX / ONNX Runtime</strong></td><td>模型交换格式与跨平台推理运行时</td><td>框架无关，部署生态广</td></tr>
+                  <tr><td><strong>国产框架</strong></td><td>MindSpore（昇腾）、PaddlePaddle（飞桨）</td><td>与国产硬件深度协同，动静统一</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </section>
+
+          <section class="chapter-section" id="dist-frameworks">
+            <div class="section-header">
+              <div class="section-kicker">Section 4.6 · Distributed Frameworks</div>
+              <h2>分布式训练框架</h2>
+            </div>
+            <div class="topic-block">
+              <ul>
+                <li><strong>PyTorch 原生</strong>：DDP（数据并行）、FSDP / FSDP2（全分片数据并行，基于 DTensor）、DeviceMesh 与 DTensor（声明式切分张量）、Pipelining API。</li>
+                <li><strong>Megatron-Core</strong>：NVIDIA 维护，提供 TP / PP / CP / EP 等高效实现与融合算子，千亿级预训练首选底座。</li>
+                <li><strong>DeepSpeed</strong>：ZeRO 1/2/3、Offload、推理优化，以易用著称。</li>
+                <li><strong>JAX 生态</strong>：<code>jit</code> + <code>shard_map</code> / 分片注解，由 XLA 自动插入通信（GSPMD）。</li>
+                <li><strong>TorchTitan 等</strong>：基于 PyTorch 原生组件的参考实现，展示 FSDP2 + TP + PP + torch.compile 的组合用法。</li>
+              </ul>
+              <div class="callout">
+                <div class="callout-title">💡 框架层 vs 系统层的边界</div>
+                <p>L4 提供“并行原语与切分抽象”（怎么切一个张量、怎么发起一次通信）；L5 决定“用什么组合策略训练一个具体模型”（TP 几路、PP 几段、如何容错）。</p>
+              </div>
+            </div>
+          </section>
+
+          <section class="chapter-section" id="precision">
+            <div class="section-header">
+              <div class="section-kicker">Section 4.7 · Mixed Precision</div>
+              <h2>混合精度与数值稳定</h2>
+            </div>
+            <div class="topic-block">
+              <ul>
+                <li><strong>AMP 自动混合精度</strong>：<code>torch.autocast</code> 让矩阵乘等对精度不敏感的算子跑 BF16/FP16，而 Softmax、LayerNorm、Loss 等敏感算子保持 FP32。</li>
+                <li><strong>FP16 需要 Loss Scaling</strong>：FP16 动态范围小，梯度容易下溢为 0，需先把 Loss 放大再反向；BF16 指数位与 FP32 相同，通常无需此步骤。</li>
+                <li><strong>FP8 训练</strong>：借助 Transformer Engine 等库，对每个张量（或每个分块）维护缩放因子，在 Hopper/Blackwell 上将 GEMM 吞吐翻倍。</li>
+                <li><strong>确定性</strong>：部分原子加操作导致结果不可复现，可通过 <code>torch.use_deterministic_algorithms(True)</code> 换取可复现性（会损失性能）。</li>
+              </ul>
+            </div>
+          </section>
+
+          <footer class="chapter-footer">
+            <div><strong>L4 完 · 框架与编译</strong><div style="font-size:13px;color:var(--muted);">下一层：把框架能力组装成完整的训练与推理系统</div></div>
+            <div style="display:flex;gap:10px;flex-wrap:wrap;">
+              <a class="btn-ghost" href="../L3-kernel-runtime-comm/index.html">← 上一层：L3 算子、运行时与通信</a>
+              <a class="btn-primary" href="../L5-systems/index.html">下一层：L5 训练与推理系统 →</a>
+            </div>
+          </footer>
+        </article>
+      </main>
+    </div>
+
+    <script src="../../../static/handbook.js"></script>
+    <script>
+      (() => {
+        const t = document.getElementById("fu-t"), d = document.getElementById("fu-d"), bw = document.getElementById("fu-bw");
+        function update() {
+          const T = +t.value, D = +d.value, B = +bw.value;
+          document.getElementById("fu-t-val").textContent = T.toLocaleString();
+          document.getElementById("fu-bw-val").textContent = B.toFixed(2);
+          const tensor = T * D * 2; // bytes
+          // unfused: add(read x,bias,write)=2, gelu(r,w)=2, dropout(r,w)=2, add residual(r x2,w)=3 => 9 tensors
+          const unfused = 9 * tensor;
+          // fused: read x, residual, write y => 3
+          const fused = 3 * tensor;
+          const fmt = (b) => (b / 1e9).toFixed(2) + " GB";
+          const tm = (b) => ((b / (B * 1e12)) * 1e6).toFixed(0) + " μs";
+          document.getElementById("fu-unfused").textContent = fmt(unfused);
+          document.getElementById("fu-unfused-t").textContent = "理论耗时 " + tm(unfused) + "（另加 4 次 Launch）";
+          document.getElementById("fu-fused").textContent = fmt(fused);
+          document.getElementById("fu-fused-t").textContent = "理论耗时 " + tm(fused);
+          document.getElementById("fu-speed").textContent = (unfused / fused).toFixed(1) + "×";
+        }
+        [t, bw].forEach((e) => e.addEventListener("input", update)); d.addEventListener("change", update); update();
+      })();
+    </script>
+  </body>
+</html>

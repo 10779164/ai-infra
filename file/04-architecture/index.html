@@ -1,0 +1,535 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      name="description"
+      content="第四章：模型架构——深度拆解 Transformer 模型家族、MHA/MQA/GQA/MLA 注意力演进、RoPE 与长度外推、RMSNorm、SwiGLU、Sparse MoE 与 DeepSeek-V3 路由、Mamba/线性注意力混合、长上下文设计、多模态结构、工程细节与参数预算公式。"
+    />
+    <title>第四章：模型架构 | AI 大模型与 Infra 手册</title>
+    <link rel="stylesheet" href="../../static/handbook.css" />
+  </head>
+  <body>
+    <div class="reading-progress" aria-hidden="true">
+      <div class="reading-progress-bar" id="reading-progress-bar"></div>
+    </div>
+
+    <div class="mobile-bar">
+      <button class="btn-ghost" id="mobile-menu-btn" type="button">☰ 目录</button>
+      <strong>04 · 模型架构</strong>
+      <a class="btn-ghost" href="../index.html">总目录</a>
+    </div>
+
+    <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+
+    <div class="doc-shell">
+      <aside class="sidebar" id="sidebar" aria-label="章节目录">
+        <div class="sidebar-head">
+          <span class="chapter-badge">CHAPTER 04</span>
+          <h2 class="sidebar-title">模型架构</h2>
+          <p class="sidebar-sub">从标准 Transformer 到现代高吞吐 LLM（GQA / MLA / RoPE / MoE）</p>
+        </div>
+
+        <div class="sidebar-search">
+          <input id="toc-filter" type="search" placeholder="筛选本章节小节..." aria-label="筛选本章节小节" />
+        </div>
+
+        <nav class="toc-nav">
+          <div class="toc-group"><a class="toc-link active" href="#model-families"><span class="toc-num">4.1</span><span>模型家族</span></a></div>
+          <div class="toc-group"><a class="toc-link" href="#attention-variants"><span class="toc-num">4.2</span><span>注意力机制演进</span></a></div>
+          <div class="toc-group"><a class="toc-link" href="#pos-encoding"><span class="toc-num">4.3</span><span>位置编码与 RoPE</span></a></div>
+          <div class="toc-group"><a class="toc-link" href="#norm-residual"><span class="toc-num">4.4</span><span>归一化与残差</span></a></div>
+          <div class="toc-group"><a class="toc-link" href="#ffn-act"><span class="toc-num">4.5</span><span>前馈网络与 SwiGLU</span></a></div>
+          <div class="toc-group"><a class="toc-link" href="#moe"><span class="toc-num">4.6</span><span>MoE 混合专家</span></a></div>
+          <div class="toc-group"><a class="toc-link" href="#efficient-seq"><span class="toc-num">4.7</span><span>高效序列架构</span></a></div>
+          <div class="toc-group"><a class="toc-link" href="#long-ctx"><span class="toc-num">4.8</span><span>长上下文设计</span></a></div>
+          <div class="toc-group"><a class="toc-link" href="#multimodal-arch"><span class="toc-num">4.9</span><span>多模态结构</span></a></div>
+          <div class="toc-group"><a class="toc-link" href="#modern-details"><span class="toc-num">4.10</span><span>现代结构工程细节</span></a></div>
+          <div class="toc-group"><a class="toc-link" href="#param-budget"><span class="toc-num">4.11</span><span>输出与参数预算</span></a></div>
+        </nav>
+
+        <div class="sidebar-foot">
+          <a class="btn-ghost" href="../index.html">← 章节目录</a>
+          <a class="btn-ghost" href="../../llm-lifecycle-mindmap.html">知识图谱</a>
+          <button class="btn-ghost" id="theme-toggle" type="button">☾ 深色模式</button>
+        </div>
+      </aside>
+
+      <main class="main-wrap">
+        <article class="doc-article">
+          <header class="hero-card">
+            <div class="hero-meta">
+              <span class="pill pill-accent">第 04 章 · Architecture</span>
+              <span class="pill">11 大模块 · 110+ 知识点 · 1 个交互实验</span>
+              <span class="pill">对标现代 LLM 架构（LLaMA / Qwen / DeepSeek）</span>
+            </div>
+            <h1>第四章：模型架构</h1>
+            <p class="hero-lead">
+              自 2017 年 Transformer 诞生以来，大模型的宏观骨架并没有变，但每一个组件都经历了面向 <strong>训练稳定性</strong> 与 <strong>推理显存/带宽极限</strong> 的深度手术：注意力从 MHA 一路压到 GQA/MLA，位置编码换成 RoPE 并靠 YaRN 把窗口拉到 1M，FFN 换成 SwiGLU 再由 MoE 稀疏激活膨胀到万亿参数，归一化简化为 RMSNorm，长序列开始尝试 Mamba/线性注意力混合。本章讲清现代开源大模型（LLaMA / Qwen / DeepSeek / Kimi）<strong>为什么长成今天这样</strong>——每一个改动背后，几乎都能算出一笔显存或带宽的账。
+            </p>
+            <div class="hero-grid">
+              <div class="hero-stat">
+                <strong>核心公式</strong>
+                <span>Attention(Q,K,V) = softmax(QKᵀ/√d_k)·V；KV Cache = 2·L·n_kv·d_head·seq·bytes</span>
+              </div>
+              <div class="hero-stat">
+                <strong>参数骨架</strong>
+                <span>每层 ≈ 4d²(注意力) + 3dd<sub>ff</sub>(SwiGLU) ≈ 12d²，FFN 占约 2/3 参数</span>
+              </div>
+              <div class="hero-stat">
+                <strong>演进主线</strong>
+                <span>一切为了：同等算力下更稳的训练 + 同等显存下更高的推理吞吐</span>
+              </div>
+              <div class="hero-stat">
+                <strong>2025+ 关键词</strong>
+                <span>MLA · 无辅助损失 MoE · 混合线性注意力 · 原生稀疏注意力 · 多模态统一</span>
+              </div>
+            </div>
+          </header>
+
+          <!-- 4.1 模型家族 -->
+          <section class="chapter-section" id="model-families">
+            <div class="section-header">
+              <div class="section-kicker">Section 4.1 · Model Families</div>
+              <h2>模型家族：不同输入输出约束对应不同结构</h2>
+              <p class="section-desc">Transformer 原始论文（2017）是 Encoder-Decoder 用于翻译；此后七年分出几条路线，最终 Decoder-only 统一了生成式大模型。</p>
+            </div>
+            <div class="topic-block">
+              <div class="table-wrap">
+                <table>
+                  <thead><tr><th>家族</th><th>注意力方向</th><th>适合任务</th><th>代表</th><th>推理特点</th></tr></thead>
+                  <tbody>
+                    <tr><td><strong>Encoder-only</strong></td><td>双向</td><td>分类、NER、检索 Embedding、Rerank</td><td>BERT、RoBERTa、DeBERTa</td><td>非自回归、一次前向；不能开放式生成</td></tr>
+                    <tr><td><strong>Decoder-only</strong></td><td>因果单向（Causal Mask）</td><td>生成、对话、代码、一切通用任务</td><td>GPT 系列、LLaMA、Qwen、DeepSeek</td><td>KV Cache 完美复用；串行 Decode</td></tr>
+                    <tr><td><strong>Encoder-Decoder</strong></td><td>编码双向 + 解码因果 + Cross-Attn</td><td>翻译、语音转写、摘要</td><td>T5、mT5、Whisper、BART</td><td>两段式；Cross-Attn 需缓存编码器状态</td></tr>
+                    <tr><td><strong>Prefix-LM / Hybrid</strong></td><td>前缀双向 + 生成因果 / Attention 与 SSM 混排</td><td>理解增强、超长上下文低显存</td><td>GLM-130B、Jamba、Qwen3-Next</td><td>前缀掩码不纯；Hybrid 省 KV 但要适配器</td></tr>
+                    <tr><td><strong>Tool / 多模态统一</strong></td><td>同 Decoder-only + 编码器/工具接口</td><td>Agent、VLM、Omni 全模态</td><td>Qwen2.5-VL / VL-MoE、GPT-4o 类</td><td>视觉/音频 Token 挤占上下文与 KV</td></tr>
+                  </tbody>
+                </table>
+              </div>
+              <p>
+                <strong>为什么 Decoder-only 赢了？</strong>三点实际理由：① 训练目标（next-token）与所有任务形式统一——分类、抽取、翻译都能重写成“生成目标字符串”，一个模型一个接口；② 推理工程简单优雅——因果结构让 KV Cache 线性追加，Prefix Cache、连续批处理等优化天然适配；③ 扩展性最好（Scaling Laws 经验最充分），GPT-3 之后几乎所有大投入都押在这一路线上。Hybrid 路线（把 Mamba/线性注意力层与全注意力层混排，如 2024 年的 Jamba、2025 年的 Qwen3-Next 以 3:1 比例混排 Gated DeltaNet 与 Gated Attention）是 2024-2025 年最受关注的新分支，主打超长上下文的低显存与高吞吐。
+              </p>
+            </div>
+          </section>
+
+          <!-- 4.2 注意力机制 -->
+          <section class="chapter-section" id="attention-variants">
+            <div class="section-header">
+              <div class="section-kicker">Section 4.2 · Attention Variants</div>
+              <h2>注意力机制演进：一场围绕 KV Cache 显存带宽的革命</h2>
+              <p class="section-desc">
+                在 AI Infra 视角下，MHA → MQA → GQA → MLA 的演进主线非常明确：<strong>为了在不掉智商的前提下，疯狂压缩推理时的 KV Cache 显存占用与 HBM 搬运量。</strong>
+              </p>
+            </div>
+            <div class="topic-block">
+              <div class="formula-box">
+                <div class="formula-main">Attention(Q, K, V) = softmax(Q Kᵀ / √d<sub>k</sub>) · V</div>
+                <div class="formula-note">
+                  多头注意力把 <code>d_model</code> 切成 <code>n_heads</code> 个 <code>d_head</code> 子空间分别做注意力再拼接。√d_k 缩放防止点积随维度增大导致 softmax 饱和（详见第 00 章 Transformer 专题）。<strong>K、V 就是推理时被缓存在显存里的 KV Cache</strong>；Q 只算当前步，不需要缓存——这就是 GQA/MLA 只压缩 K/V 而不动 Q 的原因。
+                </div>
+              </div>
+            </div>
+
+            <div class="diagram-card">
+              <svg viewBox="0 0 840 175" width="100%" role="img" aria-label="MHA MQA GQA MLA 对比图">
+                <g font-size="12" text-anchor="middle">
+                  <rect x="12" y="18" width="188" height="138" rx="10" fill="var(--surface)" stroke="var(--line-strong)" />
+                  <text x="106" y="44" font-weight="700" fill="var(--ink)">MHA (多头注意力)</text>
+                  <text x="106" y="68" fill="var(--muted)">8 个 Q 头 ↔ 8 组 KV 头</text>
+                  <text x="106" y="92" fill="var(--warm)" font-weight="600">KV Cache 体积: 100%</text>
+                  <text x="106" y="116" font-size="11" fill="var(--muted)">代表: GPT-3 / LLaMA-1</text>
+                  <text x="106" y="136" font-size="11" fill="var(--muted)">长文本推理显存易爆炸</text>
+
+                  <rect x="220" y="18" width="188" height="138" rx="10" fill="var(--surface)" stroke="var(--line-strong)" />
+                  <text x="314" y="44" font-weight="700" fill="var(--ink)">MQA (多查询注意力)</text>
+                  <text x="314" y="68" fill="var(--muted)">8 个 Q 头共享 1 组 KV 头</text>
+                  <text x="314" y="92" fill="var(--accent)" font-weight="600">KV Cache 体积: 12.5%</text>
+                  <text x="314" y="116" font-size="11" fill="var(--muted)">代表: PaLM / Falcon</text>
+                  <text x="314" y="136" font-size="11" fill="var(--muted)">省显存但训练稳定性略降</text>
+
+                  <rect x="428" y="18" width="188" height="138" rx="10" fill="var(--accent-soft)" stroke="var(--accent)" />
+                  <text x="522" y="44" font-weight="700" fill="var(--accent-deep)">GQA (分组查询注意力)</text>
+                  <text x="522" y="68" fill="var(--ink-soft)">8 个 Q 头分 2~4 组共享 KV</text>
+                  <text x="522" y="92" fill="var(--accent)" font-weight="600">KV Cache 体积: 12.5%~25%</text>
+                  <text x="522" y="116" font-size="11" fill="var(--ink-soft)">代表: LLaMA-3 / Qwen2.5</text>
+                  <text x="522" y="136" font-size="11" fill="var(--ink-soft)">当前工业界黄金甜点</text>
+
+                  <rect x="636" y="18" width="192" height="138" rx="10" fill="var(--warm-soft)" stroke="var(--warm)" />
+                  <text x="732" y="44" font-weight="700" fill="var(--warm)">MLA (多头潜在注意力)</text>
+                  <text x="732" y="68" fill="var(--ink-soft)">KV 联合低秩压缩进隐向量 c_KV</text>
+                  <text x="732" y="92" fill="var(--warm)" font-weight="600">KV Cache 体积: ~5%~10%</text>
+                  <text x="732" y="116" font-size="11" fill="var(--ink-soft)">代表: DeepSeek-V2 / V3</text>
+                  <text x="732" y="136" font-size="11" fill="var(--ink-soft)">矩阵吸收，兼顾低显存与高精度</text>
+                </g>
+              </svg>
+              <div class="diagram-caption">图 4-1：从 MHA 到 MQA / GQA 再到 DeepSeek MLA 的注意力机制显存压缩演进</div>
+            </div>
+
+            <div class="topic-block">
+              <div class="formula-box">
+                <div class="formula-main">KV Cache (Bytes) = 2 (K,V) × L<sub>layers</sub> × n<sub>kv_heads</sub> × d<sub>head</sub> × seq_len × batch × bytes_per_elem</div>
+                <div class="formula-note">
+                  以 Llama-3-8B（32 层、8 个 KV 头、head_dim 128、BF16）为例：每 Token 约 <strong>128 KB</strong>，128K 上下文的单条会话就要 <strong>16 GB</strong>——和整个模型权重一样大。读一遍这个公式就会明白：<strong>n_kv_heads 是唯一能“少一个数量级”压 KV 的旋钮</strong>，这就是 GQA/MLA 存在的全部理由。
+                </div>
+              </div>
+              <ul>
+                <li><strong>MHA → MQA → GQA</strong>：MQA 让所有 Q 头共享 1 组 KV 头，KV 直接压到 1/n_heads（如 12.5%），但会损失表达能力且训练不稳定；GQA 取折中——把 Q 头分组共享 KV（Llama-2 70B、Llama-3 全系、Qwen2.5 全系都是 GQA），能在几乎不掉点的前提下把 KV 压到 1/4~1/8，是 2024 年后的行业默认。</li>
+                <li><strong>MLA（多头潜在注意力，DeepSeek-V2/V3）</strong>：把每个 Token 的 K/V 先用低秩矩阵联合压缩成一个 <code>d_c = 512</code> 的潜在向量再加 64 维 RoPE（合计 576 维/层），推理时只缓存这个潜在向量（KV 压缩约 93%，比 GQA 还小）；计算时再解压回多头的 K/V（或利用矩阵吸收把解压融进矩阵乘，避免显存爆炸）。代价是训练/推理 kernel 更复杂——DeepSeek 用定制实现换来了“671B 模型 128K 上下文单卡装得下”的工程奇迹。</li>
+                <li><strong>Local / Sliding Window Attention (SWA) &amp; Sparse / Global+Local</strong>：如 Mistral 每层只看最近 4096 个词，靠层数堆叠传递远距离信息；Gemma-2 交替使用局部滑动窗口和全局注意力——每层 O(L) 而非 O(L²)，KV 也只需要存窗口内的部分。</li>
+                <li><strong>Linear Attention 与 Cross-Attention</strong>：线性注意力利用核函数分解把 <code>O(L²)</code> 降为 <code>O(L)</code>；Cross-Attention 用于编码器-解码器或多模态特征注入（Q 来自解码器，K/V 来自编码器）——它本身不产生额外 KV 缓存增长。</li>
+                <li><strong>Attention Sink（注意力汇点）</strong>：研究发现模型会把大量注意力权重固定倾泻在最开头的几个 Token（如 <code>&lt;BOS&gt;</code>）上作为“垃圾桶”，因此流式长窗口推理时必须永远保留开头 4 个 Sink Token，不能滑出窗口（StreamingLLM 的核心技巧）。后面出现的“注意力汇聚”算子优化（FlashAttention 内部的 online softmax 分块）是另一个层面，别混淆。</li>
+              </ul>
+
+              <!-- Interactive Lab: KV Cache Size Calculator -->
+              <div class="lab-card" id="lab-kv">
+                <div class="lab-head">
+                  <span class="lab-title">🧪 交互实验：MHA vs GQA vs MLA 的 KV Cache 显存对比</span>
+                  <span class="lab-badge">AI-Infra-Handbook 核心算账</span>
+                </div>
+                <div class="formula-box" style="margin-top:0;">
+                  <div class="formula-main">KV Cache (Bytes) = 2 × L_layers × n_kv_heads × d_head × seq_len × batch × bytes_per_elem</div>
+                </div>
+                <div class="lab-controls">
+                  <div class="control-item">
+                    <label><span>序列长度 (Seq Len)</span><span id="kv-seq-val">32,768</span></label>
+                    <input type="range" id="kv-seq-slider" min="4096" max="131072" step="4096" value="32768" />
+                  </div>
+                  <div class="control-item">
+                    <label><span>并发 Batch Size</span><span id="kv-bs-val">16</span></label>
+                    <input type="range" id="kv-bs-slider" min="1" max="64" step="1" value="16" />
+                  </div>
+                </div>
+                <div class="lab-metrics">
+                  <div class="metric-box">
+                    <div class="metric-label">MHA (64层, 64 KV头, FP16)</div>
+                    <div class="metric-val" id="kv-mha">-</div>
+                    <div class="metric-sub">单卡 80GB H100 直接 OOM</div>
+                  </div>
+                  <div class="metric-box">
+                    <div class="metric-label">GQA (64层, 8 KV头, 1/8)</div>
+                    <div class="metric-val" id="kv-gqa">-</div>
+                    <div class="metric-sub">LLaMA-3 70B 同款配比</div>
+                  </div>
+                  <div class="metric-box">
+                    <div class="metric-label">MLA (低秩压缩 d_c=512+64)</div>
+                    <div class="metric-val" id="kv-mla">-</div>
+                    <div class="metric-sub">DeepSeek 级别极致压缩</div>
+                  </div>
+                </div>
+                <div class="metric-sub" id="kv-lab-note" style="margin-top: 10px;"></div>
+              </div>
+            </div>
+          </section>
+
+          <!-- 4.3 位置编码 -->
+          <section class="chapter-section" id="pos-encoding">
+            <div class="section-header">
+              <div class="section-kicker">Section 4.3 · Positional Encoding</div>
+              <h2>位置编码与 RoPE：为注意力注入顺序感</h2>
+              <p class="section-desc">Self-Attention 本身是个“词袋（Bag-of-Words）”，把句子打乱顺序算出来的结果一模一样，必须靠位置编码区分先后。</p>
+            </div>
+            <div class="topic-block">
+              <ul>
+                <li><strong>Absolute &amp; Sinusoidal Encoding</strong>：原始 Transformer 用正弦/余弦绝对位置向量直接加在 Embedding 上（每个维度是一组不同频率的正弦波），外推能力较弱；后续可学习绝对位置表（GPT-2）更是被最大长度硬卡死。</li>
+                <li>
+                  <strong>RoPE（旋转位置编码，Rotary Position Embedding）</strong>：现代大模型标配（LLaMA、Qwen、DeepSeek、Gemma 全用）。它的天才之处在于：<strong>不往向量里“加”位置，而是把 Query 和 Key 向量在二维复平面上旋转 <code>m·θ</code> 角度</strong>（把 d 维两两配对成 d/2 个平面）：
+                  <div class="formula-box">
+                    <div class="formula-main">q<sub>m</sub><sup>⊤</sup> k<sub>n</sub> = R(mθ)ᵀ q · R(nθ) k = qᵀ R(m−n) k &nbsp;&nbsp;（内积只依赖相对距离 m−n）</div>
+                    <div class="formula-note">
+                      旋转把绝对位置编码变成了相对位置编码，还自带一种“随距离衰减”的归纳偏置。RoPE 每层只对 Q/K 做逐元素乘法（极便宜），V 不旋转；因为是对 Q/K 做的，序列里“第几个位置”的知识不会污染 Token Embedding 本身。
+                    </div>
+                  </div>
+                </li>
+                <li><strong>ALiBi &amp; Relative Position Bias &amp; NoPE</strong>：ALiBi 在注意力分数上直接减去与距离成正比的惩罚项（不需要学习参数，外推性好，BLOOM 用过）；NoPE 则干脆不加显式位置编码，靠因果掩码本身隐式感知位置（2024 年有小模型实验表明深层因果模型可隐式学位置）。</li>
+                <li><strong>RoPE Base 调整 与 NTK / YaRN 长度外推</strong>：想把 8K 模型扩展到 128K？常见组合拳：① 把 RoPE 的基频 <code>θ_base</code> 从 <code>10,000</code> 调大到 <code>500,000</code>（Llama-3 8B 用 500K）甚至 <code>1,000,000</code>（ABF，Adjusted Base Frequency）；② <strong>NTK-aware 缩放</strong>（按维度频率做不同插值，而不是整体拉稀）；③ <strong>YaRN</strong>（NTK-by-parts + 注意力温度修正，Qwen2.5、Llama 3.1 长文扩展的实际方案之一）；④ 位置插值（PI）。最后都必须配合<strong>长文继续预训练</strong>把新窗口“喂熟”（见 4.8 节）。</li>
+                <li><strong>部分 RoPE 与多模态 RoPE</strong>：Phi 系列等采用 Partial RoPE（只旋转一部分维度，保留纯内容通道）；Qwen2-VL 的 M-RoPE 把位置拆成时间/高度/宽度三个分量，让图像与视频的二维/三维结构能被位置编码感知。</li>
+              </ul>
+            </div>
+          </section>
+
+          <!-- 4.4 归一化与残差 -->
+          <section class="chapter-section" id="norm-residual">
+            <div class="section-header">
+              <div class="section-kicker">Section 4.4 · Normalization &amp; Residual</div>
+              <h2>归一化与残差：深层网络的稳定器</h2>
+            </div>
+            <div class="topic-block">
+              <ul>
+                <li>
+                  <strong>LayerNorm vs RMSNorm</strong>：LayerNorm 需要算均值和方差两遍（<code>y = (x − μ)/σ · γ + β</code>）；<strong>RMSNorm</strong> 去掉了减均值和偏置项，只按均方根缩放（<code>y = x / RMS(x) · γ</code>），效果几乎无损但<strong>计算量和访存开销减少约 15%~30%</strong>，成为现代 LLM 标配（LLaMA/Qwen/DeepSeek 全系；视觉编码器仍常用 LayerNorm）。
+                </li>
+                <li><strong>Pre-Norm vs Post-Norm vs Sandwich Norm</strong>：早期 Post-Norm 在残差相加后再归一化，深层训练极易梯度爆炸（需要精心预热）；现代全采用 <strong>Pre-Norm</strong>（先 Norm 再进 Attention/FFN，残差通路无阻碍，梯度直通到底）；部分模型（如 Gemma-2）在残差相加后再加一次 Norm（Sandwich Norm）进一步控幅。</li>
+                <li><strong>QK Norm 与 Z-loss</strong>：当模型规模扩大或用 BF16/FP8 训练时，Attention Logits 容易飙升导致 Softmax 熵坍缩（输出退化、训练发散）。对策：在算出 Q 和 K 后立刻做一次 RMSNorm（即 <strong>QK Norm</strong>，Gemma-2、Qwen3、ViT-22B 均采用）；并在 Loss 中加入 <strong>Z-loss</strong>：<code>L<sub>z</sub> = λ · log²(Σ e<sup>z</sup>)</code>——惩罚 logits 配分函数过大（PaLM 首创），能显著减少大规模训练的 Loss Spike。</li>
+                <li><strong>为什么现在都“去 Bias、少 Norm”</strong>：现代 LLM 的线性层几乎全部无 bias；RMSNorm 无偏置项；动机不仅是省参数，更是<strong>让每一步都是干净的矩阵乘，方便算子融合与低精度（FP8）训练</strong>——结构设计越来越服务于硬件。</li>
+              </ul>
+            </div>
+          </section>
+
+          <!-- 4.5 前馈网络与激活 -->
+          <section class="chapter-section" id="ffn-act">
+            <div class="section-header">
+              <div class="section-kicker">Section 4.5 · FFN &amp; Activation</div>
+              <h2>前馈网络与 SwiGLU：承担 2/3 参数的“知识记忆库”</h2>
+            </div>
+            <div class="topic-block">
+              <ul>
+                <li><strong>MLP / FFN 与 GELU / SiLU</strong>：如果说 Attention 是“信息搬运工（词与词之间交流）”，FFN 就是“知识加工厂（对每个 Token 独立做非线性特征变换）”。参数分布上 FFN 通常占全模型的 2/3 左右——很多研究认为<strong>事实知识主要存储在这些前馈矩阵里</strong>。</li>
+                <li><strong>SwiGLU（Swish Gated Linear Unit）</strong>：传统 FFN 有 2 个线性矩阵（升维 4d → 降维 d）；SwiGLU 引入门控机制变成 3 个矩阵：<code>FFN(x) = (SiLU(xW₁) ⊙ xW₃) W₂</code>。为了保持总参数量不变，中间维度通常设为 <code>≈ (8/3)d</code>（并对齐到 128/256 的硬件友好倍数；实际模型中常落在 2.7d~3.5d 之间）。Shazeer（GLU Variants, 2020）对比实验显示 SwiGLU 在同等参数下显著优于普通 FFN+GELU，2024 年后的开源模型（LLaMA/Qwen/DeepSeek）几乎清一色 SwiGLU。</li>
+                <li><strong>GeGLU 与专家级 FFN</strong>：GeGLU 把门控激活换成 GELU（Gemma 系列用）；在 MoE 中，每个专家本质上就是一个独立的 SwiGLU FFN（通常是更“瘦”的小 FFN，见 4.6）。</li>
+                <li><strong>参数账本小算例</strong>：以 Llama-2-7B 式配方（d=4096，L=32，d_ff=11008）为例，每层 FFN 参数 = <code>3 × 4096 × 11008 ≈ 135M</code>，全模型 FFN ≈ 4.3B，占总参数（约 6.7B）的 64%——记住“FFN 是知识大头，MoE 就是把这个大头变成可稀疏激活的仓库”。</li>
+              </ul>
+            </div>
+          </section>
+
+          <!-- 4.6 MoE 混合专家 -->
+          <section class="chapter-section" id="moe">
+            <div class="section-header">
+              <div class="section-kicker">Section 4.6 · Mixture of Experts</div>
+              <h2>MoE 混合专家：通过稀疏激活扩大总参数规模</h2>
+              <p class="section-desc">Dense 模型每个 Token 都要动用 100% 权重；Sparse MoE 让每个 Token 只找 Top-k 个最对口的“专家”算——1.2 节讲过“总参数决定显存、激活参数决定算力”，这里讲它怎么在结构上实现。</p>
+            </div>
+            <div class="topic-block">
+              <div class="formula-box">
+                <div class="formula-main">y = Σ<sub>i ∈ TopK</sub> g<sub>i</sub>(x) · E<sub>i</sub>(x) &nbsp;&nbsp;，&nbsp;&nbsp; g = softmax(TopK(x · W<sub>router</sub>))</div>
+                <div class="formula-note">
+                  路由器（Router）用一个小线性层给当前 Token 与每个专家的匹配度打分，取 top-k 归一化后作为权重，对被选中专家的 FFN 输出做加权求和。未选中的专家<strong>零计算</strong>——这就是“稀疏激活”。所有专家分担同一层的 FFN 职责。
+                </div>
+              </div>
+
+              <div class="diagram-card">
+                <svg viewBox="0 0 840 190" width="100%" role="img" aria-label="MoE 稀疏路由示意图">
+                  <defs>
+                    <marker id="arrow-moe" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                      <path d="M 0 1 L 10 5 L 0 9 z" fill="#64736c" />
+                    </marker>
+                  </defs>
+                  <g font-size="12" text-anchor="middle">
+                    <rect x="12" y="58" width="104" height="56" rx="8" fill="var(--surface)" stroke="var(--line-strong)" />
+                    <text x="64" y="82" font-weight="700" fill="var(--ink)">Token x</text>
+                    <text x="64" y="100" font-size="10.5" fill="var(--muted)">一个隐状态向量</text>
+
+                    <line x1="116" y1="86" x2="142" y2="86" stroke="#64736c" stroke-width="1.5" marker-end="url(#arrow-moe)" />
+
+                    <rect x="146" y="58" width="140" height="56" rx="8" fill="var(--info-soft)" stroke="var(--info)" />
+                    <text x="216" y="80" font-weight="700" fill="var(--info)">Router（门控）</text>
+                    <text x="216" y="98" font-size="10.5" fill="var(--ink-soft)">softmax(x·W_g) 选 Top-k</text>
+
+                    <line x1="286" y1="86" x2="336" y2="38" stroke="#64736c" stroke-width="1.3" marker-end="url(#arrow-moe)" />
+                    <line x1="286" y1="86" x2="336" y2="86" stroke="#64736c" stroke-width="1.3" marker-end="url(#arrow-moe)" />
+                    <line x1="286" y1="86" x2="336" y2="134" stroke="#64736c" stroke-width="1.3" marker-end="url(#arrow-moe)" />
+
+                    <rect x="340" y="20" width="160" height="34" rx="7" fill="var(--surface)" stroke="var(--line)" />
+                    <text x="420" y="41" font-size="11" fill="var(--muted)">E1 专家（未选中 · 零计算）</text>
+
+                    <rect x="340" y="69" width="160" height="34" rx="7" fill="var(--accent-soft)" stroke="var(--accent)" />
+                    <text x="420" y="90" font-size="11" font-weight="600" fill="var(--accent-deep)">E2 专家 ✓ g₂ = 0.62</text>
+
+                    <rect x="340" y="118" width="160" height="34" rx="7" fill="var(--accent-soft)" stroke="var(--accent)" />
+                    <text x="420" y="139" font-size="11" font-weight="600" fill="var(--accent-deep)">E3 专家 ✓ g₃ = 0.38</text>
+
+                    <line x1="500" y1="86" x2="536" y2="86" stroke="#64736c" stroke-width="1.3" marker-end="url(#arrow-moe)" />
+                    <line x1="500" y1="135" x2="536" y2="96" stroke="#64736c" stroke-width="1.3" marker-end="url(#arrow-moe)" />
+
+                    <rect x="540" y="58" width="160" height="56" rx="8" fill="var(--accent-soft)" stroke="var(--accent)" />
+                    <text x="620" y="80" font-weight="700" fill="var(--accent-deep)">加权求和</text>
+                    <text x="620" y="98" font-size="10.5" fill="var(--ink-soft)">y = 0.62·E₂(x) + 0.38·E₃(x)</text>
+
+                    <line x1="700" y1="86" x2="726" y2="86" stroke="#64736c" stroke-width="1.5" marker-end="url(#arrow-moe)" />
+
+                    <rect x="730" y="58" width="98" height="56" rx="8" fill="var(--surface)" stroke="var(--line-strong)" />
+                    <text x="779" y="82" font-weight="700" fill="var(--ink)">输出 y</text>
+                    <text x="779" y="100" font-size="10.5" fill="var(--muted)">进下一层</text>
+                  </g>
+                  <text x="420" y="176" text-anchor="middle" font-size="11.5" fill="var(--muted)">稀疏激活：总参数 = 全部专家之和（决定显存）；单 Token 计算只走被选中的 Top-k 专家（决定算力）</text>
+                </svg>
+                <div class="diagram-caption">图 4-2：MoE 的 Token 路由示意——DeepSeek-V3 的真实配置是 256 个路由专家选 8 + 1 个共享专家，把这张图放大 30 倍即是</div>
+              </div>
+
+              <ul>
+                <li><strong>Top-k Router 与专家容量</strong>：门控路由器（Router）给当前 Token 打分，选出得分最高的 <code>k</code> 个专家（如 8 选 2，或 DeepSeek-V3 的 256 选 8）。传统 MoE 还给每个专家设容量上限（Capacity Factor）超出则丢弃 Token——对训练也有负载均衡的意义。</li>
+                <li><strong>负载均衡辅助损失（Aux Loss）与 无辅助损失策略</strong>：防止所有 Token 都挤去某 1~2 个热门专家导致“专家坍缩”与算力倾斜。传统做法加辅助均衡 Loss（如 <code>α·N·Σ f_i·P_i</code>，鼓励各专家被选频率与路由概率均匀）；DeepSeek-V3 引入动态偏置（Auxiliary-loss-free）：给每个专家维护一个只影响<em>选择</em>不影响<em>权重</em>的偏置项，按负载自动微调——既不干扰主任务 Loss，又实现了均衡。</li>
+                <li><strong>共享专家（Shared Experts）与细粒度专家</strong>：把通用常识交给永远激活的共享专家，把专业细粒度知识拆分给更多小专家（DeepSeek-V3 的专家中间维度只有 2048，但专家数量达到 256 个），显著提升知识组合自由度；代表配置：DeepSeek-V3 671B-A37B（256+1 选 8）、Qwen3-235B-A22B（128 选 8）、Llama 4 Maverick 400B-A17B（128 专家，MoE 层与稠密层交替）、Kimi K2 1T-A32B（384 选 8 + 1 共享）。</li>
+                <li><strong>Expert Parallel（EP）与通信成本</strong>：多卡部署时专家分散在不同 GPU 上，每个 Token 必须通过 <code>All-to-All</code> 网络通信发往对应卡计算后再发回，<strong>路由抖动与通信延迟</strong>是 MoE 系统的核心难点（DeepSeek 为此开源了 DeepEP 通信库，配合 NVLink/RDMA 做 dispatch-combine 重叠）；小批量、跨机部署的 MoE 服务容易“算力省了、通信亏了”。</li>
+                <li><strong>训练稳定性细节</strong>：Router 通常用 FP32 计算（防 BF16 下路由打分抖动）；专家权重初始化要小；MoE 对大学习率更敏感。2025 年的 MoE 训练普遍采用“细粒度专家 + 共享专家 + 无辅助损失均衡 + FP8 通信”的组合拳。</li>
+              </ul>
+              <div class="callout callout-warm">
+                <div class="callout-title">⚠️ 常见误区</div>
+                <p>
+                  ① “MoE = 多个小模型集成”——不是，各专家在同一次前向里<strong>按 Token 分工合作</strong>，共享注意力层，只切 FFN。② “专家 = 学科专家”——专家并不按“数学/代码”语义分工，路由是学出来的统计划分，可解释性很弱。③ “激活参数少所以显存也小”——显存仍按总参数算，MoE 省钱省在算力与能耗，不省显存。
+                </p>
+              </div>
+            </div>
+          </section>
+
+          <!-- 4.7 高效序列架构 -->
+          <section class="chapter-section" id="efficient-seq">
+            <div class="section-header">
+              <div class="section-kicker">Section 4.7 · Efficient Sequence Models</div>
+              <h2>高效序列架构：挑战注意力的 O(L²) 复杂度</h2>
+            </div>
+            <div class="topic-block">
+              <ul>
+                <li><strong>State Space Model (SSM) / Mamba / RWKV / RetNet</strong>：将序列建模写成类似 RNN 的固定大小隐状态递推（<code>O(1)</code> 单步推理显存、不吃 KV Cache），训练时又能通过并行扫描或分块矩阵乘（Chunkwise）高效并行。代表：Mamba（2023，选择性状态空间 S6）、Mamba-2（2024，SSD 状态空间对偶，能用矩阵乘加速）、RWKV 系列、RetNet、GLA、Gated DeltaNet（2024-2025 开源社区活跃，Qwen3-Next 采用）。彻底摆脱 KV Cache 随长度线性膨胀的噩梦，但状态是固定大小的“有损记忆”，<strong>精确检索（大海捞针）能力天然弱于全注意力</strong>。</li>
+                <li><strong>卷积-注意力混合（Hybrid）</strong>：工业界主流答案不是二选一，而是<strong>混排</strong>：每 3~7 层 Mamba/线性注意力层搭配 1 层全注意力层（如 Jamba：52B/12B 激活 MoE + Mamba + Attention 混排；Qwen3-Next：80B-A3B，Gated DeltaNet 占 3/4 层 + Gated Attention 占 1/4 层）——长序列的低显存与高吞吐由线性层贡献，精确回忆由少数全注意力层兜底。2025 年还有「原生稀疏注意力」（DeepSeek NSA）和「注意力+MoE 双稀疏」等新方向。</li>
+                <li><strong>为什么不能全面替代</strong>：线性/SSM 架构在 RULER 等“精确从长文里找出细节”的基准上仍普遍落后；同时训练并行实现与生态（FlashAttention、PagedAttention 生态工具链）都在全注意力的成熟硬件上——混合架构正是“能力、生态、成本”三者的折中。</li>
+              </ul>
+            </div>
+          </section>
+
+          <!-- 4.8 长上下文设计 -->
+          <section class="chapter-section" id="long-ctx">
+            <div class="section-header">
+              <div class="section-kicker">Section 4.8 · Long-Context Design</div>
+              <h2>长上下文设计：不只是扩大位置范围，还要保证有效检索</h2>
+            </div>
+            <div class="topic-block">
+              <ul>
+                <li><strong>长上下文预训练 + 位置外推 + Chunked/稀疏注意力</strong>：真正好用的 128K/1M 模型必须在训练中见过足够多的真实长文档（如代码仓、书籍），并在推理时结合 Ring Attention / 上下文并行（Context Parallelism）与稀疏注意力控住训练与推理成本；常见流水线是“8K 常规预训练 → 长文继续预训练（RoPE base 放大 / YaRN + 长文档语料）→ 退火阶段拉长”。</li>
+                <li><strong>RULER 等有效长度评测</strong>：很多宣称支持 128K 的模型，在 64K 之后准确率就断崖下跌。必须用 RULER（多针捞针、变量追踪、跨段落聚合、长文 QA）验证<strong>有效上下文长度</strong>；NoLiMa 等新基准进一步证明“字面不重合时”长文检索更难。经验上，有效长度常只有标称值的 50%~70%。</li>
+                <li><strong>推理侧的长上下文优化</strong>：Chunked Prefill（长提示切块与 Decode 混排）、Prefix Caching（复用公共前缀）、KV Cache 量化/offload/压缩（SnapKV、H2O、Quest 等按重要性裁剪）、无注意力的稀疏调度（MoBA、NSA）——长上下文的<b>显存与 TTFT</b>往往比计算量更难解决。</li>
+              </ul>
+            </div>
+          </section>
+
+          <!-- 4.9 多模态结构 -->
+          <section class="chapter-section" id="multimodal-arch">
+            <div class="section-header">
+              <div class="section-kicker">Section 4.9 · Multimodal Architecture</div>
+              <h2>多模态结构：把视觉、语音和其他信号接入语言模型</h2>
+            </div>
+            <div class="topic-block">
+              <ul>
+                <li><strong>ViT + Projector（Early Fusion）vs Cross-Attention Connector</strong>：主流开源 VLM（Qwen2.5-VL、LLaVA）采用 ViT（CLIP/SigLIP 初始化）提取视觉特征后，经 MLP Projector 直接拼进语言模型的输入序列（Early Fusion，视觉 Token 与文本 Token 同处一个上下文）；部分架构（LLaMA-3.2 Vision、Flamingo 式）则在语言层中间插入 Cross-Attention 适配层（Adapter），把视觉特征当“外部记忆”而非输入序列。前者工程简单、适合训练统一模型；后者推理时视觉部分不占 KV（但实现复杂）。</li>
+                <li><strong>Image Token 压缩、音视频建模与 Omni 全模态</strong>：通过 Pixel Shuffle / Perceiver Resampler / 动态分辨率池化压缩视觉 Token（否则一张高清图动辄上千 Token）；语音侧用 Whisper/Conformer 编码器或 RVQ Codec Token；视频加时间轴采样与时空池化；顶点形态是“Omni”原生端到端架构（文本/图像/音频统一 Token 空间与词表，如 GPT-4o 类与 Chameleon 学术路线），追求超低延迟的实时语音/视频对话。</li>
+                <li><strong>2025 年的两个新方向</strong>：① 模型原生支持“看图思考/工具式视觉推理”（如用裁剪、放大等视觉操作辅助推理）；② VL-MoE 架构（Qwen3-VL-MoE 等）让视觉专家与语言专家共享 MoE 框架——多模态正在从“外挂”变成“原生”。</li>
+              </ul>
+              <div class="callout callout-info">
+                <div class="callout-title">⚙️ AI Infra 视角</div>
+                <p>
+                  VLM 的容量规划要按“图像/视频 → 等效文本 Token”换算（见第 03 章 3.6），且视觉编码器（ViT）通常与 LLM 分离部署——图片先经过 ViT 编码成特征，再交给 LLM 做 Prefill；高并发图片请求下，ViT 的显存与吞吐会先成为瓶颈，而不是 LLM。
+                </p>
+              </div>
+            </div>
+          </section>
+
+          <!-- 4.10 现代结构工程细节 -->
+          <section class="chapter-section" id="modern-details">
+            <div class="section-header">
+              <div class="section-kicker">Section 4.10 · Engineering Details</div>
+              <h2>现代结构工程细节：结构设计开始为硬件与算子服务</h2>
+            </div>
+            <div class="topic-block">
+              <ul>
+                <li><strong>无 Bias Linear &amp; Parallel Residual</strong>：去掉线性层里的 Bias 项不仅几乎不掉精度，还能减少 Kernel 访存与分布式同步开销；Parallel Residual（Attention 与 FFN 并行计算后再相加，GPT-J/PaLM 路线）提升 GPU 算子融合度与并行度。</li>
+                <li><strong>FP8 友好结构与硬件感知张量形状</strong>：所有的隐藏维度 <code>d_model</code>、头数 <code>n_heads</code>、FFN 中间维度都要凑成 <strong>64 / 128 / 256 的整数倍</strong>，让 NVIDIA Tensor Core（WMMA/WGMMA）达到最高矩阵乘利用率；DeepSeek-V3 还首创细粒度 FP8 混合精度训练（按 128×128 块做 scaling）——结构设计与低精度数值格式是联合设计的。</li>
+                <li><strong>注意力实现与标准化的耦合</strong>：现代模型的 head_dim 稳定在 128（MLA 的 head_dim 是 192 = 128 nope + 64 rope），很大程度是为了适配 FlashAttention-2/3 等成熟 kernel；GQA 的 KV 头数也选 4/8 这类硬件友好值。换一个新奇的头维度，可能直接失去全部 FlashAttention 生态的加速。</li>
+                <li><strong>并行残差、层间参数共享与深度/宽度权衡</strong>：深度（层数）决定串行延迟与表征能力，宽度（d_model）决定并行度与显存；经验配比是 d_model 与层数同步放大（如 7B: d=4096/L=32；70B: d=8192/L=80；405B: d=16384/L=126）。小模型用 Tied Embedding 省参数，大模型用 Untied + MTP 多 Token 预测头（DeepSeek-V3）。</li>
+              </ul>
+            </div>
+          </section>
+
+          <!-- 4.11 输出与参数预算 -->
+          <section class="chapter-section" id="param-budget">
+            <div class="section-header">
+              <div class="section-kicker">Section 4.11 · Output &amp; Param Budget</div>
+              <h2>输出与参数预算：把参数量公式背下来</h2>
+              <p class="section-desc">看到一个模型配置（d_model、层数、词表、FFN 维度），能心算出总参数量与显存需求，是 AI Infra 的基本功。</p>
+            </div>
+            <div class="topic-block">
+              <div class="formula-box">
+                <div class="formula-main">N ≈ V·d·(1 或 2) + L · ( 4d² + 3·d·d<sub>ff</sub> ) &nbsp;&nbsp;≈&nbsp;&nbsp; 嵌入 + 12·L·d²（典型 SwiGLU 配方）</div>
+                <div class="formula-note">
+                  推导：注意力有 Q/K/V/O 四个 d×d 矩阵 ≈ 4d²；SwiGLU 的 FFN 有三个矩阵（升维 d→d_ff 两个、降维 d_ff→d 一个）≈ 3·d·d_ff，当 d_ff ≈ 8/3·d 时 ≈ 8d²。词表部分：Tied 时一份 V·d，Untied 时两份。
+                </div>
+              </div>
+              <p>
+                <strong>代入算一遍</strong>（Llama-2-7B 式配方：d=4096、L=32、d_ff=11008、V=32,000、Tied）：
+              </p>
+              <div class="table-wrap">
+                <table>
+                  <thead><tr><th>组成部分</th><th>公式与算式</th><th>参数量</th></tr></thead>
+                  <tbody>
+                    <tr><td>每层注意力</td><td>4 × 4096²</td><td>≈ 67.1M</td></tr>
+                    <tr><td>每层 SwiGLU FFN</td><td>3 × 4096 × 11008</td><td>≈ 135.3M</td></tr>
+                    <tr><td>每层合计</td><td>67.1M + 135.3M</td><td>≈ 202.4M</td></tr>
+                    <tr><td>32 层累计</td><td>32 × 202.4M</td><td>≈ 6.48B</td></tr>
+                    <tr><td>Embedding（Tied）</td><td>32,000 × 4096</td><td>≈ 0.13B</td></tr>
+                    <tr><td><strong>总计</strong></td><td>—</td><td><strong>≈ 6.6B ≈ “7B”</strong></td></tr>
+                  </tbody>
+                </table>
+              </div>
+              <p>
+                同一套公式对任何现代 Dense 模型都能用（MoE 把每层 FFN 那一项换成“专家数 × 小专家”，总参数按全部专家算、激活按 top-k 算）。再结合第 01 章的 6ND / 2N 与 KV Cache 公式，你就拥有了一套“<strong>看到模型卡（model card）就能估算显存、算力、带宽三本账</strong>”的坐标系——后面第 05、10、11 章的所有优化，都是在移动这三本账里的数字。
+              </p>
+              <div class="callout callout-warm">
+                <div class="callout-title">⚠️ 常见误区</div>
+                <ul>
+                  <li>“参数量 = 权重显存 ÷ 2（FP16）”——对 Dense 模型成立，但别忘了<strong>还有 KV Cache、激活、CUDA 上下文、碎片</strong>，真实部署显存常是权重的 1.3~2 倍。</li>
+                  <li>“层数越多越好”——更深带来更大的串行延迟与训练难度；现代配比是宽度与深度按经验比例协同放大。</li>
+                  <li>“MLA 只是把 KV 压小”——MLA 还需要配套的矩阵吸收与 kernel 才能把理论压缩转化为吞吐，换架构等于换整套推理栈。</li>
+                </ul>
+              </div>
+            </div>
+          </section>
+
+          <footer class="chapter-footer">
+            <div>
+              <strong>第四章完 · 模型架构</strong>
+              <div style="font-size: 13px; color: var(--muted);">已覆盖知识图谱 04 分支全部 11 个模块、96 个核心知识点，并补充了 MoE 路由图、参数预算公式与 2025 年架构趋势</div>
+            </div>
+            <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+              <a class="btn-ghost" href="../03-representation/index.html">← 上一章：03 分词与表示</a>
+              <a class="btn-ghost" href="../index.html">总目录</a>
+              <a class="btn-primary" href="../05-pretraining/index.html">下一章：05 预训练与训练系统 →</a>
+            </div>
+          </footer>
+        </article>
+      </main>
+    </div>
+
+    <script src="../../static/handbook.js"></script>
+    <script>
+      (() => {
+        const seqSlider = document.getElementById("kv-seq-slider");
+        const bsSlider = document.getElementById("kv-bs-slider");
+        const noteEl = document.getElementById("kv-lab-note");
+
+        function fmtGB(bytes) {
+          return (bytes / (1024 ** 3)).toFixed(1) + " GB";
+        }
+
+        function update() {
+          const seq = parseInt(seqSlider.value, 10);
+          const bs = parseInt(bsSlider.value, 10);
+          document.getElementById("kv-seq-val").textContent = seq.toLocaleString();
+          document.getElementById("kv-bs-val").textContent = bs;
+
+          const layers = 64;
+          const dHead = 128;
+          // MHA: 64 KV heads, FP16 (2 bytes)
+          const mha = 2 * layers * 64 * dHead * seq * bs * 2;
+          // GQA: 8 KV heads
+          const gqa = 2 * layers * 8 * dHead * seq * bs * 2;
+          // MLA: compressed latent dim ~ 512 + 64 = 576 per layer (not 2*heads*dHead)
+          const mla = layers * 576 * seq * bs * 2;
+
+          document.getElementById("kv-mha").textContent = fmtGB(mha);
+          document.getElementById("kv-gqa").textContent = fmtGB(gqa);
+          document.getElementById("kv-mla").textContent = fmtGB(mla);
+
+          const ratio = mha > 0 ? (gqa / mha) * 100 : 0;
+          noteEl.textContent =
+            `▸ 按 64 层 / d_head=128 / FP16 口径：GQA 的 KV Cache 只有 MHA 的 ${ratio.toFixed(1)}%，MLA 只剩 ${((mla / mha) * 100).toFixed(1)}%。` +
+            `当前配置下 MHA 需要 ${fmtGB(mha)}——还没算 70B 级模型的 140GB 权重；这就是 2024 年后新模型几乎全部放弃 MHA 的算账原因。` +
+            `注意这些数字还只是"存下来"的大小：Decode 每生成 1 个 Token，都要把这整块 KV 再读一遍，HBM 带宽压力与显存容量同步放大。`;
+        }
+
+        seqSlider.addEventListener("input", update);
+        bsSlider.addEventListener("input", update);
+        update();
+      })();
+    </script>
+  </body>
+</html>

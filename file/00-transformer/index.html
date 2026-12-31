@@ -1,0 +1,453 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      name="description"
+      content="专题章：Transformer 全流程与矩阵变化深度拆解——通俗讲透核心原理、Encoder-Decoder 与 Decoder-only 编码解码流程、每一步张量/矩阵 Shape 变化与手算实验。"
+    />
+    <title>专题章：Transformer 原理 | AI 大模型与 Infra 手册</title>
+    <link rel="stylesheet" href="../../static/handbook.css" />
+    <style>
+      .shape-flow {
+        display: grid;
+        gap: 10px;
+        margin: 14px 0;
+      }
+      .shape-step {
+        display: grid;
+        grid-template-columns: 165px 1fr;
+        gap: 12px;
+        align-items: center;
+        padding: 12px 14px;
+        border-radius: var(--radius-sm);
+        background: var(--surface-soft);
+        border: 1px solid var(--line);
+      }
+      .shape-badge {
+        font-family: var(--mono);
+        font-size: 12.5px;
+        font-weight: 700;
+        padding: 5px 9px;
+        border-radius: 6px;
+        background: var(--accent-soft);
+        color: var(--accent-deep);
+        text-align: center;
+      }
+      .shape-desc {
+        font-size: 13.5px;
+        color: var(--ink-soft);
+      }
+      .shape-desc strong {
+        color: var(--ink);
+      }
+      .matrix-grid {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 6px;
+        margin-top: 10px;
+      }
+      .matrix-cell {
+        padding: 8px 4px;
+        border-radius: 6px;
+        text-align: center;
+        font-family: var(--mono);
+        font-size: 12.5px;
+        background: var(--surface);
+        border: 1px solid var(--line);
+      }
+      .matrix-cell.is-masked {
+        background: var(--warm-soft);
+        color: var(--warm);
+        border-style: dashed;
+      }
+      @media (max-width: 680px) {
+        .shape-step {
+          grid-template-columns: 1fr;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="reading-progress" aria-hidden="true">
+      <div class="reading-progress-bar" id="reading-progress-bar"></div>
+    </div>
+
+    <div class="mobile-bar">
+      <button class="btn-ghost" id="mobile-menu-btn" type="button">☰ 目录</button>
+      <strong>00 · Transformer 原理</strong>
+      <a class="btn-ghost" href="../index.html">总目录</a>
+    </div>
+
+    <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+
+    <div class="doc-shell">
+      <aside class="sidebar" id="sidebar" aria-label="章节目录">
+        <div class="sidebar-head">
+          <span class="chapter-badge">SPECIAL · TRANSFORMER</span>
+          <h2 class="sidebar-title">Transformer 原理</h2>
+          <p class="sidebar-sub">从为什么需要 Attention，到编码解码与每一步矩阵 Shape 变化</p>
+        </div>
+
+        <div class="sidebar-search">
+          <input id="toc-filter" type="search" placeholder="筛选本章节小节..." aria-label="筛选本章节小节" />
+        </div>
+
+        <nav class="toc-nav">
+          <div class="toc-group"><a class="toc-link active" href="#why-transformer"><span class="toc-num">T.1</span><span>核心原理与诞生动机</span></a></div>
+          <div class="toc-group"><a class="toc-link" href="#arch-overview"><span class="toc-num">T.2</span><span>整体架构：Encoder 与 Decoder</span></a></div>
+          <div class="toc-group"><a class="toc-link" href="#self-attention"><span class="toc-num">T.3</span><span>Self-Attention 细节与 √d_k</span></a></div>
+          <div class="toc-group"><a class="toc-link" href="#matrix-journey"><span class="toc-num">T.4</span><span>矩阵每一步变化全追踪</span></a></div>
+          <div class="toc-group"><a class="toc-link" href="#enc-dec-flow"><span class="toc-num">T.5</span><span>编码与解码完整流程</span></a></div>
+          <div class="toc-group"><a class="toc-link" href="#ffn-norm"><span class="toc-num">T.6</span><span>残差、LayerNorm 与 FFN</span></a></div>
+          <div class="toc-group"><a class="toc-link" href="#modern-gpt"><span class="toc-num">T.7</span><span>现代 Decoder-only 与推理</span></a></div>
+        </nav>
+
+        <div class="sidebar-foot">
+          <a class="btn-ghost" href="../index.html">← 章节目录</a>
+          <a class="btn-ghost" href="../../llm-lifecycle-mindmap.html">知识图谱</a>
+          <button class="btn-ghost" id="theme-toggle" type="button">☾ 深色模式</button>
+        </div>
+      </aside>
+
+      <main class="main-wrap">
+        <article class="doc-article">
+          <header class="hero-card">
+            <div class="hero-meta">
+              <span class="pill pill-accent">核心专题 · Transformer Architecture</span>
+              <span class="pill">原理 × 细节 × 编码解码 × 矩阵 Shape 追踪</span>
+            </div>
+            <h1>Transformer 原理</h1>
+            <p class="hero-lead">
+              如果只用一句话概括 Transformer：<strong>它把每个词变成向量，通过“自注意力（Self-Attention）”让每个词直接和句子里任意其他词建立联系、动态提取上下文信息，再经过多层全连接网络加工，最终预测下一个词。</strong>
+              本专题带你从直觉到数学、从编码解码到每一行矩阵乘法的维度变化，彻底看透 Transformer。
+            </p>
+          </header>
+
+          <!-- T.1 -->
+          <section class="chapter-section" id="why-transformer">
+            <div class="section-header">
+              <div class="section-kicker">Section T.1 · Motivation</div>
+              <h2>核心原理：为什么 Transformer 能统治大模型时代？</h2>
+            </div>
+            <div class="topic-block">
+              <p>在 Transformer（2017, <em>Attention Is All You Need</em>）出现之前，主流序列模型是 RNN/LSTM，它们有两个致命痛点：</p>
+              <ul>
+                <li><strong>只能串行计算，喂不饱 GPU</strong>：RNN 必须先算完第 1 个词，拿到隐藏状态 <code>h₁</code> 才能算第 2 个词，训练时无法并行，几千张 GPU 卡无从发力。</li>
+                <li><strong>长距离遗忘</strong>：第 1 个词的信息要经过 100 步传递才能到达第 100 个词，中间信息不断衰减。</li>
+              </ul>
+              <div class="callout">
+                <div class="callout-title">💡 Transformer 的破局之道：任意两词，一步直达 + 全序列并行</div>
+                <p>
+                  Self-Attention 让序列里的<strong>任意两个词之间的距离永远是 1</strong>（第 1000 个词可以直接和第 1 个词算内积），而且训练时整句话的矩阵乘法可以<strong>一次性并行算完</strong>，完美契合 GPU Tensor Core 的海量矩阵算力！
+                </p>
+              </div>
+            </div>
+          </section>
+
+          <!-- T.2 -->
+          <section class="chapter-section" id="arch-overview">
+            <div class="section-header">
+              <div class="section-kicker">Section T.2 · Architecture Overview</div>
+              <h2>整体架构：Encoder（编码器）与 Decoder（解码器）</h2>
+              <p class="section-desc">原始 Transformer 为机器翻译设计，左半边是负责“读懂源语言”的 Encoder，右半边是负责“逐字生成目标语言”的 Decoder。</p>
+            </div>
+            <div class="diagram-card">
+              <svg viewBox="0 0 840 240" width="100%" role="img" aria-label="Transformer Encoder-Decoder 架构图">
+                <defs>
+                  <marker id="arr-t" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                    <path d="M 0 1 L 10 5 L 0 9 z" fill="#1f6b58" />
+                  </marker>
+                </defs>
+                <!-- Encoder side -->
+                <rect x="20" y="20" width="350" height="200" rx="12" fill="var(--surface)" stroke="var(--accent)" stroke-width="1.5" />
+                <text x="195" y="45" text-anchor="middle" font-size="14" font-weight="700" fill="var(--accent-deep)">Encoder（编码器 × N 层）</text>
+                <rect x="55" y="164" width="280" height="36" rx="8" fill="var(--surface-soft)" stroke="var(--line-strong)" />
+                <text x="195" y="187" text-anchor="middle" font-size="12" fill="var(--ink)">源文本 Embedding + 位置编码 [B, T_src, d]</text>
+
+                <rect x="55" y="114" width="280" height="36" rx="8" fill="var(--accent-soft)" stroke="var(--accent)" />
+                <text x="195" y="137" text-anchor="middle" font-size="12" font-weight="600" fill="var(--accent-deep)">双向 Multi-Head Self-Attention + Norm</text>
+
+                <rect x="55" y="64" width="280" height="36" rx="8" fill="var(--surface-soft)" stroke="var(--line-strong)" />
+                <text x="195" y="87" text-anchor="middle" font-size="12" fill="var(--ink)">FFN 前馈网络 + 残差 + Norm → Memory (K, V)</text>
+
+                <!-- Arrow from Encoder to Decoder -->
+                <path d="M 335 82 L 445 110" fill="none" stroke="var(--warm)" stroke-width="2" marker-end="url(#arr-t)" />
+                <text x="396" y="75" text-anchor="middle" font-size="11" font-weight="700" fill="var(--warm)">K_enc, V_enc</text>
+
+                <!-- Decoder side -->
+                <rect x="420" y="20" width="400" height="200" rx="12" fill="var(--surface)" stroke="var(--warm)" stroke-width="1.5" />
+                <text x="620" y="45" text-anchor="middle" font-size="14" font-weight="700" fill="var(--warm)">Decoder（解码器 × N 层）</text>
+
+                <rect x="450" y="172" width="340" height="32" rx="8" fill="var(--surface-soft)" stroke="var(--line-strong)" />
+                <text x="620" y="193" text-anchor="middle" font-size="11.5" fill="var(--ink)">目标文本右移一位 + 位置编码 [B, T_tgt, d]</text>
+
+                <rect x="450" y="130" width="340" height="32" rx="8" fill="var(--warm-soft)" stroke="var(--warm)" />
+                <text x="620" y="151" text-anchor="middle" font-size="11.5" font-weight="600" fill="var(--warm)">1. Masked Self-Attention（只看左边）</text>
+
+                <rect x="450" y="88" width="340" height="32" rx="8" fill="var(--info-soft)" stroke="var(--info)" />
+                <text x="620" y="109" text-anchor="middle" font-size="11.5" font-weight="600" fill="var(--info)">2. Cross-Attention（Q查Encoder的K,V）</text>
+
+                <rect x="450" y="54" width="340" height="26" rx="6" fill="var(--surface-soft)" stroke="var(--line-strong)" />
+                <text x="620" y="71" text-anchor="middle" font-size="11" fill="var(--ink)">3. FFN → Linear [d, V] → Softmax 预测下词</text>
+              </svg>
+              <div class="diagram-caption">图 T-1：原始 Encoder-Decoder 架构全景（现代 GPT/LLaMA 去掉了左半边与 Cross-Attention，只保留 Decoder 自回归）</div>
+            </div>
+          </section>
+
+          <!-- T.3 -->
+          <section class="chapter-section" id="self-attention">
+            <div class="section-header">
+              <div class="section-kicker">Section T.3 · Self-Attention Mechanics</div>
+              <h2>Self-Attention 核心细节：Q、K、V 与为什么要除以 √d<sub>k</sub></h2>
+            </div>
+            <div class="topic-block">
+              <div class="callout">
+                <div class="callout-title">💡 通俗类比：去图书馆查资料</div>
+                <p>
+                  每个词都会分裂出三个角色向量：<strong>Query (Q，我想找什么)</strong>、<strong>Key (K，我身上的检索标签)</strong>、<strong>Value (V，我实际携带的知识内容)</strong>。
+                  词 A 拿着自己的 Q，去和句子里所有词的 K 算相似度（点积）；相似度越高，分到的权重越大，最后把所有词的 V 按权重加权求和，就得到了融合上下文的新向量。
+                </p>
+              </div>
+              <div class="formula-box">
+                <div class="formula-main">Attention(Q, K, V) = Softmax( (Q · Kᵀ) / √d_k + Mask ) · V</div>
+                <div class="formula-note">
+                  <strong>为什么一定要除以 √d<sub>k</sub>？</strong> 假设 Q 和 K 的每个分量都是均值 0、方差 1 的独立随机变量，那么它们点积（d<sub>k</sub> 个数相乘再相加）的方差会膨胀到 <strong>d<sub>k</sub></strong>！当 d<sub>k</sub> = 64 或 128 时，点积结果会出现很大/很小的极端值，送入 Softmax 后概率会几乎全集中到最大值（1.0）其余全是 0.0，导致<strong>梯度消失（Gradient Vanishing）</strong>。除以 √d<sub>k</sub> 正好把方差拉回 <strong>1</strong>！
+                </div>
+              </div>
+              <p>
+                <strong>Multi-Head（多头）的意义</strong>：只算 1 组 Attention 只能关注一种关系（比如主谓关系）。把 <code>d_model = 512</code> 拆成 <code>8</code> 个头（每头 <code>d_k = 64</code>），并行在 8 个子空间里分别关注指代、时态、语义修饰等不同关系，最后拼在一起。
+              </p>
+
+              <!-- Interactive Lab 1: Attention Matrix & Mask & Scale -->
+              <div class="lab-card" id="lab-attn">
+                <div class="lab-head">
+                  <span class="lab-title">🧪 交互实验 1：4×4 注意力权重矩阵（Causal Mask 与 √d<sub>k</sub> 缩放效果）</span>
+                  <span class="lab-badge">手算直觉</span>
+                </div>
+                <p style="font-size: 13.5px; margin-bottom: 10px;">
+                  输入句子 <code>["我", "爱", "学", "AI"]</code>，观察第 <code>i</code> 行（Query）对第 <code>j</code> 列（Key）的注意力分布。切换 Causal Mask 与缩放开关，看看矩阵如何变化：
+                </p>
+                <div class="lab-controls">
+                  <div class="control-item">
+                    <label><span>注意力模式</span></label>
+                    <select id="attn-mask-mode">
+                      <option value="causal" selected>Decoder Causal Mask（下三角，禁止偷看未来）</option>
+                      <option value="bidir">Encoder 双向注意力（全可见）</option>
+                    </select>
+                  </div>
+                  <div class="control-item">
+                    <label><span>是否除以 √d<sub>k</sub></span></label>
+                    <select id="attn-scale-mode">
+                      <option value="scaled" selected>是（除以 √64 = 8，分布温和梯度健康）</option>
+                      <option value="unscaled">否（不缩放，Softmax 极化饱和）</option>
+                    </select>
+                  </div>
+                </div>
+                <div class="matrix-grid" id="attn-matrix-view"></div>
+              </div>
+            </div>
+          </section>
+
+          <!-- T.4 -->
+          <section class="chapter-section" id="matrix-journey">
+            <div class="section-header">
+              <div class="section-kicker">Section T.4 · Matrix Shape Tracking</div>
+              <h2>矩阵每一步是如何变化的（全链路 Shape 追踪）</h2>
+              <p class="section-desc">
+                学 Transformer 最容易晕的就是张量维度变来变去。下面用一组交互可调的真实参数，一步步盯死每个矩阵的 Shape！
+              </p>
+            </div>
+
+            <!-- Interactive Lab 2: Live Shape Tracker -->
+            <div class="lab-card" id="lab-shapes">
+              <div class="lab-head">
+                <span class="lab-title">🧪 交互实验 2：Transformer 每一层矩阵 Shape 实时追踪器</span>
+                <span class="lab-badge">手把手看维度</span>
+              </div>
+              <div class="lab-controls">
+                <div class="control-item">
+                  <label><span>Batch (B)</span><span id="sh-b-val">2</span></label>
+                  <input type="range" id="sh-b" min="1" max="16" step="1" value="2" />
+                </div>
+                <div class="control-item">
+                  <label><span>序列长度 (T)</span><span id="sh-t-val">128</span></label>
+                  <input type="range" id="sh-t" min="16" max="2048" step="16" value="128" />
+                </div>
+                <div class="control-item">
+                  <label><span>模型维度 (d<sub>model</sub>)</span></label>
+                  <select id="sh-d">
+                    <option value="512,8,2048,32000" selected>标准原始版 (d=512, h=8, d_ff=2048, V=32K)</option>
+                    <option value="4096,32,14336,128256">LLaMA-3 8B (d=4096, h=32, d_ff=14336, V=128K)</option>
+                  </select>
+                </div>
+              </div>
+              <div class="shape-flow" id="shape-flow-list"></div>
+            </div>
+          </section>
+
+          <!-- T.5 -->
+          <section class="chapter-section" id="enc-dec-flow">
+            <div class="section-header">
+              <div class="section-kicker">Section T.5 · Encoding &amp; Decoding Flow</div>
+              <h2>编码与解码完整流程：训练时并行 vs 推理时自回归</h2>
+            </div>
+            <div class="topic-block">
+              <h3>1. 训练阶段：Teacher Forcing 一步并行</h3>
+              <p>
+                以英译中 <code>"I love AI" → "&lt;BOS&gt; 我 爱 AI &lt;EOS&gt;"</code> 为例：
+              </p>
+              <ol>
+                <li><strong>Encoder 编码</strong>：源文本 <code>[I, love, AI]</code> 一次性进入 N 层 Encoder，每个词都能双向看到左右所有词，最终输出语义记忆矩阵 <code>Memory [B, T_src, d_model]</code>。</li>
+                <li><strong>Decoder 输入右移一位</strong>：把目标序列 <code>[&lt;BOS&gt;, 我, 爱, AI]</code> 喂给 Decoder，正确答案标签设为 <code>[我, 爱, AI, &lt;EOS&gt;]</code>。</li>
+                <li><strong>Masked Self-Attention + Cross-Attention</strong>：借助下三角 Causal Mask，位置 0（<code>&lt;BOS&gt;</code>）只看自己并预测 <code>我</code>；位置 1（<code>&lt;BOS&gt;, 我</code>）预测 <code>爱</code>……整条序列在 1 次前向传播里并行算出所有位置的 Loss！Cross-Attention 中，<strong>Q 来自 Decoder <code>[B, h, T_tgt, d_k]</code>，K 和 V 来自 Encoder Memory <code>[B, h, T_src, d_k]</code></strong>，两者点积产出形状为 <code>[B, h, T_tgt, T_src]</code> 的跨语言对齐矩阵！</li>
+              </ol>
+
+              <h3>2. 推理阶段：只能逐字自回归循环</h3>
+              <p>
+                推理时没有标准答案可以“右移”，只能：① Encoder 先算完源句得到 Memory（只需算 1 次）；② Decoder 先输入 <code>[&lt;BOS&gt;]</code> 预测出 <code>我</code>；③ 再把 <code>[&lt;BOS&gt;, 我]</code> 送进去预测 <code>爱</code>；④ 直到吐出 <code>&lt;EOS&gt;</code> 才停下。
+              </p>
+            </div>
+          </section>
+
+          <!-- T.6 -->
+          <section class="chapter-section" id="ffn-norm">
+            <div class="section-header">
+              <div class="section-kicker">Section T.6 · Residual, LayerNorm &amp; FFN</div>
+              <h2>残差连接、LayerNorm 与 FFN 的矩阵流</h2>
+            </div>
+            <div class="topic-block">
+              <ul>
+                <li><strong>残差连接（Residual Connection）</strong>：<code>x_out = x + SubLayer(Norm(x))</code>（Pre-Norm）。相当于给梯度修了一条从第 80 层直通第 1 层的高速公路，防止深层网络退化。</li>
+                <li><strong>FFN（前馈网络）</strong>：Attention 负责在序列维度 <code>T</code> 上聚合信息；FFN 则在特征维度 <code>d_model</code> 上对每个 Token 独立做“先升维 4 倍（或 8/3 倍 SwiGLU）→ 非线性激活 → 再降维回来”的特征提纯：<code>[B, T, d_model] → [B, T, d_ff] → [B, T, d_model]</code>。</li>
+              </ul>
+            </div>
+          </section>
+
+          <!-- T.7 -->
+          <section class="chapter-section" id="modern-gpt">
+            <div class="section-header">
+              <div class="section-kicker">Section T.7 · Modern Decoder-only &amp; KV Cache</div>
+              <h2>现代大模型（GPT/LLaMA/DeepSeek）的简化与 KV Cache 矩阵变化</h2>
+            </div>
+            <div class="topic-block">
+              <p>
+                现代 LLM 几乎全都是 <strong>Decoder-only</strong>（去掉了 Encoder 和 Cross-Attention），并且用 <strong>RoPE</strong> 替代绝对位置编码、用 <strong>RMSNorm</strong> 替代 LayerNorm、用 <strong>SwiGLU</strong> 替代传统 MLP。
+              </p>
+              <div class="callout callout-info">
+                <div class="callout-title">⚙️ 推理加速核心：Decode 阶段的矩阵瘦身术（KV Cache）</div>
+                <p>
+                  假设当前已经生成了 1000 个词，要预测第 1001 个词：如果没有缓存，每次都要把 <code>[1, 1000, d_model]</code> 全部重新算一遍。开启 <strong>KV Cache</strong> 后，前 999 个词的 <code>K</code> 和 <code>V</code> 已经存在显存里了，第 1000 步的输入矩阵直接瘦身为 <strong><code>[B, 1, d_model]</code></strong>（单行向量！），只算这 1 个新词的 <code>q, k, v</code>，把新 <code>k, v</code> 拼到缓存末尾变成 <code>[B, h_kv, 1000, d_k]</code>，然后用 <code>[B, h, 1, d_k] × [B, h, d_k, 1000]</code> 算出 <code>[B, h, 1, 1000]</code> 的注意力权重！<strong>矩阵乘从 GEMM（矩阵×矩阵）退化成 GEMV（向量×矩阵），这就是 Decode 阶段受限于显存带宽的数学根源。</strong>
+                </p>
+              </div>
+            </div>
+          </section>
+
+          <footer class="chapter-footer">
+            <div>
+              <strong>专题完 · Transformer 原理</strong>
+              <div style="font-size: 13px; color: var(--muted);">建议配合第 04 章（现代 LLM 架构）与第 10 章（推理优化）联动阅读</div>
+            </div>
+            <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+              <a class="btn-ghost" href="../index.html">返回章节总目录</a>
+              <a class="btn-ghost" href="../04-architecture/index.html">前往 04 模型架构 →</a>
+              <a class="btn-primary" href="../../llm-lifecycle-mindmap.html">返回知识图谱</a>
+            </div>
+          </footer>
+        </article>
+      </main>
+    </div>
+
+    <script src="../../static/handbook.js"></script>
+    <script>
+      // Lab 1: 4x4 Attention Matrix Visualizer
+      (() => {
+        const tokens = ["我", "爱", "学", "AI"];
+        const rawScores = [
+          [2.4, 0.8, 0.3, 0.5],
+          [1.6, 2.2, 0.9, 1.1],
+          [0.7, 1.4, 2.5, 1.8],
+          [0.9, 1.2, 2.1, 2.8],
+        ];
+        const maskEl = document.getElementById("attn-mask-mode");
+        const scaleEl = document.getElementById("attn-scale-mode");
+        const gridEl = document.getElementById("attn-matrix-view");
+
+        function softmax(arr) {
+          const max = Math.max(...arr.filter((v) => v > -1e8));
+          const exps = arr.map((v) => (v < -1e8 ? 0 : Math.exp(v - max)));
+          const sum = exps.reduce((a, b) => a + b, 0);
+          return exps.map((e) => e / sum);
+        }
+
+        function render() {
+          const isCausal = maskEl.value === "causal";
+          const isScaled = scaleEl.value === "scaled";
+          const mult = isScaled ? 1 : 4.5; // simulate unscaled variance inflation
+
+          let html = "";
+          for (let i = 0; i < 4; i++) {
+            const row = rawScores[i].map((v, j) => (isCausal && j > i ? -1e9 : v * mult));
+            const probs = softmax(row);
+            for (let j = 0; j < 4; j++) {
+              const masked = isCausal && j > i;
+              if (masked) {
+                html += `<div class="matrix-cell is-masked">${tokens[i]}→${tokens[j]}<br/>-∞ (0%)</div>`;
+              } else {
+                const pct = (probs[j] * 100).toFixed(1);
+                html += `<div class="matrix-cell" style="background: color-mix(in srgb, var(--accent) ${Math.round(probs[j] * 45)}%, var(--surface));">${tokens[i]}→${tokens[j]}<br/><strong>${pct}%</strong></div>`;
+              }
+            }
+          }
+          gridEl.innerHTML = html;
+        }
+
+        maskEl.addEventListener("change", render);
+        scaleEl.addEventListener("change", render);
+        render();
+      })();
+
+      // Lab 2: Live Shape Tracker
+      (() => {
+        const bSlider = document.getElementById("sh-b");
+        const tSlider = document.getElementById("sh-t");
+        const dSel = document.getElementById("sh-d");
+        const listEl = document.getElementById("shape-flow-list");
+
+        function update() {
+          const B = parseInt(bSlider.value, 10);
+          const T = parseInt(tSlider.value, 10);
+          const [d, h, dff, V] = dSel.value.split(",").map(Number);
+          const dk = d / h;
+
+          document.getElementById("sh-b-val").textContent = B;
+          document.getElementById("sh-t-val").textContent = T;
+
+          const steps = [
+            { shape: `[${B}, ${T}]`, desc: `<strong>1. 输入 Token IDs</strong>：${B} 条样本，每条 ${T} 个词元编号` },
+            { shape: `[${B}, ${T}, ${d}]`, desc: `<strong>2. Embedding + 位置编码</strong>：查表把每个整数 ID 映射成 ${d} 维向量` },
+            { shape: `[${B}, ${T}, ${d}] × 3`, desc: `<strong>3. 线性投影生成 Q, K, V</strong>：分别乘以权重矩阵 W<sub>Q</sub>, W<sub>K</sub>, W<sub>V</sub> [${d}, ${d}]` },
+            { shape: `[${B}, ${h}, ${T}, ${dk}]`, desc: `<strong>4. Reshape + Transpose 拆多头</strong>：把 ${d} 维拆成 ${h} 个头，每头维度 d<sub>k</sub>=${dk}` },
+            { shape: `[${B}, ${h}, ${T}, ${T}]`, desc: `<strong>5. Q · Kᵀ / √${dk} + Mask + Softmax</strong>：生成每个头内部的 ${T}×${T} 注意力权重矩阵` },
+            { shape: `[${B}, ${h}, ${T}, ${dk}]`, desc: `<strong>6. 注意力权重 × V</strong>：对所有位置的 Value 向量按权重加权求和` },
+            { shape: `[${B}, ${T}, ${d}]`, desc: `<strong>7. 合并多头 + W<sub>O</sub> 投影 + 残差 Norm</strong>：把 ${h} 个头拼回 [${B}, ${T}, ${d}]` },
+            { shape: `[${B}, ${T}, ${dff}] → [${B}, ${T}, ${d}]`, desc: `<strong>8. FFN 前馈网络</strong>：升维到 ${dff} 做非线性激活，再降回 ${d}` },
+            { shape: `[${B}, ${T}, ${V.toLocaleString()}]`, desc: `<strong>9. LM Head 输出 Logits + Softmax</strong>：乘以 [${d}, ${V.toLocaleString()}] 得到词表概率分布` },
+          ];
+
+          listEl.innerHTML = steps
+            .map(
+              (s) => `<div class="shape-step"><div class="shape-badge">${s.shape}</div><div class="shape-desc">${s.desc}</div></div>`
+            )
+            .join("");
+        }
+
+        bSlider.addEventListener("input", update);
+        tSlider.addEventListener("input", update);
+        dSel.addEventListener("change", update);
+        update();
+      })();
+    </script>
+  </body>
+</html>
